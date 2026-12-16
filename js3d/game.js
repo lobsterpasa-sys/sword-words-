@@ -1,7 +1,7 @@
 // ====== Главный модуль 3D-игры ======
 'use strict';
 
-const SAVE_KEY3 = 'sword_words_3d_v1';
+const SAVE_KEY3 = 'sword_words_3d_v2';
 const PLAYER_R = 0.35, PLAYER_H = 1.75;
 
 const GAME = {
@@ -43,37 +43,40 @@ function note(key, msg, color, cd = 3) {
 // ---------- Инициализация ----------
 function initRenderer() {
   const canvas = document.getElementById('c3d');
-  const mobile = UI3.isTouch;
-  const R = new THREE.WebGLRenderer({ canvas, antialias: !mobile && GAME.quality === 'high', powerPreference: 'high-performance' });
+  const mobile = UI3.isTouch, hi = GAME.quality === 'high';
+  const R = new THREE.WebGLRenderer({ canvas, antialias: !hi && !mobile, powerPreference: 'high-performance' });
   THREE.ColorManagement.enabled = false;
   R.outputColorSpace = THREE.LinearSRGBColorSpace;
   R.useLegacyLights = true;
-  R.setPixelRatio(Math.min(window.devicePixelRatio || 1, GAME.quality === 'high' ? (mobile ? 1.5 : 2) : 1));
+  R.setPixelRatio(Math.min(window.devicePixelRatio || 1, hi ? (mobile ? 1.5 : 1.75) : 1));
   R.shadowMap.enabled = true;
   R.shadowMap.type = THREE.PCFSoftShadowMap;
   GAME.renderer = R;
+  initGfx();
+  if (hi) GFX.post = new PostFX(R, mobile);
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xbfe3ff, 60, 260);
+  scene.fog = new THREE.Fog(0xbfe3ff, 80, hi ? 760 : 420);
   GAME.scene = scene; WORLD.scene = scene;
-  GAME.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1500);
-  GAME.hemi = new THREE.HemisphereLight(0xcfe8ff, 0x5a6a3a, 0.6);
+  GAME.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1700);
+  GAME.hemi = new THREE.HemisphereLight(0xcfe8ff, 0x7a8a5a, 0.75);
   scene.add(GAME.hemi);
-  GAME.amb = new THREE.AmbientLight(0xffffff, 0.15); scene.add(GAME.amb);
-  const sun = new THREE.DirectionalLight(0xfff2d8, 1.1);
+  GAME.amb = new THREE.AmbientLight(0xffffff, 0.12); scene.add(GAME.amb);
+  const sun = new THREE.DirectionalLight(0xfff2d8, 1.0);
   sun.castShadow = true;
-  const ss = GAME.quality === 'high' ? (mobile ? 1024 : 2048) : 512;
+  const ss = hi ? (mobile ? 2048 : 4096) : 1024;
   sun.shadow.mapSize.set(ss, ss);
-  const sc = sun.shadow.camera; sc.left = -40; sc.right = 40; sc.top = 40; sc.bottom = -40; sc.near = 1; sc.far = 260;
-  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
+  const sc = sun.shadow.camera, ext = hi ? 70 : 45; sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.near = 1; sc.far = 400;
+  sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.05;
   scene.add(sun); scene.add(sun.target);
   GAME.sun = sun;
   GAME.plights = [];
-  for (let i = 0; i < 5; i++) { const l = new THREE.PointLight(0xff9030, 0, 16, 1.5); scene.add(l); GAME.plights.push(l); }
+  for (let i = 0; i < 5; i++) { const l = new THREE.PointLight(0xff9030, 0, 18, 1.5); scene.add(l); GAME.plights.push(l); }
   resize3();
 }
 function resize3() {
   if (!GAME.renderer) return;
   GAME.renderer.setSize(innerWidth, innerHeight, false);
+  if (GFX.post) { const pr = GAME.renderer.getPixelRatio(); GFX.post.setSize(Math.floor(innerWidth * pr), Math.floor(innerHeight * pr)); }
   GAME.camera.aspect = innerWidth / innerHeight;
   GAME.camera.updateProjectionMatrix();
 }
@@ -81,46 +84,33 @@ function resize3() {
 function buildWorld(seed, save) {
   const scene = GAME.scene;
   genTerrain(seed);
-  scene.add(buildTerrainMesh());
+  planRealms();
+  buildTerrainMesh(scene);
   buildObjGeos();
   placeObjects();
-  findSpots();
+  findRuins();
+  for (const r of WORLD.ruins) clearObjectsAround(r.x, r.z, 9);
   initBuildMats();
-  if (save) {
-    clearObjectsAround(WORLD.village.x, WORLD.village.z, 26);
-    for (const r of WORLD.ruins) clearObjectsAround(r.x, r.z, 9);
-    for (const d of save.pieces) addPiece(d, scene);
-    WORLD.merchantPos = { x: WORLD.village.x + 5, z: WORLD.village.z + 0.6 };
-  } else {
-    buildVillage(scene);
-    buildRuins(scene);
-  }
+  buildSettlements(scene, !save);
+  if (save) for (const d of save.pieces) addPiece(d, scene);
+  else buildRuins(scene);
   buildObjectMeshes(scene);
   buildWater(scene);
   buildSky(scene);
   buildDecoGrass(scene);
   buildMapImage();
-  // NPC
-  GAME.npcs = [];
-  const v = WORLD.village;
-  const merchant = makeHumanoid({ shirt: 0x7a2a6a, pants: 0x2a2a3a, hair: 0x2a1a0a, hat: 0x5a1a4a, beard: true });
-  merchant.root.position.set(WORLD.merchantPos.x, terrainH(WORLD.merchantPos.x, WORLD.merchantPos.z), WORLD.merchantPos.z + 0.4);
-  const lab = makeLabel('Купец Гарольд'); lab.position.y = 2.3; merchant.root.add(lab);
-  scene.add(merchant.root);
-  GAME.npcs.push({ model: merchant, merchant: true, x: merchant.root.position.x, z: merchant.root.position.z, name: 'Купец Гарольд', static: true, yaw: 0 });
-  const looks = [{ shirt: 0x8a6a3a, hair: 0x6a4020 }, { shirt: 0x3a7a4a, hair: 0x222222, hat: 0x6a5030 }, { shirt: 0xb05a3a, hair: 0xc09050 }, { shirt: 0x5a5a8a, hair: 0xdddddd, beard: true }];
-  const names = ['Марта', 'Ганс', 'Ильга', 'Старый Тобиас'];
-  looks.forEach((lk, i) => {
-    const m = makeHumanoid(lk);
-    const x = v.x + (i - 1.5) * 3, z = v.z + 4;
-    m.root.position.set(x, terrainH(x, z), z);
-    scene.add(m.root);
-    GAME.npcs.push({ model: m, x, z, y: terrainH(x, z), name: names[i], line: NPC_LINES[i * 2 % NPC_LINES.length], target: null, wait: Math.random() * 3, yaw: 0 });
-  });
+  GAME.npcs = WORLD.npcSpecs.map(sp => Object.assign({ y: terrainH(sp.x, sp.z), yaw: sp.yaw || 0, wait: Math.random() * 3, target: null, model: null, merchant: !!sp.shop }, sp));
+}
+function npcModel(n) {
+  const m = makeHumanoid(n.look);
+  if (n.guard) setHeld(m, 'stone_spear');
+  if (n.shop) { const lab = makeLabel(n.name, '#ffe9a8'); lab.position.y = 2.25; lab.scale.set(2.6, 0.65, 1); m.root.add(lab); }
+  GAME.scene.add(m.root);
+  return m;
 }
 
 function makePlayer(pos) {
-  const m = makeHumanoid(Object.assign({ skin: 0xf1c9a0 }, GAME.look));
+  const m = makeHumanoid(Object.assign({ player: true, eyes: 0x2a7ab8, trim: 0xe8c860 }, GAME.look));
   GAME.scene.add(m.root);
   GAME.model = m;
   GAME.player = { x: pos.x, y: pos.y, z: pos.z, vy: 0, yaw: 0, onGround: true, hp: 100, maxHp: 100, food: 90, water: 90, stamina: 100, swing: 0, hitDone: true, attackCd: 0, inWater: false, spawn: { x: pos.x, y: pos.y, z: pos.z }, lastHurt: -99, speed: 0 };
@@ -134,12 +124,13 @@ function startNew(look) {
   buildWorld(seed, null);
   const s = WORLD.spawn;
   makePlayer({ x: s.x, y: terrainH(s.x, s.z), z: s.z });
-  const v = WORLD.village;
+  const v = WORLD.startVillage;
   GAME.cam.yaw = Math.atan2(s.x - v.x, s.z - v.z);
   GAME.inv = { coin: 5 }; GAME.time = 0.3; GAME.day = 1;
   GAME.started = true; GAME.paused = false;
   UI3.log('Вы очнулись в незнакомых землях. Нужно выжить!', '#ffe9a8');
   UI3.log('Подберите палки 🥢, камни 🪨 и траву 🌾 (E), затем смастерите топор (Tab).', '#ffe9a8');
+  UI3.log(`Рядом деревня ${v.name}, а за ней — столица ${WORLD.settlements[0].name}.`, '#ffe9a8');
   saveGame3(true);
 }
 
@@ -170,8 +161,9 @@ function loadGame3() {
   for (const [id, t, alive] of data.removed) {
     const o = WORLD.objects[id]; if (!o) continue;
     if (!alive) removeObject(o, t);
-    else if (o.t === 'bush') { o.berries = false; o.respawn = t; setInstVisible('berries', o.inst, null); }
+    else if (o.t === 'bush') { o.berries = false; o.respawn = t; }
   }
+  OBJ.dirty = true; if (WORLD.far.oak) rebuildFar();
   GAME.started = true; GAME.paused = false;
   UI3.log('С возвращением!', '#ffe9a8');
 }
@@ -234,12 +226,25 @@ function updatePlayer3(dt) {
   // NPC
   for (const n of GAME.npcs) { const dx = p.x - n.x, dz = p.z - n.z, d = Math.hypot(dx, dz); if (d < 0.6 && d > 0.001) { p.x = n.x + dx / d * 0.6; p.z = n.z + dz / d * 0.6; } }
   const ceil = collideBuildings(p, PLAYER_R, PLAYER_H);
-  const lim = WORLD.SIZE / 2 - 5;
+  const lim = WORLD.SIZE / 2 - 20;
   p.x = clamp(p.x, -lim, lim); p.z = clamp(p.z, -lim, lim);
   // вертикаль
-  if (inp.jump && p.onGround && p.stamina > 8 && !p.inWater) { p.vy = 7.6; p.onGround = false; p.stamina -= 8; }
+  if (inp.jump && p.onGround && p.stamina > 8 && !p.inWater) { p.vy = 7.6; p.onGround = false; p.stamina -= 8; p.jumpT = 0.25; }
+  else if (inp.jump && !p.onGround && !p.inWater && (p.jumpT || 0) <= 0) {
+    if (p.gliding) p.gliding = false;
+    else if (count('glider') && p.stamina > 5) { p.gliding = true; p.fallStart = p.y; }
+    else if (!count('glider')) note('noglider', '🪁 Нужен планер — купите в столице или смастерите на верстаке', '#fc8', 6);
+  }
+  p.jumpT = (p.jumpT || 0) - dt;
   inp.jump = false;
-  p.vy -= 22 * dt;
+  if (p.gliding) {
+    if (ml < 0.1) { p.x += Math.sin(p.yaw) * 6 * dt; p.z += Math.cos(p.yaw) * 6 * dt; }
+    else { p.x += mx * 3.5 * dt; p.z += mz * 3.5 * dt; }
+    p.vy = Math.max(p.vy - 22 * dt, -2.4); p.vy += (-2.4 - p.vy) * Math.min(1, dt * 3);
+    p.stamina -= 4 * dt;
+    if (p.stamina <= 0) { p.gliding = false; note('glidetired', 'Нет сил держать планер!', '#f99', 3); }
+  } else p.vy -= 22 * dt;
+  if (p.vy > -1) p.fallStart = Math.max(p.y, p.fallStart === undefined ? p.y : p.fallStart);
   if (ceil && p.vy > 0) p.vy = 0;
   p.y += p.vy * dt;
   let g = groundAt(p.x, p.z, p.y);
@@ -248,8 +253,12 @@ function updatePlayer3(dt) {
   if (terrainH(p.x, p.z) < waterLevel && p.y <= waterLevel + 0.05 && g < waterLevel) {
     // плавание
     p.y = Math.max(p.y, waterLevel); if (p.vy < 0) p.vy = 0; p.onGround = true; p.inWater = true;
-  } else if (p.y <= g) { p.y = g; p.vy = 0; p.onGround = true; }
+  } else if (p.y <= g) {
+    if (!p.onGround && p.vy < -17 && !p.gliding) { const dmg = Math.round((-p.vy - 17) * 4); if (dmg > 0) { hurtPlayer(dmg, 'падение с высоты'); UI3.float(`-${dmg}`, p.x, p.y + 2, p.z, '#f66'); } }
+    p.y = g; p.vy = 0; p.onGround = true;
+  }
   else p.onGround = p.y - g < 0.05;
+  if (p.onGround || p.inWater) { p.gliding = false; p.fallStart = p.y; }
   // удар
   if (p.swing > 0) {
     p.swing -= dt / 0.45;
@@ -262,7 +271,8 @@ function updatePlayer3(dt) {
   m.root.rotation.y = p.yaw;
   setHeld(m, heldId());
   const hid = heldId();
-  animateHumanoid(m, dt, p.speed, Math.max(0, p.swing), !p.onGround, { aim: hid === 'bow' && inp.useHeld, hold: hid === 'torch' || !!GAME.fishing });
+  if (m.glider) m.glider.visible = !!p.gliding;
+  animateHumanoid(m, dt, p.gliding ? 0 : p.speed, Math.max(0, p.swing), !p.onGround, { aim: hid === 'bow' && inp.useHeld, hold: hid === 'torch' || !!GAME.fishing, glide: p.gliding });
   if (m.held && m.held.userData.flame) m.held.userData.flame.scale.setScalar(0.85 + Math.random() * 0.3);
   if (p.onGround && p.speed > 0.1 && !p.inWater && Math.random() < dt * 8 * p.speed) spawnParticle(p.x, p.y + 0.05, p.z, 0xb8a888, 0.6, 0.08);
   if (p.inWater && p.speed > 0.1 && Math.random() < dt * 10) spawnParticle(p.x, -1.1 + 1.15, p.z, 0xdff0ff, 0.6, 0.1);
@@ -339,6 +349,8 @@ function hitResource(o, it) {
   if (isTree) {
     addItem('wood', r(3, 5)); addItem('stick', r(1, 2));
     if (o.t === 'oak' && Math.random() < 0.4) addItem('apple', r(1, 2));
+    if (o.t === 'palm') { if (Math.random() < 0.6) addItem('coconut', r(1, 2)); if (Math.random() < 0.4) addItem('dates', 1); }
+    if (o.t === 'birch' && Math.random() < 0.4) addItem('fiber', 2);
     if (o.t === 'pine' && Math.random() < 0.3) addItem('fiber', 2);
     SFX.play('fall');
     removeObject(o, GAME.now + 420 + Math.random() * 120);
@@ -401,13 +413,15 @@ function findInteract() {
     else if (q.type === 'workbench') label = 'Верстак: мастерить';
     else if (q.type === 'furnace') label = 'Печь: плавить';
     else if (q.type === 'well') label = 'Колодец: попить';
+    else if (q.type === 'waypoint') label = GAME.discovered['wp' + q.wp.id] ? 'Обелиск странствий: перенестись' : 'Активировать обелиск странствий';
     if (!label) continue;
-    const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) - (q.type === 'well' ? 1 : 0.4);
+    const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) - (q.type === 'well' ? 1 : q.type === 'waypoint' ? 1.3 : 0.4);
     if (d < 1.9 && Math.abs(q.y - p.y) < 2) cons(d, dx, dz, { kind: 'piece', q, label });
   }
   for (const n of GAME.npcs) {
     const dx = n.x - p.x, dz = n.z - p.z, d = Math.hypot(dx, dz);
     if (d < 2.5) cons(d - 0.5, dx, dz, { kind: 'npc', n, label: n.merchant ? 'Торговать: ' + n.name : 'Говорить: ' + n.name });
+    if (d < 2.5 && n.merchant && d < 3.2) cons(d - 0.8, dx, dz, { kind: 'npc', n, label: 'Торговать: ' + n.name });
   }
   if (!best) {
     for (const t of [0, 1.2, 2]) {
@@ -443,11 +457,26 @@ function doInteract() {
     else if (q.type === 'workbench') UI3.openCraft('workbench');
     else if (q.type === 'furnace') UI3.openCraft('furnace');
     else if (q.type === 'well') drink();
+    else if (q.type === 'waypoint') {
+      const k = 'wp' + q.wp.id;
+      if (!GAME.discovered[k]) {
+        GAME.discovered[k] = 1;
+        p.hp = p.maxHp; p.stamina = 100;
+        p.spawn = { x: q.wp.x + 2.5, y: q.wp.y, z: q.wp.z + 2.5 };
+        SFX.play('goal');
+        UI3.banner('Обелиск пробуждён', 'Теперь сюда можно перенестись с карты');
+        UI3.log('✨ Обелиск активирован: здоровье восстановлено, здесь точка возрождения.', '#8ef');
+        saveGame3(true);
+      } else UI3.openMap();
+    }
   } else if (it.kind === 'npc') {
     const n = it.n;
     n.yaw = Math.atan2(p.x - n.x, p.z - n.z);
-    if (n.merchant) UI3.openMerchant();
-    else { UI3.log(`<b>${n.name}:</b> «${NPC_LINES[Math.floor(Math.random() * NPC_LINES.length)]}»`, '#eee'); n.wait = 4; n.target = null; }
+    if (n.merchant) UI3.openMerchant(n);
+    else {
+      const R = REALMS[n.realm], lines = NPC_LINES_REALM[R.id].concat(NPC_LINES), line = n.guard ? `Добро пожаловать в ${WORLD.settlements[n.realm].name}, путник. Без глупостей.` : lines[Math.floor(Math.random() * lines.length)];
+      UI3.log(`<b>${n.name}:</b> «${line}»`, '#eee'); n.wait = 4; n.target = null;
+    }
   } else if (it.kind === 'water') drink();
 }
 function sleepBed(q) {
@@ -516,6 +545,7 @@ function updateBuildGhost() {
   let ok = pl.ok, reason = pl.reason;
   if (ok && !hasItems(def.cost)) { ok = false; reason = 'Не хватает материалов'; }
   if (ok && def.needs && !nearStation(def.needs, 8)) { ok = false; reason = `Нужен ${STATION_NAMES[def.needs].toLowerCase()} рядом`; }
+  if (ok && pl.d && townAt(pl.d.x, pl.d.z)) { ok = false; reason = 'В поселениях строить нельзя'; }
   GAME.placement = ok ? pl.d : null;
   GAME.placeReason = ok ? '' : reason;
   const g = GAME.ghost;
@@ -656,12 +686,12 @@ function spawnAnimals() {
     const x = p.x + Math.cos(ang) * d, z = p.z + Math.sin(ang) * d;
     const b = biomeAt(x, z);
     if (b === 'water') continue;
-    const v = WORLD.village;
-    if (v && Math.hypot(x - v.x, z - v.z) < 30) continue;
+    if (WORLD.settlements.some(s => Math.hypot(x - s.x, z - s.z) < s.r + 25)) continue;
     const pool = {
       meadow: night ? [['rabbit', 3], ['deer', 3], ['boar', 2], ['wolf', 4]] : [['rabbit', 4], ['deer', 4], ['boar', 2], ['wolf', 0.6]],
       forest: night ? [['deer', 2], ['boar', 2], ['wolf', 5], ['bear', 1]] : [['deer', 4], ['boar', 3], ['rabbit', 2], ['wolf', 1.2], ['bear', 0.5]],
       rock: [['wolf', 2], ['bear', 1], ['deer', 1]], snow: [['wolf', 3], ['bear', 1]], beach: [['rabbit', 3], ['boar', 1]],
+      oasis: [['rabbit', 3], ['deer', 2], ['boar', 1]], desert: night ? [['wolf', 2]] : [['boar', 0.6], ['rabbit', 0.6], ['wolf', 0.3]],
     }[b];
     if (!pool) continue;
     let tot = pool.reduce((s, q) => s + q[1], 0), r = Math.random() * tot, type = pool[0][0];
@@ -782,28 +812,34 @@ function hurtPlayer(dmg, src) {
 
 // ---------- Жители ----------
 function updateNPCs(dt) {
-  const v = WORLD.village;
+  const P = GAME.player;
   for (const n of GAME.npcs) {
+    const dist = Math.hypot(n.x - P.x, n.z - P.z);
+    if (dist > 100) { if (n.model) { GAME.scene.remove(n.model.root); n.model = null; } continue; }
+    if (!n.model) n.model = npcModel(n);
+    const lodNear = dist < 35;
+    if (n.lod !== lodNear) { n.lod = lodNear; n.model.root.traverse(o => { if (o.userData.outline) o.visible = lodNear; else if (o.isMesh) o.castShadow = lodNear; }); }
     let sp = 0;
-    if (!n.static) {
+    if (!n.static && n.home) {
       if (n.wait > 0) n.wait -= dt;
       else {
-        if (!n.target) n.target = { x: v.x + (Math.random() - 0.5) * 22, z: v.z + (Math.random() - 0.5) * 22 };
+        if (!n.target) { const a = Math.random() * 6.28, d = Math.random() * n.home.r; n.target = { x: n.home.x + Math.cos(a) * d, z: n.home.z + Math.sin(a) * d }; }
         const dx = n.target.x - n.x, dz = n.target.z - n.z, l = Math.hypot(dx, dz);
-        if (l < 0.5) { n.target = null; n.wait = 2 + Math.random() * 5; }
+        if (l < 0.5) { n.target = null; n.wait = 2 + Math.random() * 6; }
         else {
           const ox = n.x, oz = n.z;
-          n.x += dx / l * 1.6 * dt; n.z += dz / l * 1.6 * dt; sp = 0.35;
+          n.x += dx / l * 1.5 * dt; n.z += dz / l * 1.5 * dt; sp = 0.33;
           collideBuildings(n, 0.35, 1.7);
-          if (Math.hypot(n.x - ox, n.z - oz) < 0.5 * 1.6 * dt) { n.target = null; n.wait = 1; }
+          if (Math.hypot(n.x - ox, n.z - oz) < 0.5 * 1.5 * dt) { n.target = null; n.wait = 1; }
           n.yaw += angDiff(Math.atan2(dx, dz), n.yaw) * Math.min(1, dt * 6);
         }
       }
     }
+    if (dist < 4 && sp === 0) n.yaw += angDiff(Math.atan2(P.x - n.x, P.z - n.z), n.yaw) * Math.min(1, dt * 3);
     n.y = groundAt(n.x, n.z, (n.y || 0) + 0.3);
     n.model.root.position.set(n.x, n.y, n.z);
     n.model.root.rotation.y = n.yaw;
-    animateHumanoid(n.model, dt, sp, 0, false);
+    if (dist < 70) animateHumanoid(n.model, dt, sp, 0, false);
   }
 }
 
@@ -867,8 +903,12 @@ const GOALS = [
   { text: 'Постройте дом: фундамент, стены, дверь и крышу 🏠', done: () => ['wood_foundation', 'wood_doorway', 'wood_roof'].every(t => BUILD.pieces.some(q => q.type === t && !q.village)) },
   { text: 'Сделайте кровать 🛏️ — там вы будете возрождаться', done: () => BUILD.pieces.some(q => q.type === 'bed' && !q.village) },
   { text: 'Найдите деревню и поторгуйте с купцом 🪙', done: () => GAME.discovered.merchant },
+  { text: 'Активируйте обелиск странствий ✨ (подойдите и нажмите E)', done: () => Object.keys(GAME.discovered).some(k => k.startsWith('wp')) },
+  { text: 'Доберитесь до столицы Вельград 🏰 (по дороге от деревни)', done: () => GAME.discovered.set0 },
+  { text: 'Добудьте планер 🪁 и слетите с горы (прыжок в воздухе)', done: () => count('glider') > 0 },
   { text: 'Выплавьте железо в печи и выкуйте железный меч ⚔️', done: () => count('iron_sword') > 0 },
   { text: 'Найдите старые руины и их сундуки 🏚️', done: () => Object.keys(GAME.discovered).some(k => k.startsWith('ruin')) },
+  { text: 'Посетите все четыре столицы: Вельград, Хильдборг, Цзиньлун, Аль-Зария 🌍', done: () => [0, 1, 2, 3].every(i => GAME.discovered['set' + i]) },
 ];
 function checkGoals() {
   while (GAME.goal < GOALS.length && GOALS[GAME.goal].done()) {
@@ -879,9 +919,21 @@ function checkGoals() {
   }
 }
 function checkDiscover() {
-  const p = GAME.player, v = WORLD.village;
-  if (v && !GAME.discovered.village && Math.hypot(p.x - v.x, p.z - v.z) < 30) { GAME.discovered.village = 1; UI3.banner('Деревня Ольховка', 'Здесь можно поторговать с купцом'); }
-  WORLD.ruins.forEach((r, i) => {
+  const p = GAME.player, W = WORLD;
+  const ri = realmAt(p.x, p.z);
+  if (terrainH(p.x, p.z) > 0.5 && GAME.curRealm !== ri && W.rborder[vIdx(p.x, p.z)] > 20) {
+    const first = GAME.curRealm === undefined;
+    GAME.curRealm = ri;
+    if (!first) UI3.banner(REALMS[ri].name, REALMS[ri].sub);
+    GAME.discovered['realm' + ri] = 1;
+  }
+  W.settlements.forEach((s, i) => {
+    const d = s.kind === 'capital' ? Math.max(Math.abs(p.x - s.x), Math.abs(p.z - s.z)) : Math.hypot(p.x - s.x, p.z - s.z);
+    const inside = d < (s.kind === 'capital' ? 47 : 28);
+    if (inside && GAME.inSet !== i) { GAME.inSet = i; if (!GAME.discovered['set' + i] || s.kind === 'capital') UI3.banner(s.name, s.kind === 'capital' ? `Столица · ${REALMS[s.realm].name}` : `Деревня · ${REALMS[s.realm].name}`); GAME.discovered['set' + i] = 1; }
+    else if (!inside && GAME.inSet === i && d > (s.kind === 'capital' ? 55 : 36)) GAME.inSet = -1;
+  });
+  W.ruins.forEach((r, i) => {
     if (!GAME.discovered['ruin' + i] && Math.hypot(p.x - r.x, p.z - r.z) < 25) { GAME.discovered['ruin' + i] = 1; UI3.banner('Древние руины', 'Говорят, здесь остались сокровища'); }
   });
 }
@@ -913,6 +965,15 @@ function updateCameraAndLight(dt) {
   const hor = _sky.nHor.clone().lerp(_sky.dayHor, day).lerp(_sky.setHor, sunset * 0.8);
   const U = WORLD.sky.material.uniforms;
   U.top.value.copy(top); U.horizon.value.copy(hor); U.sunDir.value.copy(sunDir); U.moonDir.value.set(-sunDir.x, -sunDir.y, -sunDir.z);
+  U.dayK.value = day; U.setK.value = sunset;
+  U.sunCol.value.setRGB(1, lerp(0.6, 0.95, smooth(0, 0.4, elev)), lerp(0.4, 0.8, smooth(0, 0.4, elev)));
+  U.cloudCol.value.setRGB(lerp(0.16, 1, day) + sunset * 0.25, lerp(0.18, 1, day) + sunset * 0.05, lerp(0.28, 1, day) - sunset * 0.1);
+  U.cloudShade.value.setRGB(lerp(0.1, 0.74, day) + sunset * 0.2, lerp(0.12, 0.8, day), lerp(0.2, 0.93, day));
+  const WU = WORLD.water.material.uniforms;
+  WU.time.value = GFX.time.value; WU.sunDir.value.copy(sunDir); WU.skyCol.value.copy(hor); WU.lightK.value = lerp(0.22, 1, day);
+  WU.sunCol.value.copy(U.sunCol.value).multiplyScalar(smooth(-0.05, 0.2, elev));
+  if (GFX.winMat) GFX.winMat.color.setRGB(lerp(1.5, 0.3, day), lerp(1.1, 0.4, day), lerp(0.55, 0.52, day));
+  if (GFX.post) GFX.post.mComp.uniforms.warm.value = sunset * 2 + 0.4;
   WORLD.sky.position.copy(cam.position);
   WORLD.stars.position.copy(cam.position);
   WORLD.stars.material.opacity = 1 - smooth(-0.2, 0.05, elev);
@@ -921,24 +982,22 @@ function updateCameraAndLight(dt) {
   if (elev > -0.08) {
     S.position.set(p.x + sunDir.x * 100, p.y + sunDir.y * 100, p.z + sunDir.z * 100);
     S.color.setRGB(1, lerp(0.7, 0.95, smooth(0, 0.4, elev)), lerp(0.5, 0.85, smooth(0, 0.4, elev)));
-    S.intensity = 1.15 * smooth(-0.08, 0.15, elev);
+    S.intensity = 0.82 * smooth(-0.08, 0.15, elev);
   } else {
     S.position.set(p.x - sunDir.x * 100, p.y - sunDir.y * 100, p.z - sunDir.z * 100);
     S.color.setRGB(0.55, 0.65, 1); S.intensity = 0.22;
   }
   S.target.position.set(p.x, p.y, p.z);
-  GAME.hemi.intensity = lerp(0.14, 0.62, day);
-  GAME.hemi.color.setRGB(lerp(0.4, 0.82, day), lerp(0.5, 0.9, day), lerp(0.8, 1, day));
+  GAME.hemi.intensity = lerp(0.2, 0.52, day);
+  GAME.hemi.color.setRGB(lerp(0.4, 0.86, day), lerp(0.5, 0.93, day), lerp(0.85, 1, day));
   GAME.amb.intensity = lerp(0.12, 0.15, day);
-  WORLD.water.material.color.setRGB(lerp(0.05, 0.18, day), lerp(0.12, 0.45, day), lerp(0.25, 0.72, day));
-  WORLD.clouds.material.color.setRGB(lerp(0.15, 1, day), lerp(0.17, 1, day), lerp(0.25, 1, day));
-  WORLD.clouds.position.x = (GAME.now * 1.5) % 400;
   // источники света
   GAME.lightT -= dt;
   if (GAME.lightT <= 0) {
     GAME.lightT = 0.4;
+    for (const q of BUILD.pieces) if (q.mesh) q.mesh.visible = Math.abs(q.x - p.x) + Math.abs(q.z - p.z) < 260;
     const srcs = [];
-    for (const q of piecesNear(p.x, p.z, 45)) if (q.light) srcs.push(q);
+    for (const q of piecesNear(p.x, p.z, 45)) if (q.light && !srcs.includes(q)) srcs.push(q);
     srcs.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
     GAME.lightSrcs = srcs.slice(0, 4);
   }
@@ -961,6 +1020,11 @@ function render3(dt) {
     updateBuildGhost();
   }
   updateCameraAndLight(dt);
+  GFX.time.value += dt;
   updateDecoGrass(GAME.player.x, GAME.player.z);
-  GAME.renderer.render(GAME.scene, GAME.camera);
+  refreshNear(GAME.player.x, GAME.player.z);
+  GFX.player.value.set(GAME.player.x, GAME.player.y, GAME.player.z);
+  updateRealmAnim(dt);
+  if (GFX.post) GFX.post.render(GAME.renderer, GAME.scene, GAME.camera);
+  else GAME.renderer.render(GAME.scene, GAME.camera);
 }

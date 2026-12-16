@@ -66,6 +66,13 @@ const ITEMS = {
   arrow: { name: 'Стрела', icon: '➶', type: 'ammo', price: 1 },
   torch: { name: 'Факел', icon: '🔥', type: 'tool', tool: 'torch', dmg: 4, price: 3 },
   fishing_rod: { name: 'Удочка', icon: '🎣', type: 'tool', tool: 'rod', dmg: 2, price: 12 },
+  glider: { name: 'Планер', icon: '🪁', type: 'misc', price: 50 },
+  coconut: { name: 'Кокос', icon: '🥥', type: 'food', food: 12, water: 16, price: 3 },
+  dates: { name: 'Финики', icon: '🌴', type: 'food', food: 16, price: 3 },
+  rice_ball: { name: 'Рисовый колобок', icon: '🍙', type: 'food', food: 34, hp: 5, price: 6 },
+  dumplings: { name: 'Пельмени', icon: '🥟', type: 'food', food: 45, hp: 10, price: 10 },
+  fish_soup: { name: 'Северная уха', icon: '🥣', type: 'food', food: 40, water: 20, hp: 10, price: 9 },
+  honey_cake: { name: 'Медовый пирог', icon: '🥧', type: 'food', food: 40, hp: 12, price: 9 },
 };
 
 // station: null — в руках, иначе нужна постройка рядом
@@ -86,6 +93,7 @@ const RECIPES = [
   { id: 'cooked_fish', need: { fish: 1 }, station: 'campfire' },
   { id: 'stew', need: { raw_meat: 1, mushroom: 2, berries: 2, flask_water: 1 }, give: { flask: 1 }, station: 'campfire' },
   { id: 'iron', need: { iron_ore: 2, coal: 1 }, station: 'furnace' },
+  { id: 'glider', need: { wood: 4, hide: 4, fiber: 10 }, station: 'workbench' },
 ];
 const STATION_NAMES = { workbench: 'Верстак', campfire: 'Костёр', furnace: 'Печь' };
 
@@ -115,6 +123,9 @@ const STRUCTS = {
 const RES = {
   oak: { name: 'Дуб', hp: 6, tool: 'axe', r: 0.45 },
   pine: { name: 'Ель', hp: 6, tool: 'axe', r: 0.4 },
+  birch: { name: 'Берёза', hp: 5, tool: 'axe', r: 0.35 },
+  maple: { name: 'Клён', hp: 6, tool: 'axe', r: 0.42 },
+  palm: { name: 'Пальма', hp: 5, tool: 'axe', r: 0.35 },
   rock: { name: 'Скала', hp: 7, tool: 'pick', r: 1.1 },
   iron_rock: { name: 'Железная руда', hp: 8, tool: 'pick', r: 1.0 },
   coal_rock: { name: 'Угольная жила', hp: 7, tool: 'pick', r: 1.0 },
@@ -136,7 +147,32 @@ const ANIMALS = {
 };
 
 const MERCHANT_SELL = ['bread', 'cooked_meat', 'flask', 'bandage', 'torch', 'arrow', 'bow', 'iron', 'iron_axe', 'iron_pickaxe', 'iron_sword'];
-const MERCHANT_BUY = ['hide', 'raw_meat', 'cooked_meat', 'fish', 'cooked_fish', 'wood', 'stone', 'iron_ore', 'coal', 'iron', 'berries', 'mushroom', 'apple', 'herb'];
+const MERCHANT_BUY = ['hide', 'raw_meat', 'cooked_meat', 'fish', 'cooked_fish', 'wood', 'stone', 'iron_ore', 'coal', 'iron', 'berries', 'mushroom', 'apple', 'herb', 'coconut', 'dates'];
+// Виды торговцев
+const SHOPS = {
+  general: { title: 'Лавка', sell: ['bread', 'flask', 'flask_water', 'bandage', 'torch', 'fishing_rod', 'arrow', 'glider'] },
+  village: { title: 'Торговец', sell: ['bread', 'cooked_meat', 'flask', 'bandage', 'torch', 'arrow', 'bow'] },
+  smith: { title: 'Кузница', sell: ['iron', 'iron_axe', 'iron_pickaxe', 'iron_sword', 'bow', 'arrow'] },
+  food: { title: 'Кухня', sell: ['bread', 'cooked_meat', 'cooked_fish', 'stew', 'flask_water'] },
+};
+
+// ---------- Страны ----------
+const REALMS = [
+  { id: 'velmar', name: 'Королевство Вельмар', sub: 'Край ветров, лугов и мельниц', capital: 'Вельград', villages: ['Ольховка', 'Тихий Брод'], ang: Math.PI, dish: 'honey_cake', snow: 50,
+    look: { shirts: [0x3a6ab8, 0x4a8a4a, 0xc0a060, 0x8a4a3a, 0x6a5a9a], hairs: [0xe0c070, 0x8a5a30, 0x4a2a14, 0xc06a30] } },
+  { id: 'hild', name: 'Ярлство Хильдхейм', sub: 'Суровый север снегов и фьордов', capital: 'Хильдборг', villages: ['Снежный Дол', 'Ледяная Гавань'], ang: -Math.PI / 2, dish: 'fish_soup', snow: 20,
+    look: { shirts: [0x5a6a7a, 0x7a4a3a, 0x3a4a5a, 0xa0a8b0, 0x4a3a2a], hairs: [0xf0e0b0, 0xd8d8d8, 0xb06a30, 0x8a6a40] } },
+  { id: 'lunx', name: 'Царство Лунсянь', sub: 'Земля каменных пиков и красных фонарей', capital: 'Цзиньлун', villages: ['Бамбуковая Роща', 'Яшмовый Ручей'], ang: 0, dish: 'dumplings', snow: 52,
+    look: { shirts: [0xb02a2a, 0x2a6a5a, 0xd8b050, 0x3a3a5a, 0xe0d8c0], hairs: [0x1a1a22, 0x2a1a14, 0x3a3a4a, 0x6a2a2a] } },
+  { id: 'zar', name: 'Султанат Зарияд', sub: 'Пески, оазисы и древние тайны', capital: 'Аль-Зария', villages: ['Оазис Мирадж', 'Караван-Сарай'], ang: Math.PI / 2, dish: 'dates', snow: 99,
+    look: { shirts: [0xe8e0d0, 0x2a8a8a, 0xc08a3a, 0x8a2a5a, 0xd8c8a0], hairs: [0x1a1410, 0x2a1a10, 0x4a3020, 0xe8e8e8] } },
+];
+const NPC_LINES_REALM = {
+  velmar: ['Ветер сегодня добрый — мельницы так и поют!', 'В Вельграде лучшие медовые пироги на всём континенте.', 'На севере, за горами, лежит Хильдхейм. Там вечная зима.', 'Говорят, с планером можно слететь с любой скалы, как птица.'],
+  hild: ['Не стой долго на ветру, путник, — отморозишь нос.', 'Ярл Хильдборга не жалует чужаков, но честным рады всегда.', 'В горах водятся медведи. Держи меч наготове.', 'Наша уха согреет лучше любого костра.'],
+  lunx: ['Каменные пики Лунсяня стоят здесь с начала времён.', 'Красные фонари зажигают, чтобы духи предков нашли дорогу домой.', 'Пельмени в Цзиньлуне лепят по рецепту прабабушек.', 'Торговля — сердце нашего царства. Монета любит счёт.'],
+  zar: ['Пески хранят много тайн. И много костей.', 'Без воды в пустыню не ходи — запомни это, странник.', 'Финики из оазиса Мирадж — слаще мёда.', 'Говорят, под дюнами спят руины древних царей.'],
+};
 
 const NPC_LINES = [
   'Добрый день, путник! Далеко ли путь держишь?',

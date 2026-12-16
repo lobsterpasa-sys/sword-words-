@@ -10,7 +10,6 @@ function canvasTex(draw, w = 128, h = 128) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
@@ -49,19 +48,19 @@ function initBuildMats() {
     for (let i = 0; i < 400; i++) { g.strokeStyle = `hsl(42, 45%, ${35 + Math.random() * 25}%)`; g.beginPath(); const x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 4, y + 12); g.stroke(); }
   });
   BUILD.mats = {
-    wood: new THREE.MeshLambertMaterial({ map: planks }),
-    stone: new THREE.MeshLambertMaterial({ map: stone }),
-    roof: new THREE.MeshLambertMaterial({ map: roof }),
-    thatch: new THREE.MeshLambertMaterial({ map: thatch }),
-    dark: new THREE.MeshLambertMaterial({ color: 0x4a3020 }),
-    iron: new THREE.MeshLambertMaterial({ color: 0x555a60 }),
-    cloth: new THREE.MeshLambertMaterial({ color: 0xb03a3a }),
-    white: new THREE.MeshLambertMaterial({ color: 0xe8e0d0 }),
+    wood: toonMat({ map: planks }),
+    stone: toonMat({ map: stone }),
+    roof: toonMat({ map: roof }),
+    thatch: toonMat({ map: thatch }),
+    dark: toonMat({ color: 0x4a3020 }),
+    iron: toonMat({ color: 0x555a60 }),
+    cloth: toonMat({ color: 0xb03a3a }),
+    white: toonMat({ color: 0xe8e0d0 }),
     fire: new THREE.MeshBasicMaterial({ color: 0xffa030 }),
     fire2: new THREE.MeshBasicMaterial({ color: 0xffe070 }),
-    glass: new THREE.MeshLambertMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.35 }),
-    coal: new THREE.MeshLambertMaterial({ color: 0x222222 }),
-    water: new THREE.MeshLambertMaterial({ color: 0x2f74b5 }),
+    glass: toonMat({ color: 0x9fd0ff, transparent: true, opacity: 0.35 }),
+    coal: toonMat({ color: 0x222222 }),
+    water: toonMat({ color: 0x2f74b5 }),
   };
   BUILD.ghostOk = new THREE.MeshBasicMaterial({ color: 0x55ff77, transparent: true, opacity: 0.4, depthWrite: false });
   BUILD.ghostBad = new THREE.MeshBasicMaterial({ color: 0xff4444, transparent: true, opacity: 0.4, depthWrite: false });
@@ -167,7 +166,7 @@ function makePieceMesh(p) {
     box(g, 2.6, 0.9, 1.0, M.wood, 0, 0.45, 0);
     for (const x of [-1.25, 1.25]) { box(g, 0.12, 2.6, 0.12, M.dark, x, 1.3, -0.45); box(g, 0.12, 2.3, 0.12, M.dark, x, 1.15, 0.45); }
     const aw = box(g, 2.9, 0.08, 1.5, M.cloth, 0, 2.45, 0.05); aw.rotation.x = 0.25;
-    for (let k = 0; k < 5; k++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12, 0), new THREE.MeshLambertMaterial({ color: [0xd03030, 0xe0a030, 0x60a040, 0xa05030, 0xe0e0a0][k] })); c.position.set(-0.9 + k * 0.45, 1.0, 0.1); g.add(c); }
+    for (let k = 0; k < 5; k++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12, 0), toonMat({ color: [0xd03030, 0xe0a030, 0x60a040, 0xa05030, 0xe0e0a0][k] })); c.position.set(-0.9 + k * 0.45, 1.0, 0.1); g.add(c); }
   }
   return g;
 }
@@ -452,38 +451,12 @@ function buildHouse(scene, ci, ck, w, dpt, y, doorSide, opts = {}) {
   return out;
 }
 
-function buildVillage(scene) {
-  const v = WORLD.village;
-  if (!v) return;
-  clearObjectsAround(v.x, v.z, 26);
-  const ci = Math.floor(v.x / BS), ck = Math.floor(v.z / BS);
-  const yAt = (i, k, w, d) => { let mx = -1e9; for (let a = 0; a <= w; a++) for (let b = 0; b <= d; b++) mx = Math.max(mx, terrainH((i + a) * BS, (k + b) * BS)); return Math.round((mx + 0.3) * 4) / 4; };
-  const houses = [[ci - 6, ck - 5, 3, 2, 's'], [ci + 3, ck - 5, 2, 2, 's'], [ci - 6, ck + 3, 2, 2, 'n'], [ci + 3, ck + 3, 3, 2, 'n']];
-  const vill = { houses: [], chests: [] };
-  houses.forEach(([i, k, w, d, door], n) => {
-    const y = yAt(i, k, w, d);
-    buildHouse(scene, i, k, w, d, y, door);
-    const inside = { x: (i + 0.5) * BS, z: (k + 0.5) * BS };
-    if (n === 0) { const c = addPiece({ type: 'chest', x: inside.x, y, z: inside.z, rot: 0, village: true, items: { bread: 2, flask: 1, stick: 3 } }, scene); vill.chests.push(c); }
-    addPiece({ type: n % 2 ? 'table' : 'bed', x: (i + w - 0.5) * BS, y, z: (k + 0.5) * BS + 0.2, rot: 0, village: true }, scene);
-    vill.houses.push({ x: (i + w / 2) * BS, z: (k + d / 2) * BS });
-  });
-  const y0 = terrainH(v.x, v.z);
-  addPiece({ type: 'well', x: v.x, y: y0 - 0.1, z: v.z, rot: 0, village: true }, scene);
-  addPiece({ type: 'stall', x: v.x + 5, y: terrainH(v.x + 5, v.z - 0.5) - 0.05, z: v.z - 0.5, rot: 0, village: true }, scene);
-  addPiece({ type: 'campfire', x: v.x - 5, y: terrainH(v.x - 5, v.z + 1), z: v.z + 1, rot: 0, village: true }, scene);
-  addPiece({ type: 'workbench', x: v.x - 4, y: terrainH(v.x - 4, v.z - 3), z: v.z - 3, rot: 0, village: true }, scene);
-  for (const [dx, dz] of [[-10, 8], [10, -8], [10, 8], [-10, -8]]) addPiece({ type: 'torch_post', x: v.x + dx, y: terrainH(v.x + dx, v.z + dz), z: v.z + dz, village: true }, scene);
-  WORLD.villageInfo = vill;
-  WORLD.merchantPos = { x: v.x + 5, z: v.z + 0.6 };
-}
-
 function buildRuins(scene) {
   WORLD.ruins.forEach((r, n) => {
     clearObjectsAround(r.x, r.z, 9);
     const ci = Math.floor(r.x / BS) - 1, ck = Math.floor(r.z / BS) - 1;
     buildHouse(scene, ci, ck, 3, 3, Math.round((r.y + 0.3) * 4) / 4, 's', { stone: true, ruin: true });
-    const loot = [{ coin: 25, iron: 3, cooked_meat: 2, arrow: 10 }, { coin: 40, iron_sword: 1, bandage: 3 }, { coin: 30, iron_pickaxe: 1, coal: 6 }, { coin: 60, bow: 1, arrow: 15, flask_water: 1 }][n % 4];
+    const loot = [{ coin: 25, iron: 3, cooked_meat: 2, arrow: 10 }, { coin: 40, iron_sword: 1, bandage: 3 }, { coin: 30, iron_pickaxe: 1, coal: 6 }, { coin: 60, bow: 1, arrow: 15, flask_water: 1 }, { coin: 45, glider: 1, bread: 2 }, { coin: 80, iron: 5, stew: 1 }][n % 6];
     addPiece({ type: 'chest', x: (ci + 1.5) * BS, y: Math.round((r.y + 0.3) * 4) / 4, z: (ck + 1.5) * BS, rot: 0, village: true, items: Object.assign({}, loot) }, scene);
   });
 }

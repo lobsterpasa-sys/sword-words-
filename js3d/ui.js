@@ -152,7 +152,7 @@ const UI3 = {
   },
   minimap() {
     const c = $('#minimap'), g = c.getContext('2d'), p = GAME.player, W = WORLD;
-    const N = W.SEG + 1, k = N / W.SIZE, R = 70; // метров в радиусе
+    const N = W.SEG + 1, k = N / W.SIZE, R = 110; // метров в радиусе
     const mx = (p.x + W.SIZE / 2) * k, mz = (p.z + W.SIZE / 2) * k;
     g.save();
     g.clearRect(0, 0, c.width, c.height);
@@ -164,7 +164,8 @@ const UI3 = {
     const pt = (x, z) => [(x - p.x) * s + c.width / 2, (z - p.z) * s + c.height / 2];
     g.font = `${Math.round(c.width / 9)}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     const icon = (x, z, ic) => { let [px, pz] = pt(x, z); const dx = px - c.width / 2, dz = pz - c.height / 2, d = Math.hypot(dx, dz), mr = c.width / 2 - 10; if (d > mr) { px = c.width / 2 + dx / d * mr; pz = c.height / 2 + dz / d * mr; } g.fillText(ic, px, pz); };
-    if (W.village) icon(W.village.x, W.village.z, '🏘️');
+    for (const s of W.settlements) icon(s.x, s.z, s.kind === 'capital' ? '🏰' : '🏘️');
+    for (const wp of W.waypoints) if (Math.hypot(wp.x - p.x, wp.z - p.z) < R * 1.2) { const [wx, wz] = pt(wp.x, wp.z); g.fillStyle = GAME.discovered['wp' + wp.id] ? '#6ef' : '#889'; g.beginPath(); g.arc(wx, wz, 4, 0, 7); g.fill(); }
     W.ruins.forEach((r, i) => { if (GAME.discovered['ruin' + i]) icon(r.x, r.z, '🏚️'); });
     if (p.spawn) icon(p.spawn.x, p.spawn.z, '🛏️');
     for (const a of GAME.animals) { const [ax, az] = pt(a.x, a.z); g.fillStyle = a.def.behavior === 'hunt' ? '#f44' : '#fd6'; g.fillRect(ax - 2, az - 2, 4, 4); }
@@ -280,38 +281,81 @@ const UI3 = {
     });
   },
 
-  openMerchant() {
+  openMerchant(n) {
     GAME.discovered.merchant = 1;
+    const shop = SHOPS[(n && n.shop) || 'village'];
+    let stock = shop.sell.slice();
+    if (n && n.shop === 'food') stock.push(REALMS[n.realm].dish);
+    if (n && REALMS[n.realm].id === 'zar' && n.shop !== 'smith') stock.push('coconut', 'dates');
+    if (n && REALMS[n.realm].id === 'lunx' && n.shop === 'food') stock.push('rice_ball');
+    stock = [...new Set(stock)];
     const buyP = id => Math.ceil(ITEMS[id].price * 1.6), sellP = id => Math.max(1, Math.floor(ITEMS[id].price * 0.6));
-    this.open('🪙 Купец Гарольд', [['buy', 'Купить'], ['sell', 'Продать']], t => {
+    this.open('🪙 ' + (n ? n.name : 'Торговец'), [['buy', 'Купить'], ['sell', 'Продать']], t => {
       let h = `<p class="hint">У вас: 🪙 <b>${count('coin')}</b> монет</p>`;
-      if (t === 'buy') for (const id of MERCHANT_SELL) {
-        const it = ITEMS[id], pr = buyP(id), n = id === 'arrow' ? 10 : 1;
-        h += `<div class="row"><span class="ic">${it.icon}</span><div class="rn"><div>${esc(it.name)}${n > 1 ? ' ×' + n : ''}</div><small>${this.itemDesc(id)}</small></div>${this.btn(`${pr * n} 🪙`, () => { if (count('coin') < pr * n) return; removeItems({ coin: pr * n }); addItem(id, n, true); SFX.play('coin'); this.refresh(); }, '', count('coin') < pr * n)}</div>`;
+      if (t === 'buy') for (const id of stock) {
+        const it = ITEMS[id], pr = buyP(id), n2 = id === 'arrow' ? 10 : 1;
+        h += `<div class="row"><span class="ic">${it.icon}</span><div class="rn"><div>${esc(it.name)}${n2 > 1 ? ' ×' + n2 : ''}</div><small>${id === 'glider' ? 'Прыжок в воздухе — парить над землёй' : this.itemDesc(id)}</small></div>${this.btn(`${pr * n2} 🪙`, () => { if (count('coin') < pr * n2) return; removeItems({ coin: pr * n2 }); addItem(id, n2, true); SFX.play('coin'); this.refresh(); }, '', count('coin') < pr * n2)}</div>`;
       }
       else {
         const list = MERCHANT_BUY.filter(id => count(id));
-        if (!list.length) h += '<p class="hint">Купцу интересны шкуры, мясо, рыба, руда, железо, дрова и дары леса.</p>';
+        if (!list.length) h += '<p class="hint">Торговцам интересны шкуры, мясо, рыба, руда, железо, дрова и дары леса.</p>';
         for (const id of list) {
-          const it = ITEMS[id], pr = sellP(id), n = count(id);
-          h += `<div class="row"><span class="ic">${it.icon}</span><div class="rn"><div>${esc(it.name)} ×${n}</div><small>по ${pr} 🪙</small></div>${this.btn(`×1 · ${pr}`, () => { removeItems({ [id]: 1 }); addItem('coin', pr, true); SFX.play('coin'); this.refresh(); })}${n > 1 ? this.btn(`Все · ${pr * n}`, () => { removeItems({ [id]: n }); addItem('coin', pr * n, true); SFX.play('coin'); this.refresh(); }) : ''}</div>`;
+          const it = ITEMS[id], pr = sellP(id), c = count(id);
+          h += `<div class="row"><span class="ic">${it.icon}</span><div class="rn"><div>${esc(it.name)} ×${c}</div><small>по ${pr} 🪙</small></div>${this.btn(`×1 · ${pr}`, () => { removeItems({ [id]: 1 }); addItem('coin', pr, true); SFX.play('coin'); this.refresh(); })}${c > 1 ? this.btn(`Все · ${pr * c}`, () => { removeItems({ [id]: c }); addItem('coin', pr * c, true); SFX.play('coin'); this.refresh(); }) : ''}</div>`;
         }
       }
       return h;
     });
   },
 
+  teleport(wp) {
+    this.close();
+    UI3.fade(() => {
+      const p = GAME.player;
+      p.x = wp.x + 2.5; p.z = wp.z + 2.5; p.y = groundAt(p.x, p.z, wp.y + 2); p.vy = 0; p.gliding = false;
+      for (const a of GAME.animals) GAME.scene.remove(a.model.root);
+      GAME.animals = [];
+      OBJ.dirty = true;
+      UI3.log(`✨ Вы перенеслись: ${wp.name}`, '#8ef');
+    });
+  },
   openMap() {
-    this.open('🗺️ Карта', null, () => '<canvas id="bigmap"></canvas><div class="legend">🏘️ деревня · 🏚️ руины · 🛏️ возрождение · ▲ вы</div>');
-    const c = $('#bigmap'), W = WORLD, p = GAME.player;
-    const size = Math.floor(Math.min($('#pbody').clientWidth - 8, innerHeight * 0.68));
+    const W = WORLD;
+    this.open('🗺️ Карта континента', null, () => {
+      let h = '<canvas id="bigmap"></canvas><div class="legend">🏰 столица · 🏘️ деревня · ◆ обелиск (голубой — активирован) · 🏚️ руины · 🛏️ возрождение · ▲ вы</div>';
+      const act = W.waypoints.filter(w => GAME.discovered['wp' + w.id]);
+      h += '<h4>✨ Перенестись к обелиску</h4>';
+      if (!act.length) h += '<p class="hint">Активируйте обелиски странствий в деревнях и городах (E рядом с ними) — и сможете мгновенно перемещаться между ними.</p>';
+      else h += '<div class="grid">' + act.map(w => `<div class="cell"><div class="cn">${esc(w.name)}</div><small>${esc(REALMS[w.realm].name)}</small><div class="cb">${this.btn('Перенестись', () => this.teleport(w), 'g')}</div></div>`).join('') + '</div>';
+      return h;
+    });
+    const c = $('#bigmap'), p = GAME.player;
+    const size = Math.floor(Math.min($('#pbody').clientWidth - 8, innerHeight * 0.66));
     const dpr = window.devicePixelRatio || 1;
     c.width = c.height = size * dpr; c.style.width = c.style.height = size + 'px';
     const g = c.getContext('2d');
     g.drawImage(W.mapImg, 0, 0, c.width, c.height);
     const k = c.width / W.SIZE, pt = (x, z) => [(x + W.SIZE / 2) * k, (z + W.SIZE / 2) * k];
-    g.font = `${16 * dpr}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    if (W.village) { const [x, z] = pt(W.village.x, W.village.z); g.fillText('🏘️', x, z); }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    // названия стран
+    REALMS.forEach((R, i) => {
+      const s = W.settlements[i], [x, z] = pt(W.realmCenters[i].x, W.realmCenters[i].z);
+      g.font = `bold italic ${Math.round(15 * dpr)}px Georgia, serif`; g.lineWidth = 4 * dpr; g.strokeStyle = 'rgba(0,0,0,0.55)'; g.fillStyle = GAME.discovered['realm' + i] ? '#fff2c8' : 'rgba(255,242,200,0.6)';
+      const [sx, sz] = pt(s.x, s.z);
+      const ty = sz + (sz > c.height / 2 ? 34 : -34) * dpr;
+      g.strokeText(R.name, sx, ty); g.fillText(R.name, sx, ty);
+    });
+    g.font = `${Math.round(15 * dpr)}px serif`;
+    for (const s of W.settlements) {
+      const [x, z] = pt(s.x, s.z);
+      g.fillText(s.kind === 'capital' ? '🏰' : '🏘️', x, z);
+      if (GAME.discovered['set' + W.settlements.indexOf(s)] || s.kind === 'capital') {
+        g.font = `bold ${Math.round((s.kind === 'capital' ? 12 : 10) * dpr)}px sans-serif`; g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(0,0,0,0.7)'; g.fillStyle = '#fff';
+        g.strokeText(s.name, x, z + 13 * dpr); g.fillText(s.name, x, z + 13 * dpr);
+        g.font = `${Math.round(15 * dpr)}px serif`;
+      }
+    }
+    for (const w of W.waypoints) { const [x, z] = pt(w.x, w.z); g.fillStyle = GAME.discovered['wp' + w.id] ? '#5ef' : '#99a'; g.strokeStyle = '#000'; g.lineWidth = 1.5 * dpr; g.beginPath(); g.moveTo(x + 9 * dpr, z - 9 * dpr); g.lineTo(x + 13 * dpr, z - 4 * dpr); g.lineTo(x + 9 * dpr, z + 1 * dpr); g.lineTo(x + 5 * dpr, z - 4 * dpr); g.closePath(); g.fill(); g.stroke(); }
     W.ruins.forEach((r, i) => { if (GAME.discovered['ruin' + i]) { const [x, z] = pt(r.x, r.z); g.fillText('🏚️', x, z); } });
     const [sx, sz] = pt(p.spawn.x, p.spawn.z); g.fillText('🛏️', sx, sz);
     const [px, pz] = pt(p.x, p.z);
@@ -341,7 +385,11 @@ const UI3 = {
           <li>🏭 В печи из руды и угля выплавляется железо, на верстаке — железные инструменты, лук и стрелы.</li>
           <li>🐺 Ночью выходят волки. Стены и двери защищают: звери не пройдут сквозь них.</li>
           <li>🛏️ Кровать — точка возрождения и способ проспать ночь.</li>
-          <li>🏘️ В деревне живёт купец: продавайте шкуры и мясо, покупайте железные инструменты. 🏚️ В руинах на холмах спрятаны сундуки.</li>
+          <li>🌍 Континент поделён на четыре страны: <b>Вельмар</b> (луга и мельницы), <b>Хильдхейм</b> (снежный север), <b>Лунсянь</b> (каменные пики и клёны), <b>Зарияд</b> (пустыня и оазисы). В каждой — столица за крепостными стенами и деревни, связанные дорогами.</li>
+          <li>🏰 В столицах есть рынок: лавка, кузница и кухня с местными блюдами. 🏘️ В деревнях — торговец, колодец, костёр и верстак.</li>
+          <li>✨ <b>Обелиски странствий</b> стоят в каждом поселении. Активируйте их (E) — и переноситесь между ними через карту (M).</li>
+          <li>🪁 <b>Планер</b>: прыгните и нажмите прыжок ещё раз в воздухе — будете парить. Без планера падение с большой высоты опасно!</li>
+          <li>🏚️ В руинах по всему континенту спрятаны сундуки с добычей.</li>
         </ul></div>`;
     });
   },
@@ -359,7 +407,7 @@ const UI3 = {
     const draw = () => {
       t.innerHTML = `<div class="tbox">
         <div class="logo">⚔️ SWORD WORDS</div><div class="sub">Земли странника</div>
-        <p class="tdesc">Открытый 3D-мир в духе средневековья. Добывайте еду и воду, рубите лес, добывайте руду, мастерите инструменты и оружие, охотьтесь, рыбачьте и стройте свой дом — как захотите.</p>
+        <p class="tdesc">Огромный континент из четырёх стран со столицами и деревнями. Путешествуйте, парите на планере, добывайте еду, рубите лес, мастерите, охотьтесь и стройте свой дом — как захотите.</p>
         ${save ? '<button class="big g" id="tCont">▶ Продолжить</button>' : ''}
         <div class="lbl">Цвет одежды героя</div>
         <div class="colors">${colors.map((c, i) => `<button class="col ${i === ci ? 'on' : ''}" data-c="${i}" style="background:#${c.toString(16).padStart(6, '0')}"></button>`).join('')}</div>

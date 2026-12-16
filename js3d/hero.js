@@ -3,7 +3,8 @@
 'use strict';
 
 const HERO = {
-  url: 'assets/hero.vrm',
+  // локально — файл из репозитория, в опубликованной версии — загруженная копия
+  urls: ['assets/hero.vrm', '/_blob/61d89e1d9a2e23efee43fb6fa7e5615a'],
   height: 1.72,        // рост героя в мире, м
   gltf: null,          // загруженная модель
   failed: false,
@@ -17,9 +18,13 @@ HERO.load = function () {
     if (!window.THREE_VRM) { HERO.failed = true; res(null); return; }
     const loader = new THREE_VRM.GLTFLoader();
     loader.register(p => new THREE_VRM.VRMLoaderPlugin(p));
-    loader.load(HERO.url, gltf => { HERO.gltf = gltf; res(gltf); },
-      e => { if (e.total) HERO.progress = e.loaded / e.total; },
-      err => { console.warn('VRM не загрузилась', err); HERO.failed = true; res(null); });
+    const tryUrl = i => {
+      if (i >= HERO.urls.length) { HERO.failed = true; res(null); return; }
+      loader.load(HERO.urls[i], gltf => { HERO.gltf = gltf; res(gltf); },
+        e => { if (e.total) HERO.progress = e.loaded / e.total; },
+        err => { if (i === HERO.urls.length - 1) console.warn('VRM не загрузилась', err); tryUrl(i + 1); });
+    };
+    tryUrl(0);
   });
   return HERO.ready;
 };

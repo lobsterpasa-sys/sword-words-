@@ -502,7 +502,10 @@ const UI = {
       <p class="tdesc">Открытый мир в духе фэнтези про авантюристов: гильдия и ранги, профессии, ремёсла, торговля, кони, свой дом, деревни и столицы — и древний дракон в горах. Живи как хочешь.</p>
       ${save ? '<button class="big g" id="tCont">▶ Продолжить</button>' : ''}
       <button class="big" id="tNew">✦ Новая игра</button></div>`;
-    if (save) $('#tCont').onclick = () => { t.style.display = 'none'; loadGame(); UI.afterStart(); };
+    if (save) $('#tCont').onclick = () => {
+      try { loadGame(); t.style.display = 'none'; UI.afterStart(); }
+      catch (e) { console.error(e); $('#tCont').textContent = 'Сохранение повреждено — начните новую игру'; $('#tCont').disabled = true; }
+    };
     $('#tNew').onclick = () => this.showNewGame();
   },
   showNewGame() {
@@ -522,7 +525,8 @@ const UI = {
       t.querySelectorAll('.kg').forEach(b => b.onclick = () => { this._name = $('#nName').value; kingdom = +b.dataset.k; draw(); });
       $('#nBack').onclick = () => this.showTitle();
       $('#nStart').onclick = () => {
-        if (hasSave() && !confirm('Начать новую игру? Текущее сохранение будет перезаписано.')) return;
+        const sb = $('#nStart');
+        if (hasSave() && !sb.dataset.sure) { sb.dataset.sure = '1'; sb.textContent = '⚠ Старое сохранение будет удалено. Нажмите ещё раз'; sb.classList.remove('g'); return; }
         const name = ($('#nName').value || 'Герой').trim().slice(0, 16);
         t.innerHTML = '<div class="tbox"><div class="logo sm">Создаём мир...</div><p class="tdesc">Рождаются королевства, прокладываются дороги</p></div>';
         setTimeout(() => {

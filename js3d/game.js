@@ -110,7 +110,10 @@ function npcModel(n) {
 }
 
 function makePlayer(pos) {
-  const m = makeHumanoid(Object.assign({ player: true, eyes: 0x2a7ab8, trim: 0xe8c860 }, GAME.look));
+  let m = GAME.model && GAME.model.isVrm ? GAME.model : null;
+  if (m) { if (m.cape) m.cape.traverse(o => { if (o.material) o.material.color.setHex((GAME.look && GAME.look.cape) || 0x1c1c22); }); }
+  else m = makeVrmHero(GAME.look || {}) || makeHumanoid(Object.assign({ player: true, eyes: 0x2a7ab8, trim: 0xe8c860 }, GAME.look));
+  m.held = m.held || null;
   GAME.scene.add(m.root);
   GAME.model = m;
   GAME.player = { x: pos.x, y: pos.y, z: pos.z, vy: 0, yaw: 0, onGround: true, hp: 100, maxHp: 100, food: 90, water: 90, stamina: 100, swing: 0, hitDone: true, attackCd: 0, inWater: false, spawn: { x: pos.x, y: pos.y, z: pos.z }, lastHurt: -99, speed: 0 };

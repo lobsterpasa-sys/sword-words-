@@ -316,6 +316,7 @@ const UI3 = {
       for (const a of GAME.animals) GAME.scene.remove(a.model.root);
       GAME.animals = [];
       OBJ.dirty = true;
+      resetHeroSprings();
       UI3.log(`✨ Вы перенеслись: ${wp.name}`, '#8ef');
     });
   },
@@ -402,14 +403,14 @@ const UI3 = {
     const t = $('#title');
     t.style.display = 'flex';
     const save = hasSave3();
-    const colors = [0x3a6ab8, 0xa83232, 0x3a8a4a, 0x7a4ab0, 0xc08a2a, 0x444444];
+    const colors = [0x1c1c22, 0x7a1c22, 0x1c2e5a, 0x24442a, 0x48285e, 0xd8d4c8];
     let ci = 0;
     const draw = () => {
       t.innerHTML = `<div class="tbox">
         <div class="logo">⚔️ SWORD WORDS</div><div class="sub">Земли странника</div>
         <p class="tdesc">Огромный континент из четырёх стран со столицами и деревнями. Путешествуйте, парите на планере, добывайте еду, рубите лес, мастерите, охотьтесь и стройте свой дом — как захотите.</p>
         ${save ? '<button class="big g" id="tCont">▶ Продолжить</button>' : ''}
-        <div class="lbl">Цвет одежды героя</div>
+        <div class="lbl">Цвет плаща героя</div>
         <div class="colors">${colors.map((c, i) => `<button class="col ${i === ci ? 'on' : ''}" data-c="${i}" style="background:#${c.toString(16).padStart(6, '0')}"></button>`).join('')}</div>
         <button class="big ${save ? '' : 'g'}" id="tNew">✦ Новый мир</button>
         <div class="lbl">Графика</div>
@@ -422,21 +423,22 @@ const UI3 = {
       $('#tNew').onclick = () => {
         const b = $('#tNew');
         if (save && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = '⚠ Старый мир будет удалён. Нажмите ещё раз'; return; }
-        this.begin(() => startNew({ shirt: colors[ci], pants: 0x4a3a2a, hair: 0x4a2a14 }));
+        this.begin(() => startNew({ shirt: 0x2a2a30, pants: 0x1c1c20, hair: 0x1a1418, cape: colors[ci] }));
       };
     };
     draw();
   },
   begin(fn) {
     const t = $('#title');
-    t.innerHTML = '<div class="tbox"><div class="logo sm">Создаём мир...</div><p class="tdesc">Поднимаются горы, растут леса</p></div>';
-    setTimeout(() => {
+    t.innerHTML = '<div class="tbox"><div class="logo sm">Создаём мир...</div><p class="tdesc" id="tProg">Поднимаются горы, растут леса</p></div>';
+    const pt = setInterval(() => { const e = $('#tProg'); if (e && !HERO.gltf && !HERO.failed) e.textContent = `Загружаем героя... ${Math.round(HERO.progress * 100)}%`; }, 200);
+    HERO.wait().then(() => { clearInterval(pt); const e = $('#tProg'); if (e) e.textContent = 'Поднимаются горы, растут леса'; return new Promise(r => setTimeout(r, 60)); }).then(() => {
       try { fn(); } catch (e) { console.error(e); t.innerHTML = `<div class="tbox"><p class="tdesc">Не удалось запустить игру: ${esc(e.message)}</p><button class="big" onclick="location.reload()">Назад</button></div>`; return; }
       t.style.display = 'none';
       $('#hud').style.display = 'block';
       if (this.isTouch) $('#touch').style.display = 'block';
       SFX.play('click');
-    }, 60);
+    });
   },
 
   // ---------- Ввод ----------
@@ -562,6 +564,7 @@ const UI3 = {
 // ---------- Главный цикл ----------
 (function main() {
   UI3.initInput();
+  HERO.load();
   UI3.showTitle();
   addEventListener('resize', resize3);
   let last = performance.now();

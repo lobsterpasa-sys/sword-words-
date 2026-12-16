@@ -129,9 +129,16 @@ function makeHeld(id) {
     mbox(g, 0.04, 0.04, 1.6, wood, 0, 0, 0.4);
     const t = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.25, 4), lam(stone)); t.rotation.x = Math.PI / 2; t.position.z = 1.3; g.add(t);
   } else if (id === 'iron_sword') {
-    mbox(g, 0.05, 0.05, 0.2, 0x3a2614, 0, 0, 0);
-    mbox(g, 0.25, 0.05, 0.05, 0xd8b040, 0, 0, 0.12);
-    mbox(g, 0.08, 0.02, 0.85, iron, 0, 0, 0.56);
+    // длинный меч: клинок с остриём и долом, чёрная рукоять, гарда
+    const sh = new THREE.Shape();
+    sh.moveTo(-0.035, 0); sh.lineTo(-0.032, 0.86); sh.lineTo(0, 0.98); sh.lineTo(0.032, 0.86); sh.lineTo(0.035, 0); sh.lineTo(-0.035, 0);
+    const bg = new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1 });
+    bg.translate(0, 0, -0.006); bg.rotateX(Math.PI / 2); bg.rotateZ(Math.PI / 2); bg.translate(0, 0, 0.11);
+    const blade = new THREE.Mesh(bg, lam(0xd4dce6)); blade.castShadow = true; g.add(blade);
+    mbox(g, 0.03, 0.01, 0.62, 0x6a7484, 0, 0, 0.47);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.2, 8), lam(0x18161c)); grip.rotation.x = Math.PI / 2; grip.position.z = -0.02; g.add(grip);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.24, 0.04), lam(0x3a3e48)); guard.position.z = 0.1; g.add(guard);
+    const pom = new THREE.Mesh(new THREE.OctahedronGeometry(0.035, 0), lam(0x9aa4b4)); pom.position.z = -0.13; g.add(pom);
   } else if (id === 'bow') {
     const c = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.025, 4, 12, Math.PI * 0.9), lam(wood));
     c.rotation.set(0, Math.PI / 2, Math.PI / 2 + Math.PI * 0.05); c.position.z = 0.05; g.add(c);
@@ -158,6 +165,7 @@ function setHeld(model, id) {
 
 // Анимация: speed 0..1, swing 0..1, inAir
 function animateHumanoid(m, dt, speed, swing, inAir, extra = {}) {
+  if (m.isVrm) { animateVrm(m, dt, speed, swing, inAir, extra); return; }
   m.anim += dt * (4 + speed * 8);
   const a = Math.sin(m.anim) * 0.7 * speed;
   m.legs[0].rotation.x = inAir ? -0.5 : a; m.legs[1].rotation.x = inAir ? 0.3 : -a;

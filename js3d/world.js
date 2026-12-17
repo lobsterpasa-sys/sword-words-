@@ -123,16 +123,16 @@ const _L3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b
 function terrainColorRealm(h, s, m, ri) {
   const id = REALMS[ri].id;
   if (h < 0.2) return id === 'zar' ? [0.82, 0.7, 0.5] : [0.64, 0.62, 0.46];
-  if (h < 1.4) return id === 'hild' ? [0.68, 0.68, 0.64] : [0.9, 0.82, 0.6];
+  if (h < 1.4) return id === 'hild' ? [0.6, 0.6, 0.57] : [0.84, 0.76, 0.58];
   let c;
-  if (id === 'velmar') c = _L3(_L3([0.58, 0.79, 0.3], [0.38, 0.67, 0.25], smooth(0.3, 0.55, m)), [0.25, 0.52, 0.2], smooth(0.55, 0.72, m));
-  else if (id === 'hild') c = _L3(_L3([0.48, 0.6, 0.38], [0.33, 0.5, 0.33], smooth(0.3, 0.6, m)), [0.84, 0.88, 0.93], smooth(0.6, 0.66, m) * 0.9);
-  else if (id === 'lunx') c = _L3(_L3([0.5, 0.74, 0.3], [0.32, 0.62, 0.28], smooth(0.3, 0.55, m)), [0.88, 0.64, 0.26], smooth(0.6, 0.7, m) * 0.75);
+  if (id === 'velmar') c = _L3(_L3([0.5, 0.66, 0.27], [0.36, 0.56, 0.22], smooth(0.3, 0.55, m)), [0.26, 0.44, 0.18], smooth(0.55, 0.72, m));
+  else if (id === 'hild') c = _L3(_L3([0.44, 0.52, 0.34], [0.32, 0.44, 0.3], smooth(0.3, 0.6, m)), [0.84, 0.88, 0.93], smooth(0.6, 0.66, m) * 0.9);
+  else if (id === 'lunx') c = _L3(_L3([0.46, 0.63, 0.27], [0.32, 0.53, 0.24], smooth(0.3, 0.55, m)), [0.72, 0.52, 0.24], smooth(0.6, 0.7, m) * 0.6);
   else {
     c = _L3([0.88, 0.74, 0.5], [0.82, 0.64, 0.42], smooth(0.4, 0.6, m));
     if (h < 4.5 && m > 0.58) c = _L3(c, [0.46, 0.7, 0.3], smooth(0.58, 0.66, m) * (1 - smooth(3, 4.5, h)));
   }
-  const rockC = id === 'zar' ? [0.8, 0.52, 0.35] : id === 'hild' ? [0.54, 0.57, 0.62] : id === 'lunx' ? [0.64, 0.6, 0.52] : [0.58, 0.56, 0.52];
+  const rockC = id === 'zar' ? [0.72, 0.48, 0.33] : id === 'hild' ? [0.46, 0.48, 0.52] : id === 'lunx' ? [0.52, 0.49, 0.44] : [0.5, 0.48, 0.45];
   const rk = Math.max(smooth(0.6, 1.0, s), id === 'zar' ? 0 : smooth(26, 34, h));
   c = _L3(c, rockC, rk);
   const sl = REALMS[ri].snow, sn = smooth(sl - 4, sl + 4, h) * (1 - smooth(1.1, 1.6, s) * 0.6);
@@ -163,35 +163,67 @@ function buildTerrainMesh(scene) {
     const nx = -hx / (2 * st), nz = -hz / (2 * st), nl = Math.hypot(nx, 1, nz);
     W.normals[k * 3] = nx / nl; W.normals[k * 3 + 1] = 1 / nl; W.normals[k * 3 + 2] = nz / nl;
   }
-  const mat = terrainMaterial();
+  const mat = terrainDetailMaterial();
   const CH = 64, chunks = W.SEG / CH;
-  const M = CH + 1;
-  const idx = new Uint16Array(CH * CH * 6);
-  let p = 0;
-  for (let j = 0; j < CH; j++) for (let i = 0; i < CH; i++) {
-    const a = j * M + i, b = a + 1, c = a + M, d = c + 1;
-    idx[p++] = a; idx[p++] = c; idx[p++] = b; idx[p++] = b; idx[p++] = c; idx[p++] = d;
-  }
-  const index = new THREE.BufferAttribute(idx, 1);
+  const M = CH + 1, SK = M * M; // после сетки — «юбка» по краям (прячет щели между уровнями детализации)
+  // индексы для шагов 1, 2, 4, 8 (уровни детализации)
+  const indexFor = s => {
+    const a = [];
+    const V = (i, j) => j * M + i;
+    for (let j = 0; j < CH; j += s) for (let i = 0; i < CH; i += s) {
+      const p0 = V(i, j), p1 = V(i + s, j), p2 = V(i, j + s), p3 = V(i + s, j + s);
+      a.push(p0, p2, p1, p1, p2, p3);
+    }
+    // юбка: 4 стороны, вершины юбки идут по периметру в том же порядке
+    const edge = (k) => SK + k; // k: 0..4*M-1 (сторона * M + i)
+    for (let i = 0; i < CH; i += s) {
+      a.push(V(i, 0), V(i + s, 0), edge(i), V(i + s, 0), edge(i + s), edge(i));                          // z-
+      a.push(V(i, CH), edge(M + i), V(i + s, CH), V(i + s, CH), edge(M + i), edge(M + i + s));           // z+
+      a.push(V(0, i), edge(2 * M + i), V(0, i + s), V(0, i + s), edge(2 * M + i), edge(2 * M + i + s));  // x-
+      a.push(V(CH, i), V(CH, i + s), edge(3 * M + i), V(CH, i + s), edge(3 * M + i + s), edge(3 * M + i)); // x+
+    }
+    return new THREE.BufferAttribute(new Uint16Array(a), 1);
+  };
+  W.terrainIdx = [1, 2, 4, 8].map(indexFor);
   W.terrainChunks = [];
   for (let cj = 0; cj < chunks; cj++) for (let ci = 0; ci < chunks; ci++) {
-    const pos = new Float32Array(M * M * 3), col = new Float32Array(M * M * 3), nor = new Float32Array(M * M * 3);
-    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
-      const gi = ci * CH + i, gj = cj * CH + j, k = gj * N + gi, o = (j * M + i) * 3;
-      pos[o] = -half + gi * st; pos[o + 1] = W.heights[k]; pos[o + 2] = -half + gj * st;
+    const NV = SK + 4 * M;
+    const pos = new Float32Array(NV * 3), col = new Float32Array(NV * 3), nor = new Float32Array(NV * 3);
+    const put = (o, gi, gj, dy) => {
+      const k = gj * N + gi;
+      pos[o] = -half + gi * st; pos[o + 1] = W.heights[k] - dy; pos[o + 2] = -half + gj * st;
       col[o] = W.colors[k * 3]; col[o + 1] = W.colors[k * 3 + 1]; col[o + 2] = W.colors[k * 3 + 2];
       nor[o] = W.normals[k * 3]; nor[o + 1] = W.normals[k * 3 + 1]; nor[o + 2] = W.normals[k * 3 + 2];
+    };
+    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) put((j * M + i) * 3, ci * CH + i, cj * CH + j, 0);
+    for (let i = 0; i < M; i++) {
+      put((SK + i) * 3, ci * CH + i, cj * CH, 6);
+      put((SK + M + i) * 3, ci * CH + i, cj * CH + CH, 6);
+      put((SK + 2 * M + i) * 3, ci * CH, cj * CH + i, 6);
+      put((SK + 3 * M + i) * 3, ci * CH + CH, cj * CH + i, 6);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    g.setIndex(index);
+    g.setIndex(W.terrainIdx[0]);
     g.computeBoundingSphere();
     const m = new THREE.Mesh(g, mat);
     m.receiveShadow = true;
+    m.userData.cx = -half + (ci + 0.5) * CH * st; m.userData.cz = -half + (cj + 0.5) * CH * st; m.userData.lod = 0;
     scene.add(m);
     W.terrainChunks.push(m);
+  }
+}
+// Уровень детализации участков рельефа по расстоянию до игрока
+function updateTerrainLod(px, pz) {
+  const W = WORLD;
+  if (!W.terrainChunks) return;
+  const size = 64 * W.step, hi = GAME.quality === 'high';
+  for (const m of W.terrainChunks) {
+    const d = Math.max(0, Math.hypot(m.userData.cx - px, m.userData.cz - pz) - size * 0.71);
+    const lod = d < (hi ? 120 : 70) ? 0 : d < (hi ? 300 : 180) ? 1 : d < 560 ? 2 : 3;
+    if (lod !== m.userData.lod) { m.userData.lod = lod; m.geometry.setIndex(W.terrainIdx[lod]); }
   }
 }
 
@@ -231,10 +263,11 @@ const OBJ_GEOS = {}, FAR_GEOS = {}, MID_GEOS = {};
 let ICO_DETAIL = 1;
 const TREE_TYPES = ['oak', 'pine', 'birch', 'maple', 'palm'];
 function buildObjGeos() {
-  ICO_DETAIL = 0; buildTreeGeos(MID_GEOS);
-  ICO_DETAIL = 1; buildTreeGeos(OBJ_GEOS);
+  ICO_DETAIL = 1;
   buildSmallGeos();
+  buildFloraGeos(OBJ_GEOS, MID_GEOS, FAR_GEOS);
 }
+const isTreeKey = k => TREE_TYPES.includes(k.split('_')[0]);
 function buildTreeGeos(G) {
   const brown = [0.46, 0.31, 0.2];
   G.oak = mergeParts([
@@ -282,12 +315,11 @@ function buildSmallGeos() {
     part(new THREE.CylinderGeometry(0.3, 0.38, 0.5, 7), brown, { y: 0.25 }),
     part(new THREE.CylinderGeometry(0.28, 0.28, 0.02, 7), [0.82, 0.66, 0.42], { y: 0.51 }),
   ]);
-  const rockG = new THREE.DodecahedronGeometry(1, 0);
-  G.rock = mergeParts([part(rockG, [0.6, 0.58, 0.55], { y: 0.35, sx: 1.25, sy: 0.85 }), part(new THREE.DodecahedronGeometry(0.6, 0), [0.64, 0.62, 0.58], { x: 0.7, y: 0.2, z: 0.4 })]);
-  const spots = (col) => { const a = []; for (let k = 0; k < 7; k++) { const t = k / 7 * Math.PI * 2; a.push(part(new THREE.OctahedronGeometry(0.16, 0), col, { x: Math.cos(t) * 1.05, y: 0.35 + (k % 3) * 0.22, z: Math.sin(t) * 0.75, rx: k, ry: k * 2 })); } return a; };
-  G.iron_rock = mergeParts([part(rockG, [0.56, 0.5, 0.46], { y: 0.35, sx: 1.2, sy: 0.9 }), ...spots([0.92, 0.55, 0.3])]);
-  G.coal_rock = mergeParts([part(rockG, [0.42, 0.41, 0.41], { y: 0.35, sx: 1.2, sy: 0.9 }), ...spots([0.1, 0.1, 0.12])]);
-  G.bush = mergeParts([part(Ico(0.75), [0.26, 0.54, 0.22], { y: 0.5, sy: 0.8 }), part(Ico(0.5), [0.3, 0.6, 0.25], { x: 0.5, y: 0.4 }), part(Ico(0.45), [0.24, 0.5, 0.2], { x: -0.45, y: 0.35, z: 0.2 })]);
+  G.rock = mergeParts([part(makeRockGeo(11, [1.3, 0.85, 1.05]), [0.6, 0.58, 0.55], { vary: 0.03 }), part(makeRockGeo(12, [0.6, 0.5, 0.55]), [0.64, 0.62, 0.58], { x: 0.9, z: 0.5, vary: 0.03 })]);
+  const spots = (col) => { const a = []; for (let k = 0; k < 9; k++) { const t = k / 9 * Math.PI * 2; a.push(part(makeRockGeo(40 + k, [0.18, 0.13, 0.16], 0), col, { x: Math.cos(t) * 1.0, y: 0.25 + (k % 3) * 0.2, z: Math.sin(t) * 0.8, rx: k, ry: k * 2 })); } return a; };
+  G.iron_rock = mergeParts([part(makeRockGeo(13, [1.2, 0.9, 1.0]), [0.56, 0.5, 0.46], { vary: 0.03 }), ...spots([0.92, 0.55, 0.3])]);
+  G.coal_rock = mergeParts([part(makeRockGeo(14, [1.2, 0.9, 1.0]), [0.42, 0.41, 0.41], { vary: 0.03 }), ...spots([0.12, 0.12, 0.14])]);
+
   const berries = [];
   for (let k = 0; k < 12; k++) { const t = k * 2.4, yy = 0.3 + (k % 4) * 0.15; berries.push(part(Ico(0.08, 0), k % 2 ? [0.9, 0.12, 0.18] : [0.3, 0.3, 0.9], { x: Math.cos(t) * 0.72, y: yy + 0.1, z: Math.sin(t) * 0.6 })); }
   G.berries = mergeParts(berries);
@@ -303,14 +335,7 @@ function buildSmallGeos() {
     part(new THREE.SphereGeometry(0.2, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), [0.88, 0.18, 0.14], { y: 0.24 }),
   ]);
   G.stick = mergeParts([part(new THREE.CylinderGeometry(0.04, 0.05, 1.0, 5), [0.55, 0.36, 0.22], { y: 0.05, rz: Math.PI / 2 }), part(new THREE.CylinderGeometry(0.025, 0.03, 0.35, 4), [0.55, 0.36, 0.22], { x: 0.2, y: 0.1, z: 0.1, rz: Math.PI / 2, ry: 0.7 })]);
-  G.pebble = mergeParts([part(new THREE.DodecahedronGeometry(0.22, 0), [0.64, 0.62, 0.58], { y: 0.1, sy: 0.7 })]);
-  // дальние упрощённые деревья
-  const trunk = (h, col) => part(new THREE.ConeGeometry(0.3, h, 3, 1, true), col, { y: h / 2 });
-  F.oak = mergeParts([trunk(3, brown), part(new THREE.OctahedronGeometry(2.2, 0), [0.36, 0.62, 0.23], { y: 4.0, sy: 0.9 })]);
-  F.pine = mergeParts([trunk(2, brown), part(new THREE.ConeGeometry(1.8, 5.6, 4, 1, true), [0.17, 0.46, 0.32], { y: 4.2 })]);
-  F.birch = mergeParts([trunk(4, [0.93, 0.92, 0.88]), part(new THREE.OctahedronGeometry(1.4, 0), [0.56, 0.74, 0.28], { y: 4.6, sy: 1.4 })]);
-  F.maple = mergeParts([trunk(2.6, [0.36, 0.24, 0.18]), part(new THREE.OctahedronGeometry(2.0, 0), [1.0, 0.52, 0.2], { y: 3.8, sy: 0.85 })]);
-  F.palm = mergeParts([part(new THREE.ConeGeometry(0.2, 5.4, 3, 1, true), [0.58, 0.45, 0.3], { x: 0.4, y: 2.7, rz: -0.15 }), part(new THREE.ConeGeometry(2.2, 1.0, 5, 1, true), [0.3, 0.64, 0.24], { x: 0.9, y: 5.2 })]);
+  G.pebble = mergeParts([part(makeRockGeo(15, [0.24, 0.16, 0.2], 1), [0.64, 0.62, 0.58], { y: -0.03 })]);
 }
 
 // ---------- Размещение ресурсов ----------
@@ -398,26 +423,32 @@ function clearObjectsAround(x, z, r) {
 
 // Ближние объекты подгружаются вокруг игрока; дальние деревья — упрощённые
 const OBJ = { R: 190, lastX: 1e9, lastZ: 1e9, dirty: true, farDirty: false, farT: 0 };
-function objKeys() { return Object.keys(RES).concat(['berries', 'stump']); }
+let _objKeys = null;
+function objKeys() {
+  if (!_objKeys) { _objKeys = Object.keys(RES).concat(['berries', 'stump']); for (const t in TREE_VARIANTS) for (let v = 1; v < TREE_VARIANTS[t]; v++) _objKeys.push(t + '_' + v); }
+  return _objKeys;
+}
 function buildObjectMeshes(scene) {
   const W = WORLD;
   W.objects = W.objects.filter(o => !o.removed);
   W.objects.forEach((o, i) => { o.id = i; });
   OBJ.R = GAME.quality === 'high' ? 200 : 130;
   GFX.nearR = { value: OBJ.R - 10 };
-  const treeMat = addWind(toonMat({ vertexColors: true }), 0.014, 2.2);
+  const treeMat = [barkMaterial(), leafMaterial(0.02)];
+  const rockMat = rockMaterial();
   const counts = {};
-  for (const o of W.objects) { counts[o.t] = (counts[o.t] || 0) + 1; if (TREE_TYPES.includes(o.t)) counts.stump = (counts.stump || 0) + 1; }
+  for (const o of W.objects) { const k = treeKey(o); counts[k] = (counts[k] || 0) + 1; if (TREE_TYPES.includes(o.t)) counts.stump = (counts.stump || 0) + 1; }
   counts.berries = counts.bush || 0;
   const capMax = GAME.quality === 'high' ? 7000 : 3500;
   W.mid = {};
   for (const key of objKeys()) {
-    const big = TREE_TYPES.includes(key) || ['rock', 'iron_rock', 'coal_rock'].includes(key);
+    const tree = isTreeKey(key) || key === 'bush', rocky = ['rock', 'iron_rock', 'coal_rock', 'pebble'].includes(key);
+    const big = tree || (rocky && key !== 'pebble');
     const mk = (cap, shadow) => {
-      const m = new THREE.InstancedMesh((!shadow && MID_GEOS[key]) || OBJ_GEOS[key], TREE_TYPES.includes(key) ? treeMat : GFX.vc, Math.max(1, Math.min(counts[key] || 1, cap)));
+      const m = new THREE.InstancedMesh((!shadow && MID_GEOS[key]) || OBJ_GEOS[key], tree ? treeMat : rocky ? rockMat : GFX.vc, Math.max(1, Math.min(counts[key] || 1, cap)));
       m.count = 0; m.frustumCulled = false;
       m.castShadow = shadow && big;
-      m.receiveShadow = !TREE_TYPES.includes(key);
+      m.receiveShadow = true;
       m.setColorAt(0, new THREE.Color(1, 1, 1));
       scene.add(m);
       return m;
@@ -433,7 +464,7 @@ function buildObjectMeshes(scene) {
     W.grid.get(k).push(o);
   }
   if (GAME.quality === 'high' && !UI3.isTouch) {
-    const farMat = addWind(toonMat({ vertexColors: true }), 0.0, 99, 'far');
+    const farMat = [addWind(barkMaterial(), 0.0, 99, 'far'), leafMaterial(0, 'far')];
     for (const t of TREE_TYPES) {
       const m = new THREE.InstancedMesh(FAR_GEOS[t], farMat, Math.max(1, counts[t] || 1));
       m.frustumCulled = false; m.count = 0;
@@ -491,7 +522,7 @@ function refreshNear(px, pz) {
       const d2 = (o.x - px) ** 2 + (o.z - pz) ** 2;
       if (d2 > R * R) continue;
       if (!RES[o.t].tool && d2 > 8100) continue;
-      if (o.alive) { put(o.t, o); if (o.t === 'bush' && o.berries) put('berries', o); }
+      if (o.alive) { put(treeKey(o), o); if (o.t === 'bush' && o.berries) put('berries', o); }
       else if (TREE_TYPES.includes(o.t)) put('stump', o);
     }
   }
@@ -527,15 +558,24 @@ function buildDecoGrass(scene) {
   const hi = GAME.quality === 'high';
   DECO.max = hi ? 9000 : 3500; DECO.R = hi ? 46 : 30; DECO.st = hi ? 0.85 : 1.25;
   const blades = [];
-  for (let k = 0; k < 7; k++) {
-    const a = k * 2.4, r = k ? 0.05 + (k % 3) * 0.04 : 0, h = 0.22 + hash2(k, 3, 9) * 0.18;
-    const g = new THREE.BufferGeometry();
-    const w = 0.035, bx = Math.cos(a) * r, bz = Math.sin(a) * r, lean = 0.12;
-    const tx = bx + Math.cos(a) * lean, tz = bz + Math.sin(a) * lean;
+  const NB = hi ? 11 : 7;
+  for (let k = 0; k < NB; k++) {
+    // травинка из двух сегментов с изгибом: тёмное основание, светлый кончик
+    const a = k * 2.4 + hash2(k, 1, 9), r = 0.04 + hash2(k, 2, 9) * 0.22, h = 0.28 + hash2(k, 3, 9) * 0.3;
+    const w = 0.026 + hash2(k, 4, 9) * 0.014, bx = Math.cos(a) * r, bz = Math.sin(a) * r, lean = 0.08 + hash2(k, 5, 9) * 0.14;
+    const la = a + (hash2(k, 6, 9) - 0.5) * 1.5, lx = Math.cos(la), lz = Math.sin(la);
     const px = -Math.sin(a) * w, pz = Math.cos(a) * w;
-    g.setAttribute('position', new THREE.Float32BufferAttribute([bx - px, 0, bz - pz, bx + px, 0, bz + pz, tx, h, tz], 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute([0.62, 0.78, 0.55, 0.62, 0.78, 0.55, 1.08, 1.06, 0.88], 3));
+    const mx = bx + lx * lean * 0.35, mz = bz + lz * lean * 0.35, tx = bx + lx * lean, tz = bz + lz * lean;
+    const P = [bx - px, 0, bz - pz, bx + px, 0, bz + pz, mx - px * 0.6, h * 0.55, mz - pz * 0.6, mx + px * 0.6, h * 0.55, mz + pz * 0.6, tx, h, tz];
+    const ix = [0, 1, 2, 1, 3, 2, 2, 3, 4];
+    const pos = [], col = [], nor = [];
+    const cb = [0.5, 0.6, 0.42], cm = [0.82, 0.9, 0.7], ct = [1.08, 1.08, 0.86];
+    const cc = [cb, cb, cm, cm, ct];
+    for (const i of ix) { pos.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); col.push(...cc[i]); nor.push(lx * 0.3, 1, lz * 0.3); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     blades.push(g);
   }
   const geo = mergeMeshParts(blades);
@@ -570,8 +610,10 @@ function updateDecoGrass(px, pz) {
     if (b !== 'meadow' && b !== 'forest' && b !== 'oasis' && b !== 'town') continue;
     const k = vIdx(x, z);
     if (WORLD.road[k] > 0.35 || WORLD.pave[k] > 0.2) continue;
-    const y = terrainH(x, z) - 0.02, sc = 0.75 + hash2(gx, gz, 80) * 0.6;
     const c = WORLD.colors;
+    // на заснеженной/светлой земле трава не растёт
+    if (c[k * 3] + c[k * 3 + 1] + c[k * 3 + 2] > 1.8 + hash2(gx, gz, 83) * 0.4) continue;
+    const y = terrainH(x, z) - 0.02, sc = 0.75 + hash2(gx, gz, 80) * 0.6;
     if (r < 0.035 && nf < fmax && b !== 'forest') {
       const id = REALMS[WORLD.realm[k]].id, fc = FLOWER_COLS[id][Math.floor(hash2(gx, gz, 81) * FLOWER_COLS[id].length)];
       _dm.position.set(x, y, z); _dm.rotation.set(0, r * 50, 0); _dm.scale.setScalar(0.8 + hash2(gx, gz, 82) * 0.6); _dm.updateMatrix();

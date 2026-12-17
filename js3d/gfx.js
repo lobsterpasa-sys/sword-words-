@@ -13,9 +13,10 @@ function initGfx() {
   GFX.vc = toonMat({ vertexColors: true });
   GFX.vcFlat = toonMat({ vertexColors: true, flatShading: true });
 }
+// Основной материал мира: мягкое (реалистичное) освещение по Ламберту
 function toonMat(o = {}) {
-  const f = o.flatShading; delete o.flatShading;
-  const m = new THREE.MeshToonMaterial(Object.assign({ gradientMap: GFX.grad }, o));
+  const f = o.flatShading; delete o.flatShading; delete o.gradientMap;
+  const m = new THREE.MeshLambertMaterial(o);
   if (f) m.flatShading = true;
   return m;
 }
@@ -144,7 +145,11 @@ function compactModel(root, opts = {}) {
       const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
       g.applyMatrix4(m.matrix);
       const c = m.material.color || new THREE.Color(1, 1, 1), cnt = g.attributes.position.count, arr = new Float32Array(cnt * 3);
-      for (let i = 0; i < cnt; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+      const vc = g.attributes.color;
+      for (let i = 0; i < cnt; i++) {
+        const r = vc ? vc.getX(i) : 1, gg = vc ? vc.getY(i) : 1, b = vc ? vc.getZ(i) : 1;
+        arr[i * 3] = c.r * r; arr[i * 3 + 1] = c.g * gg; arr[i * 3 + 2] = c.b * b;
+      }
       g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
       parts.push(g);
       nd.remove(m);
@@ -207,7 +212,7 @@ function makeWaterMaterial(depthTex, worldSize) {
     transparent: true, fog: true, depthWrite: false,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       depthTex: { value: null }, time: { value: 0 }, worldSize: { value: worldSize },
-      sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color(1, 1, 1) }, skyCol: { value: new THREE.Color(0.7, 0.85, 1) },
+      sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color(1, 1, 1) }, skyCol: { value: new THREE.Color(0.7, 0.85, 1) }, skyTop: { value: new THREE.Color(0.3, 0.5, 0.85) },
       shallowCol: { value: new THREE.Color(0.28, 0.82, 0.78) }, deepCol: { value: new THREE.Color(0.06, 0.32, 0.58) }, lightK: { value: 1 },
     }]),
     vertexShader: `uniform float time; varying vec3 vW;
@@ -217,31 +222,49 @@ function makeWaterMaterial(depthTex, worldSize) {
         vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
-    fragmentShader: `uniform sampler2D depthTex; uniform float time; uniform float worldSize; uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 skyCol;
+    fragmentShader: `uniform sampler2D depthTex; uniform float time; uniform float worldSize; uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 skyCol; uniform vec3 skyTop;
       uniform vec3 shallowCol; uniform vec3 deepCol; uniform float lightK; varying vec3 vW;
       #include <fog_pars_fragment>
+      float wh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      // градиент шумовой ряби (производные value-noise)
+      vec3 wn(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
+        float a = wh(i), b = wh(i + vec2(1.0, 0.0)), c = wh(i + vec2(0.0, 1.0)), d = wh(i + vec2(1.0, 1.0));
+        return vec3(a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y,
+          du * (vec2(b - a, c - a) + (a - b - c + d) * u.yx)); }
       void main(){
         vec2 uv = vW.xz / worldSize + 0.5;
         float dep = (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) ? 12.0 : texture2D(depthTex, uv).r * 12.0;
         vec2 p = vW.xz; float t = time;
-        vec3 n = normalize(vec3(
-          sin(p.x * 0.35 + t * 1.3) * 0.05 + sin((p.x + p.y) * 0.9 + t * 2.1) * 0.03 + sin(p.y * 2.1 - t * 2.7 + p.x * 0.5) * 0.02,
-          1.0,
-          cos(p.y * 0.31 + t * 1.1) * 0.05 + cos((p.x - p.y) * 0.8 + t * 1.8) * 0.03 + cos(p.x * 2.3 + t * 2.5) * 0.02));
+        float dist = length(cameraPosition - vW);
+        float fadeD = 1.0 - smoothstep(30.0, 220.0, dist);
+        // крупные волны + бегущая мелкая рябь в двух направлениях
+        vec2 g = vec2(cos(p.x * 0.35 + t * 1.3) * 0.35 * 0.05 + cos((p.x + p.y) * 0.9 + t * 2.1) * 0.9 * 0.03,
+                      -sin(p.y * 0.31 + t * 1.1) * 0.31 * 0.05 + cos((p.x + p.y) * 0.9 + t * 2.1) * 0.9 * 0.03);
+        vec3 r1 = wn(p * 0.55 + vec2(t * 0.35, t * 0.12)), r2 = wn(p * 1.3 - vec2(t * 0.2, t * 0.42)), r3 = wn(p * 3.1 + vec2(t * 0.6, -t * 0.3));
+        g += (r1.yz * 0.55 * 0.18 + r2.yz * 1.3 * 0.07 + r3.yz * 3.1 * 0.018 * fadeD) * mix(0.35, 1.0, fadeD);
+        vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
         vec3 V = normalize(cameraPosition - vW);
-        float fres = pow(1.0 - max(dot(n, V), 0.0), 3.0);
-        vec3 col = mix(shallowCol, deepCol, smoothstep(0.0, 7.0, dep));
-        col = mix(col, skyCol, fres * 0.55);
-        vec3 R = reflect(-normalize(sunDir), n);
-        float sp = pow(max(dot(R, V), 0.0), 90.0);
-        col += sunCol * smoothstep(0.35, 0.6, sp) * 0.9;
+        float cosV = max(dot(n, V), 0.0);
+        float fres = 0.02 + 0.98 * pow(1.0 - cosV, 5.0);
+        // отражение неба: градиент от горизонта к зениту
+        vec3 Rv = reflect(-V, n);
+        vec3 sky = mix(skyCol, skyTop, smoothstep(0.0, 0.6, Rv.y));
+        // цвет толщи воды: поглощение по глубине
+        vec3 body = mix(shallowCol, deepCol, smoothstep(0.0, 6.0, dep)) * (0.85 + 0.15 * r1.x);
+        vec3 col = mix(body, sky, clamp(fres * 1.15 + 0.08, 0.0, 1.0));
+        vec3 L = normalize(sunDir);
+        vec3 H = normalize(L + V);
+        float nh = max(dot(n, H), 0.0);
+        col += sunCol * (pow(nh, 420.0) * 3.0 + pow(nh, 60.0) * 0.25) * step(0.0, L.y);
         col *= lightK;
-        float fn = sin(p.x * 0.9 + t * 1.4) * sin(p.y * 0.8 - t * 1.1) * 0.12;
-        float foam = 1.0 - smoothstep(0.12, 0.45 + fn, dep);
-        float ring = smoothstep(0.45, 0.5, fract(dep * 1.3 - t * 0.22)) * (1.0 - smoothstep(0.2, 1.3, dep));
-        col = mix(col, vec3(lightK * 0.95 + 0.05), clamp(max(foam * 0.85, ring * 0.45), 0.0, 1.0));
-        float a = mix(0.45, 0.9, smoothstep(0.0, 3.0, dep));
-        a = max(a, foam * 0.9);
+        // пена у берега, разорванная шумом
+        float fn = (r2.x - 0.5) * 0.35 + sin(p.x * 0.9 + t * 1.4) * sin(p.y * 0.8 - t * 1.1) * 0.1;
+        float foam = (1.0 - smoothstep(0.08, 0.4 + fn, dep)) * smoothstep(0.25, 0.6, r3.x * 0.6 + r1.x * 0.5 + 0.1);
+        float ring = smoothstep(0.45, 0.5, fract(dep * 1.3 - t * 0.22)) * (1.0 - smoothstep(0.2, 1.1, dep)) * smoothstep(0.4, 0.7, r2.x);
+        col = mix(col, vec3(lightK * 0.92 + 0.05), clamp(max(foam * 0.8, ring * 0.35), 0.0, 1.0));
+        float a = mix(0.35, 0.93, smoothstep(0.0, 3.5, dep));
+        a = max(a, fres * 0.9);
+        a = max(a, foam * 0.85);
         gl_FragColor = vec4(col, a);
         #include <fog_fragment>
       }`,
@@ -272,16 +295,16 @@ class PostFX {
           c += (texture2D(t, vUv + dir * 1.385).rgb + texture2D(t, vUv - dir * 1.385).rgb) * 0.316;
           c += (texture2D(t, vUv + dir * 3.23).rgb + texture2D(t, vUv - dir * 3.23).rgb) * 0.07;
           gl_FragColor = vec4(c, 1.0); }` });
-    this.mComp = new THREE.ShaderMaterial({ uniforms: { tS: { value: null }, tB: { value: null }, bloom: { value: 0.5 }, sat: { value: 1.06 }, warm: { value: 0.0 } }, vertexShader: vs, depthTest: false,
-      fragmentShader: `uniform sampler2D tS; uniform sampler2D tB; uniform float bloom; uniform float sat; uniform float warm; varying vec2 vUv;
+    this.mComp = new THREE.ShaderMaterial({ uniforms: { tS: { value: null }, tB: { value: null }, bloom: { value: 0.35 }, sat: { value: 1.12 }, warm: { value: 0.0 }, expo: { value: 0.72 } }, vertexShader: vs, depthTest: false,
+      fragmentShader: `uniform sampler2D tS; uniform sampler2D tB; uniform float bloom; uniform float sat; uniform float warm; uniform float expo; varying vec2 vUv;
+        vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
         void main(){ vec3 c = texture2D(tS, vUv).rgb; vec3 b = texture2D(tB, vUv).rgb;
           c += b * bloom;
-          vec3 o = max(c - 0.72, 0.0); c = min(c, 0.72) + o / (1.0 + o * 2.2);
+          c = aces(c * expo);
           float l = dot(c, vec3(0.299, 0.587, 0.114));
           c = mix(vec3(l), c, sat);
-          c = (c - 0.5) * 1.04 + 0.5;
           c += vec3(0.02, 0.008, -0.012) * warm;
-          vec2 d = vUv - 0.5; c *= 1.0 - dot(d, d) * 0.45;
+          vec2 d = vUv - 0.5; c *= 1.0 - dot(d, d) * 0.35;
           gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }` });
   }
   setSize(w, h) {

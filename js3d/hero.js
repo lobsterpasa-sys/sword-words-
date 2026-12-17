@@ -20,7 +20,7 @@ HERO.load = function () {
     loader.register(p => new THREE_VRM.VRMLoaderPlugin(p));
     const tryUrl = i => {
       if (i >= HERO.urls.length) { HERO.failed = true; res(null); return; }
-      loader.load(HERO.urls[i], gltf => { HERO.gltf = gltf; res(gltf); },
+      loader.load(HERO.urls[i], gltf => { HERO.gltf = gltf; try { NPCV.bases.m = prepNpcBase(gltf, 'm'); } catch (e) { console.warn(e); } res(gltf); NPCV.loadFemale(loader); },
         e => { if (e.total) HERO.progress = e.loaded / e.total; },
         err => { if (i === HERO.urls.length - 1) console.warn('VRM не загрузилась', err); tryUrl(i + 1); });
     };
@@ -102,6 +102,7 @@ function makeVrmHero(look) {
         const t = mt[k]; if (t && t.colorSpace) { t.colorSpace = ''; t.needsUpdate = true; }
       }
       mt.fog = true; mt.needsUpdate = true;
+      if (mt.isOutline && GAME.quality !== 'high') mt.visible = false; // контуры — только на высокой графике
     }
   });
   const root = new THREE.Group();
@@ -152,7 +153,7 @@ function animateVrm(m, dt, speed, swing, inAir, extra = {}) {
   m.anim += dt * (3 + run * 7.5);
   const ph = m.anim, sn = Math.sin(ph), cs = Math.cos(ph);
   const idleK = 1 - Math.min(1, run * 3);
-  const breath = Math.sin(GAME.now * 1.6 || 0) * 0.025;
+  const tnow = (GAME.now || 0) + (m.phase || 0), breath = Math.sin(tnow * 1.6) * 0.025;
   const R = (n, x, y, z) => vrmRot(m, n, x, y, z);
   // ноги
   let lUL = 0, rUL = 0, lLL = 0, rLL = 0, lF = 0, rF = 0;
@@ -199,7 +200,7 @@ function animateVrm(m, dt, speed, swing, inAir, extra = {}) {
   // голова
   m.look += ((extra.look ? clamp(extra.look, -0.8, 0.8) : 0) - m.look) * Math.min(1, dt * 6);
   R('neck', -lean * 0.4, m.look * 0.4, 0);
-  R('head', idleK * Math.sin(GAME.now * 0.7 || 0) * 0.03, m.look * 0.6, 0);
+  R('head', idleK * Math.sin(tnow * 0.7) * 0.03, m.look * 0.6, 0);
   // подпрыгивание при беге и наклон при полёте
   m.body.position.y = run > 0.05 && !inAir ? Math.abs(sn) * 0.045 * (0.5 + run) - 0.02 * run : 0;
   m.body.rotation.x = extra.glide ? 0.9 : 0;
@@ -218,10 +219,13 @@ function animateVrm(m, dt, speed, swing, inAir, extra = {}) {
   if (m.blinkT < 0) { m.blink = 0.15; m.blinkT = 2 + Math.random() * 3.5; }
   let bv = 0;
   if (m.blink > 0) { m.blink -= dt; bv = Math.sin(Math.max(0, m.blink) / 0.15 * Math.PI); }
-  const em = m.vrm.expressionManager;
-  if (em) { em.setValue('blink', bv); em.setValue('relaxed', 0); }
-  m.vrm.update(Math.min(dt, 0.05));
+  if (m.vrm) {
+    const em = m.vrm.expressionManager;
+    if (em) { em.setValue('blink', bv); em.setValue('relaxed', 0); }
+    m.vrm.update(Math.min(dt, 0.05));
+  } else applyNpcRig(m, bv);
   // предмет в руке: ориентация от корпуса + взмах руки (как у простой модели)
+  if (!m.handHolder) return;
   m.root.updateMatrixWorld(true);
   const q = _hq1.setFromEuler(_he.set(m.handAx || 0, m.handAy || 0, 0));
   m.body.getWorldQuaternion(_hq2).multiply(q);

@@ -60,7 +60,7 @@ function planRealms() {
       const d = Math.max(Math.abs(dx), Math.abs(dz));
       const t = 1 - smooth(52, 88, d);
       W.heights[k] = lerp(W.heights[k], s.y, t);
-      if (d < 47) W.town[k] = 1;
+      if (d < 50) W.town[k] = 1;
       const pv = Math.max(1 - smooth(3, 4.5, Math.abs(dx)) * (dz < -18 ? 1 : 1), 1 - smooth(3, 4.5, Math.abs(dz)), 1 - smooth(13, 15, Math.hypot(dx, dz)));
       if (d < 46) W.pave[k] = Math.max(W.pave[k], pv * (dz < -40 ? 0 : 1));
     });
@@ -203,7 +203,7 @@ function sbGroup(x, y, z, ry) {
 }
 function sbFlush(scene) {
   const out = [];
-  if (SB.parts.length) { const m = new THREE.Mesh(mergeParts(SB.parts), GFX.vc); m.castShadow = m.receiveShadow = true; scene.add(m); out.push(m); }
+  if (SB.parts.length) { const m = new THREE.Mesh(mergeParts(SB.parts), GFX.bld || (GFX.bld = buildingMaterial())); m.castShadow = m.receiveShadow = true; scene.add(m); out.push(m); }
   if (SB.glow.length) { const m = new THREE.Mesh(mergeParts(SB.glow), GFX.glowMat || (GFX.glowMat = new THREE.MeshBasicMaterial({ vertexColors: true }))); scene.add(m); out.push(m); }
   if (SB.win.length) { const m = new THREE.Mesh(mergeParts(SB.win), GFX.winMat || (GFX.winMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x6688aa }))); scene.add(m); out.push(m); }
   SB.parts = []; SB.glow = []; SB.win = [];
@@ -497,7 +497,7 @@ function cityWalls(s, id) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, lw = x1 - x0, ld = z1 - z0;
     B.box(lw, 12, ld, st, cx, 0, cz);
     const along = lw > ld, len = along ? lw : ld;
-    for (let t = 0.8; t < len - 0.4; t += 1.7) B.box(along ? 0.85 : ld + 0.1, 0.9, along ? ld + 0.1 : 0.85, st, along ? x0 + t : cx, 6.45, along ? cz : z0 + t);
+    for (let t = 0.8; t < len - 0.4; t += 1.7) B.box(along ? 0.85 : lw + 0.1, 0.9, along ? ld + 0.1 : 0.85, st, along ? x0 + t : cx, 6.45, along ? cz : z0 + t);
     cols.push({ x0: s.x + x0, x1: s.x + x1, z0: s.z + z0, z1: s.z + z1, y0: y - 2, y1: y + 7 });
   };
   const T = 1.2, gw = 4.5;
@@ -560,7 +560,7 @@ function buildSettlements(scene, withPieces) {
         if (lz < -10 && Math.abs(lx) < 20) continue;
         if (rng() < 0.12) { // садик с деревом
           const t = id === 'zar' ? 'palm' : id === 'lunx' ? 'maple' : id === 'hild' ? 'pine' : 'oak';
-          const g = OBJ_GEOS[t].clone(); const B = sbGroup(s.x + lx, s.y, s.z + lz, rng() * 6); SB.parts.push(g.applyMatrix4(B.M));
+          W.objects.push({ t, x: s.x + lx, y: terrainH(s.x + lx, s.z + lz), z: s.z + lz, s: 0.9 + rng() * 0.3, ry: rng() * 6.28, hp: RES[t].hp || 1, alive: true, respawn: 0, berries: false });
           continue;
         }
         const x = s.x + lx + (rng() - 0.5) * 1.5, z = s.z + lz + (rng() - 0.5) * 1.5;

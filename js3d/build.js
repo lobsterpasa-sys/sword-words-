@@ -74,6 +74,72 @@ function box(g, w, h, d, mat, x, y, z, ry = 0) {
   return m;
 }
 
+// ---------- Материалы и формы для реквизита (костёр, колодец, факел) ----------
+function flameTexture() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+  const g = c.getContext('2d');
+  // язык пламени: каплевидная форма, снизу горячее ядро, к верху гаснет
+  const lin = g.createLinearGradient(0, 124, 0, 0);
+  lin.addColorStop(0, 'rgba(255,235,170,1)'); lin.addColorStop(0.35, 'rgba(255,170,60,0.95)');
+  lin.addColorStop(0.7, 'rgba(240,90,20,0.6)'); lin.addColorStop(1, 'rgba(160,30,0,0)');
+  g.fillStyle = lin;
+  g.beginPath(); g.moveTo(32, 0);
+  g.bezierCurveTo(40, 30, 62, 66, 56, 98); g.bezierCurveTo(52, 126, 12, 126, 8, 98); g.bezierCurveTo(2, 66, 24, 30, 32, 0);
+  g.fill();
+  g.globalCompositeOperation = 'lighter';
+  const core = g.createRadialGradient(32, 104, 1, 32, 100, 26);
+  core.addColorStop(0, 'rgba(255,255,235,0.9)'); core.addColorStop(1, 'rgba(255,200,80,0)');
+  g.fillStyle = core; g.fillRect(0, 60, 64, 68);
+  const t = new THREE.CanvasTexture(c); return t;
+}
+function flameCluster(mat, w, h, n) {
+  const grp = new THREE.Group(), geo = new THREE.PlaneGeometry(w, h); geo.translate(0, h / 2, 0);
+  for (let k = 0; k < n; k++) { const m = new THREE.Mesh(geo, mat); m.rotation.y = k / n * Math.PI; m.renderOrder = 5; grp.add(m); }
+  return grp;
+}
+function propMats() {
+  if (BUILD.props) return BUILD.props;
+  const ft = flameTexture();
+  const rock = rockMaterial(); rock.vertexColors = false; rock.color.setRGB(0.62, 0.6, 0.57);
+  // кладка колодца: неровные камни на тёмном растворе
+  const wst = canvasTex((g, w, h) => {
+    g.fillStyle = '#4a4640'; g.fillRect(0, 0, w, h);
+    const rows = 4;
+    for (let r = 0; r < rows; r++) {
+      let x = (r % 2) * -14;
+      while (x < w) {
+        const sw = 20 + Math.random() * 18, l = 105 + Math.random() * 45, y0 = r * h / rows;
+        g.fillStyle = `rgb(${l},${l * 0.97},${l * 0.92})`;
+        g.beginPath(); g.ellipse(x + sw / 2, y0 + h / rows / 2, sw / 2 - 1.5, h / rows / 2 - 2.5, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.ellipse(x + sw / 2 - 2, y0 + h / rows / 2 - 4, sw / 3, h / rows / 5, 0, 0, Math.PI * 2); g.fill();
+        x += sw;
+      }
+    }
+  }, 128, 128);
+  wst.repeat.set(5, 2.6);
+  // кольцо колодца: профиль толстой стенки со скруглённым верхом
+  const prof = [[0.86, 0.45], [0.86, 0.95], [0.9, 1.0], [1.12, 1.0], [1.17, 0.95], [1.2, 0.0], [1.22, -0.1]].map(([x, y]) => new THREE.Vector2(x, y));
+  BUILD.props = {
+    rock, stoneGeo: [makeRockGeo(11, [1.3, 0.8, 1.1], 1), makeRockGeo(23, [1.1, 0.9, 1.2], 1), makeRockGeo(37, [1.2, 0.75, 1], 1)],
+    ash: toonMat({ color: 0x2c2622 }),
+    log: new THREE.MeshLambertMaterial({ map: FLORA.tex.bark, color: 0x8a6a4a }),
+    logGeo: (() => { const gg = new THREE.CylinderGeometry(0.06, 0.075, 0.82, 7); return gg; })(),
+    postGeo: new THREE.CylinderGeometry(0.08, 0.1, 2.5, 8),
+    ember: new THREE.MeshBasicMaterial({ color: 0xff6a20, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }),
+    flame: new THREE.MeshBasicMaterial({ map: ft, color: 0xffc070, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+    flameCore: new THREE.MeshBasicMaterial({ map: ft, color: 0xfff0b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+    wellGeo: new THREE.LatheGeometry(prof, 28),
+    wellStone: new THREE.MeshLambertMaterial({ map: wst, side: THREE.DoubleSide }),
+    wellWater: new THREE.MeshLambertMaterial({ color: 0x14303a }),
+    rope: toonMat({ color: 0xb09a70 }),
+  };
+  // яркость выше 1 — пламя попадает в свечение (bloom)
+  BUILD.props.flame.color.setRGB(2.6, 1.55, 0.75);
+  BUILD.props.flameCore.color.setRGB(2.8, 2.4, 1.6);
+  BUILD.props.ember.color.setRGB(2.2, 0.9, 0.3);
+  return BUILD.props;
+}
+
 // Строит визуал детали. Локальные координаты: центр клетки/ребра/объекта, y=0 — основание.
 // Для рёбер: стена вдоль оси X (длина по X).
 function makePieceMesh(p) {
@@ -122,10 +188,21 @@ function makePieceMesh(p) {
   } else if (T === 'wood_stairs') {
     for (let s = 0; s < 6; s++) box(g, BS * 0.9, (s + 1) * 0.5, 0.5, M.wood, 0, (s + 1) * 0.25, -BS / 2 + 0.25 + s * 0.5);
   } else if (T === 'campfire') {
-    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; box(g, 0.25, 0.2, 0.25, M.stone, Math.cos(a) * 0.55, 0.1, Math.sin(a) * 0.55, a); }
-    for (let k = 0; k < 4; k++) { const l = box(g, 0.12, 0.12, 0.9, M.dark, 0, 0.15, 0, k * Math.PI / 4); l.rotation.x = 0.35; }
-    const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.8, 6), M.fire); f1.position.y = 0.45; g.add(f1);
-    const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.55, 6), M.fire2); f2.position.y = 0.4; g.add(f2);
+    const P = propMats();
+    for (let k = 0; k < 9; k++) {
+      const a = k / 9 * Math.PI * 2 + 0.2, st = new THREE.Mesh(P.stoneGeo[k % P.stoneGeo.length], P.rock);
+      st.position.set(Math.cos(a) * 0.58, -0.04, Math.sin(a) * 0.58); st.rotation.y = a * 3.1; st.scale.setScalar(0.17 + (k % 3) * 0.025);
+      st.castShadow = st.receiveShadow = true; g.add(st);
+    }
+    const ash = new THREE.Mesh(new THREE.CircleGeometry(0.48, 16), P.ash); ash.rotation.x = -Math.PI / 2; ash.position.y = 0.02; g.add(ash);
+    for (let k = 0; k < 5; k++) { // брёвна шалашиком
+      const a = k / 5 * Math.PI * 2, l = new THREE.Mesh(P.logGeo, P.log);
+      l.position.set(Math.cos(a) * 0.17, 0.27, Math.sin(a) * 0.17);
+      l.lookAt(0, 0.62, 0); l.rotateX(Math.PI / 2); l.castShadow = true; g.add(l);
+    }
+    const em = new THREE.Mesh(new THREE.CircleGeometry(0.3, 12), P.ember); em.rotation.x = -Math.PI / 2; em.position.y = 0.04; g.add(em);
+    const f1 = flameCluster(P.flame, 0.78, 1.25, 3); f1.position.y = 0.06; g.add(f1);
+    const f2 = flameCluster(P.flameCore, 0.42, 0.78, 2); f2.position.y = 0.06; f2.rotation.y = 0.5; g.add(f2);
     p.flames = [f1, f2];
   } else if (T === 'workbench') {
     box(g, 1.6, 0.12, 0.8, M.wood, 0, 0.85, 0);
@@ -150,18 +227,26 @@ function makePieceMesh(p) {
     box(g, 1.1, 0.8, 0.1, M.wood, 0, 0.4, -1.05);
   } else if (T === 'torch_post') {
     box(g, 0.1, 1.6, 0.1, M.dark, 0, 0.8, 0);
-    const f = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 5), M.fire); f.position.y = 1.75; g.add(f);
-    p.flames = [f];
+    const P = propMats();
+    box(g, 0.16, 0.14, 0.16, M.dark, 0, 1.62, 0);
+    const f = flameCluster(P.flame, 0.26, 0.48, 2); f.position.y = 1.66; g.add(f);
+    const f2 = flameCluster(P.flameCore, 0.14, 0.28, 2); f2.position.y = 1.66; g.add(f2);
+    p.flames = [f, f2];
   } else if (T === 'table') {
     box(g, 1.4, 0.1, 0.9, M.wood, 0, 0.78, 0);
     for (const [x, z] of [[-0.6, -0.35], [0.6, -0.35], [-0.6, 0.35], [0.6, 0.35]]) box(g, 0.1, 0.75, 0.1, M.dark, x, 0.37, z);
   } else if (T === 'well') {
-    for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; box(g, 0.6, 0.9, 0.3, M.stone, Math.cos(a) * 1.0, 0.45, Math.sin(a) * 1.0, -a + Math.PI / 2); }
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.05, 10), M.water); w.position.y = 0.6; g.add(w);
-    box(g, 0.12, 2.2, 0.12, M.dark, -1.1, 1.1, 0); box(g, 0.12, 2.2, 0.12, M.dark, 1.1, 1.1, 0);
-    box(g, 2.4, 0.12, 0.12, M.dark, 0, 2.2, 0);
-    const r = box(g, 2.8, 0.1, 1.8, M.thatch, 0, 2.5, 0.4); r.rotation.x = 0.5;
-    const r2 = box(g, 2.8, 0.1, 1.8, M.thatch, 0, 2.5, -0.4); r2.rotation.x = -0.5;
+    const P = propMats();
+    const ring = new THREE.Mesh(P.wellGeo, P.wellStone); ring.castShadow = ring.receiveShadow = true; g.add(ring);
+    const w = new THREE.Mesh(new THREE.CircleGeometry(0.86, 20), P.wellWater); w.rotation.x = -Math.PI / 2; w.position.y = 0.45; g.add(w);
+    for (const x of [-1.05, 1.05]) { const post = new THREE.Mesh(P.postGeo, P.log); post.position.set(x, 1.25, 0); post.castShadow = true; g.add(post); }
+    const ax = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.3, 8), P.log); ax.rotation.z = Math.PI / 2; ax.position.y = 1.75; ax.castShadow = true; g.add(ax);
+    box(g, 0.05, 0.35, 0.05, M.dark, 1.2, 1.6, 0.0).rotation.x = 0.6; // ручка ворота
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 4), P.rope); rope.position.set(0, 1.47, 0); g.add(rope);
+    const bk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.12, 0.24, 12, 1, true), P.log); bk.position.set(0, 1.1, 0); bk.material.side = THREE.DoubleSide; g.add(bk);
+    for (const yy of [1.02, 1.18]) { const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.012, 4, 14), M.iron); hoop.rotation.x = Math.PI / 2; hoop.position.set(0, yy, 0); g.add(hoop); }
+    for (const sgn of [1, -1]) { const r = box(g, 2.9, 0.12, 1.75, M.thatch, 0, 2.38, sgn * 0.62); r.rotation.x = sgn * 0.62; }
+    box(g, 2.9, 0.14, 0.14, M.dark, 0, 2.86, 0);
   } else if (T === 'stall') {
     box(g, 2.6, 0.9, 1.0, M.wood, 0, 0.45, 0);
     for (const x of [-1.25, 1.25]) { box(g, 0.12, 2.6, 0.12, M.dark, x, 1.3, -0.45); box(g, 0.12, 2.3, 0.12, M.dark, x, 1.15, 0.45); }

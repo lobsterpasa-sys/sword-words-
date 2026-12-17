@@ -51,6 +51,7 @@ function initRenderer() {
   R.setPixelRatio(Math.min(window.devicePixelRatio || 1, hi ? (mobile ? 1.5 : 1.75) : 1));
   R.shadowMap.enabled = true;
   R.shadowMap.type = THREE.PCFSoftShadowMap;
+  if (!hi) { R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.45; }
   GAME.renderer = R;
   initGfx();
   if (hi) GFX.post = new PostFX(R, mobile);
@@ -101,10 +102,10 @@ function buildWorld(seed, save) {
   buildMapImage();
   GAME.npcs = WORLD.npcSpecs.map(sp => Object.assign({ y: terrainH(sp.x, sp.z), yaw: sp.yaw || 0, wait: Math.random() * 3, target: null, model: null, merchant: !!sp.shop }, sp));
 }
-function npcModel(n) {
-  const m = makeHumanoid(n.look);
+function npcModel(n, vrm) {
+  const m = (vrm && makeNpcVrm(n.look)) || makeHumanoid(n.look);
   if (n.guard) setHeld(m, 'stone_spear');
-  if (n.shop) { const lab = makeLabel(n.name, '#ffe9a8'); lab.position.y = 2.25; lab.scale.set(2.6, 0.65, 1); m.root.add(lab); }
+  if (n.shop) { const lab = makeLabel(n.name, '#ffe9a8'); lab.position.y = 2.15; lab.scale.set(2.6, 0.65, 1); m.root.add(lab); }
   GAME.scene.add(m.root);
   return m;
 }
@@ -739,7 +740,7 @@ function updateAnimals(dt) {
     const def = a.def;
     a.atkCd -= dt; a.fleeT -= dt; a.angryT -= dt; a.t -= dt;
     if (a.flash > 0) a.flash -= dt;
-    const dx = p.x - a.x, dz = p.z - a.z, dist = Math.hypot(dx, dz);
+    const dx = p.x - a.x, dz = p.z - a.z, dist = Math.max(1e-4, Math.hypot(dx, dz));
     let mvx = 0, mvz = 0, sp = 0;
     const playerSafe = p.hp <= 0;
     if (def.behavior === 'flee') {
@@ -814,13 +815,29 @@ function hurtPlayer(dmg, src) {
 }
 
 // ---------- Жители ----------
+function dropNpcModel(n) {
+  if (!n.model) return;
+  GAME.scene.remove(n.model.root);
+  n.model.root.traverse(o => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); });
+  n.model = null;
+}
 function updateNPCs(dt) {
   const P = GAME.player;
+  // самые близкие жители получают красивые модели (их число ограничено ради скорости)
+  GAME.npcVrmT = (GAME.npcVrmT || 0) - dt;
+  if (GAME.npcVrmT <= 0) {
+    GAME.npcVrmT = 0.5;
+    const lim = GAME.quality === 'high' ? (UI3.isTouch ? 8 : 14) : 5;
+    const near = GAME.npcs.filter(n => Math.hypot(n.x - P.x, n.z - P.z) < (n.vrm ? 60 : 50)).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z));
+    for (const n of GAME.npcs) n.wantVrm = false;
+    near.slice(0, lim).forEach(n => n.wantVrm = true);
+  }
   for (const n of GAME.npcs) {
     const dist = Math.hypot(n.x - P.x, n.z - P.z);
-    if (dist > 100) { if (n.model) { GAME.scene.remove(n.model.root); n.model = null; } continue; }
-    if (!n.model) n.model = npcModel(n);
-    const lodNear = dist < 35;
+    if (dist > 100) { dropNpcModel(n); continue; }
+    if (n.model && !!n.vrm !== !!n.wantVrm && (!n.wantVrm || NPCV.bases.m || NPCV.bases.f)) dropNpcModel(n);
+    if (!n.model) { n.model = npcModel(n, n.wantVrm); n.vrm = !!n.model.isVrm; n.lod = undefined; }
+    const lodNear = dist < (n.vrm ? 22 : 35);
     if (n.lod !== lodNear) { n.lod = lodNear; n.model.root.traverse(o => { if (o.userData.outline) o.visible = lodNear; else if (o.isMesh) o.castShadow = lodNear; }); }
     let sp = 0;
     if (!n.static && n.home) {
@@ -842,7 +859,7 @@ function updateNPCs(dt) {
     n.y = groundAt(n.x, n.z, (n.y || 0) + 0.3);
     n.model.root.position.set(n.x, n.y, n.z);
     n.model.root.rotation.y = n.yaw;
-    if (dist < 70) animateHumanoid(n.model, dt, sp, 0, false);
+    if (dist < 70) animateHumanoid(n.model, dt, sp, 0, false, n.model.isVrm && dist < 4 && sp === 0 ? { look: 0 } : {});
   }
 }
 
@@ -973,7 +990,7 @@ function updateCameraAndLight(dt) {
   U.cloudCol.value.setRGB(lerp(0.16, 1, day) + sunset * 0.25, lerp(0.18, 1, day) + sunset * 0.05, lerp(0.28, 1, day) - sunset * 0.1);
   U.cloudShade.value.setRGB(lerp(0.1, 0.74, day) + sunset * 0.2, lerp(0.12, 0.8, day), lerp(0.2, 0.93, day));
   const WU = WORLD.water.material.uniforms;
-  WU.time.value = GFX.time.value; WU.sunDir.value.copy(sunDir); WU.skyCol.value.copy(hor); WU.lightK.value = lerp(0.22, 1, day);
+  WU.time.value = GFX.time.value; WU.sunDir.value.copy(sunDir); WU.skyCol.value.copy(hor); if (WU.skyTop) WU.skyTop.value.copy(top); WU.lightK.value = lerp(0.22, 1, day);
   WU.sunCol.value.copy(U.sunCol.value).multiplyScalar(smooth(-0.05, 0.2, elev));
   if (GFX.winMat) GFX.winMat.color.setRGB(lerp(1.5, 0.3, day), lerp(1.1, 0.4, day), lerp(0.55, 0.52, day));
   if (GFX.post) GFX.post.mComp.uniforms.warm.value = sunset * 2 + 0.4;
@@ -985,14 +1002,16 @@ function updateCameraAndLight(dt) {
   if (elev > -0.08) {
     S.position.set(p.x + sunDir.x * 100, p.y + sunDir.y * 100, p.z + sunDir.z * 100);
     S.color.setRGB(1, lerp(0.7, 0.95, smooth(0, 0.4, elev)), lerp(0.5, 0.85, smooth(0, 0.4, elev)));
-    S.intensity = 0.82 * smooth(-0.08, 0.15, elev);
+    S.intensity = 1.0 * smooth(-0.08, 0.15, elev);
   } else {
     S.position.set(p.x - sunDir.x * 100, p.y - sunDir.y * 100, p.z - sunDir.z * 100);
     S.color.setRGB(0.55, 0.65, 1); S.intensity = 0.22;
   }
   S.target.position.set(p.x, p.y, p.z);
-  GAME.hemi.intensity = lerp(0.2, 0.52, day);
+  GAME.hemi.intensity = lerp(0.22, 0.52, day);
   GAME.hemi.color.setRGB(lerp(0.4, 0.86, day), lerp(0.5, 0.93, day), lerp(0.85, 1, day));
+  // отражённый от земли тёплый свет: теневые стороны стволов и стен не чернеют
+  GAME.hemi.groundColor.setRGB(lerp(0.14, 0.7, day), lerp(0.15, 0.62, day), lerp(0.2, 0.46, day));
   GAME.amb.intensity = lerp(0.12, 0.15, day);
   // источники света
   GAME.lightT -= dt;
@@ -1013,7 +1032,11 @@ function updateCameraAndLight(dt) {
   }
   if (heldId() === 'torch') { const h = new THREE.Vector3(); GAME.model.hand.getWorldPosition(h); L[4].position.set(h.x, h.y + 0.6, h.z); L[4].intensity = 1.8 * nightK; L[4].color.setHex(0xffa040); }
   else L[4].intensity = 0;
-  for (const q of srcs) if (q.flames) q.flames.forEach((f, k) => f.scale.set(1, 0.8 + Math.sin(GAME.now * 14 + k * 3) * 0.2, 1));
+  for (const q of srcs) if (q.flames) q.flames.forEach((f, k) => {
+    const t = GAME.now + k * 1.7 + q.x * 0.1;
+    f.scale.set(1 + Math.sin(t * 9.3) * 0.08, 0.85 + Math.sin(t * 13) * 0.12 + Math.sin(t * 23.7) * 0.07, 1 + Math.cos(t * 8.1) * 0.08);
+    f.rotation.y += 0.02 * (k ? -1 : 1);
+  });
 }
 
 function render3(dt) {
@@ -1026,6 +1049,7 @@ function render3(dt) {
   GFX.time.value += dt;
   updateDecoGrass(GAME.player.x, GAME.player.z);
   refreshNear(GAME.player.x, GAME.player.z);
+  updateTerrainLod(GAME.player.x, GAME.player.z);
   GFX.player.value.set(GAME.player.x, GAME.player.y, GAME.player.z);
   updateRealmAnim(dt);
   if (GFX.post) GFX.post.render(GAME.renderer, GAME.scene, GAME.camera);

@@ -327,3 +327,63 @@ class PostFX {
     this.pass(R, this.mComp, null);
   }
 }
+
+// ---------- Дым из печных труб (мягкие частицы) ----------
+const SMOKE = { N: 160, pts: null, life: null, vel: null, t: 0, next: 0 };
+function initSmoke(scene) {
+  const N = SMOKE.N, g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+  g.setAttribute('aLife', new THREE.BufferAttribute(new Float32Array(N).fill(1), 1));
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uScale: { value: 400 }, uCol: { value: new THREE.Color(0.8, 0.8, 0.82) } },
+    vertexShader: `attribute float aLife; uniform float uScale; varying float vA;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = (0.7 + aLife * 2.6) * uScale / max(-mv.z, 0.5);
+        vA = (1.0 - aLife) * smoothstep(0.0, 0.12, aLife) * 0.38 * (1.0 - smoothstep(60.0, 110.0, -mv.z));
+        gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 uCol; varying float vA;
+      void main(){ vec2 c = gl_PointCoord - 0.5; float d = length(c);
+        float a = (1.0 - smoothstep(0.15, 0.5, d)) * vA;
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(uCol * (0.9 + 0.2 * (0.5 - c.y)), a); }`,
+  });
+  const pts = new THREE.Points(g, m);
+  pts.frustumCulled = false; pts.renderOrder = 6;
+  scene.add(pts);
+  SMOKE.pts = pts; SMOKE.vel = new Float32Array(N * 3); SMOKE.i = 0;
+}
+function updateSmoke(dt, px, pz, day) {
+  if (!SMOKE.pts) return;
+  const P = SMOKE.pts.geometry.attributes.position, L = SMOKE.pts.geometry.attributes.aLife, V = SMOKE.vel;
+  const R = GAME.renderer, h = R.getDrawingBufferSize(new THREE.Vector2()).y;
+  SMOKE.pts.material.uniforms.uScale.value = h * 0.5 * GAME.camera.projectionMatrix.elements[5];
+  SMOKE.pts.material.uniforms.uCol.value.setRGB(0.25 + 0.6 * day, 0.25 + 0.6 * day, 0.28 + 0.6 * day);
+  // ближайшие трубы (раз в секунду), каждая дымит ~2 клуба в секунду
+  SMOKE.t -= dt;
+  if (SMOKE.t <= 0) {
+    SMOKE.t = 1;
+    SMOKE.near = (SET.chimneys || []).map(c => [c, (c.x - px) ** 2 + (c.z - pz) ** 2]).filter(e => e[1] < 110 * 110)
+      .sort((a, b) => a[1] - b[1]).slice(0, 8).map(e => e[0]);
+  }
+  const near = SMOKE.near || [];
+  if (near.length) {
+    SMOKE.next += Math.min(dt, 0.5);
+    const step = 0.5 / near.length;
+    while (SMOKE.next >= step) {
+      SMOKE.next -= step;
+      const best = near[SMOKE.rr = ((SMOKE.rr || 0) + 1) % near.length];
+      const i = SMOKE.i; SMOKE.i = (i + 1) % SMOKE.N;
+      P.setXYZ(i, best.x + (Math.random() - 0.5) * 0.2, best.y, best.z + (Math.random() - 0.5) * 0.2);
+      L.setX(i, Math.random() * 0.04);
+      V[i * 3] = 0.25 + Math.random() * 0.2; V[i * 3 + 1] = 0.7 + Math.random() * 0.3; V[i * 3 + 2] = 0.1 + (Math.random() - 0.5) * 0.2;
+    }
+  }
+  for (let i = 0; i < SMOKE.N; i++) {
+    const l = L.getX(i);
+    if (l >= 1) continue;
+    L.setX(i, Math.min(1, l + dt / 7));
+    P.setXYZ(i, P.getX(i) + V[i * 3] * dt, P.getY(i) + V[i * 3 + 1] * dt * (1 - l * 0.6), P.getZ(i) + V[i * 3 + 2] * dt);
+  }
+  P.needsUpdate = true; L.needsUpdate = true;
+}

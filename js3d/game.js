@@ -985,7 +985,7 @@ function updateCameraAndLight(dt) {
   const hor = _sky.nHor.clone().lerp(_sky.dayHor, day).lerp(_sky.setHor, sunset * 0.8);
   const U = WORLD.sky.material.uniforms;
   U.top.value.copy(top); U.horizon.value.copy(hor); U.sunDir.value.copy(sunDir); U.moonDir.value.set(-sunDir.x, -sunDir.y, -sunDir.z);
-  U.dayK.value = day; U.setK.value = sunset;
+  U.dayK.value = day; GAME.dayK = day; U.setK.value = sunset;
   U.sunCol.value.setRGB(1, lerp(0.6, 0.95, smooth(0, 0.4, elev)), lerp(0.4, 0.8, smooth(0, 0.4, elev)));
   U.cloudCol.value.setRGB(lerp(0.16, 1, day) + sunset * 0.25, lerp(0.18, 1, day) + sunset * 0.05, lerp(0.28, 1, day) - sunset * 0.1);
   U.cloudShade.value.setRGB(lerp(0.1, 0.74, day) + sunset * 0.2, lerp(0.12, 0.8, day), lerp(0.2, 0.93, day));
@@ -1056,6 +1056,8 @@ function render3(dt) {
   updateTerrainLod(GAME.player.x, GAME.player.z);
   GFX.player.value.set(GAME.player.x, GAME.player.y, GAME.player.z);
   updateRealmAnim(dt);
+  if (!SMOKE.pts || SMOKE.pts.parent !== GAME.scene) initSmoke(GAME.scene);
+  updateSmoke(dt, GAME.player.x, GAME.player.z, GAME.dayK === undefined ? 1 : GAME.dayK);
   if (GFX.post) GFX.post.render(GAME.renderer, GAME.scene, GAME.camera);
   else GAME.renderer.render(GAME.scene, GAME.camera);
 }

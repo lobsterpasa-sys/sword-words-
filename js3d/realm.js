@@ -251,6 +251,7 @@ function gableRoof(B, w, d, top, rise, over, col) {
   B.box(w + over * 1.7, 0.22, 0.3, col.map(v => v * 0.8), 0, top + rise + 0.05, 0);
   return run;
 }
+const CHIMNEYS = []; // дымоходы: [x, y, z, матрица группы] -> мировые точки для дыма
 function houseVelmar(B, w, d, fl, rng, big) {
   const P = PAL.velmar, H = fl * 2.9, top = 0.5 + H;
   const roofC = P.roofs[Math.floor(rng() * P.roofs.length)];
@@ -263,21 +264,64 @@ function houseVelmar(B, w, d, fl, rng, big) {
     B.box(0.08, 0.18, d + 0.1, P.beam, w / 2 + 0.03, y, 0); B.box(0.08, 0.18, d + 0.1, P.beam, -w / 2 - 0.03, y, 0);
   }
   const nx = Math.max(2, Math.round(w / 1.7)), di = Math.floor(nx / 2);
-  for (let i = 1; i < nx; i++) { const x = -w / 2 + i * w / nx; for (const s of [1, -1]) B.box(0.14, H, 0.06, P.beam, x, 0.5 + H / 2, s * (d / 2 + 0.04)); }
+  const bw = w / nx;
+  for (let i = 1; i < nx; i++) { const x = -w / 2 + i * bw; for (const s of [1, -1]) B.box(0.14, H, 0.06, P.beam, x, 0.5 + H / 2, s * (d / 2 + 0.04)); }
+  // фахверк: подкосы у стоек под окнами (фасады) и косые кресты на торцах
+  const bl = Math.hypot(0.4, 0.95), ba = Math.asin(0.4 / bl);
   for (let f = 0; f < fl; f++) for (let i = 0; i < nx; i++) for (const s of [1, -1]) {
     if (f === 0 && s === 1 && i === di) continue;
-    const x = -w / 2 + (i + 0.5) * w / nx, y = 0.5 + f * 2.9 + 1.6;
-    B.win(0.72, 0.9, { x, y, z: s * (d / 2 + 0.05) });
-    B.box(0.9, 0.12, 0.08, P.beam, x, y + 0.5, s * (d / 2 + 0.07));
-    if (f === 0 || rng() < 0.5) { B.box(0.86, 0.16, 0.24, [0.5, 0.32, 0.18], x, y - 0.56, s * (d / 2 + 0.14)); for (let q = 0; q < 4; q++) B.add(Ico(0.07, 0), q % 2 ? [0.95, 0.3, 0.35] : [1, 0.85, 0.3], { x: x - 0.3 + q * 0.2, y: y - 0.42, z: s * (d / 2 + 0.16) }); }
+    const y0 = 0.5 + f * 2.9 + 0.1;
+    for (const dir of [1, -1]) {
+      const px = -w / 2 + (dir > 0 ? i : i + 1) * bw;
+      B.box(0.1, bl, 0.05, P.beam, px + dir * 0.2, y0 + 0.475, s * (d / 2 + 0.04), { rz: dir * ba });
+    }
   }
-  const dx = -w / 2 + (di + 0.5) * w / nx;
+  const nz = Math.max(2, Math.round(d / 1.8)), bd = d / nz, xl = Math.hypot(bd - 0.2, 2.6), xa = Math.atan2(bd - 0.2, 2.6);
+  for (const sx of [1, -1]) {
+    for (let k = 1; k < nz; k++) B.box(0.06, H, 0.14, P.beam, sx * (w / 2 + 0.04), 0.5 + H / 2, -d / 2 + k * bd);
+    for (let f = 0; f < fl; f++) for (let k = 0; k < nz; k++) for (const r of [xa, -xa])
+      B.box(0.05, xl, 0.1, P.beam, sx * (w / 2 + 0.035), 0.5 + f * 2.9 + 1.45, -d / 2 + (k + 0.5) * bd, { rx: r });
+  }
+  const shut = [[0.26, 0.42, 0.28], [0.22, 0.32, 0.48], [0.52, 0.2, 0.16], [0.36, 0.26, 0.17]][Math.floor(rng() * 4)];
+  for (let f = 0; f < fl; f++) for (let i = 0; i < nx; i++) for (const s of [1, -1]) {
+    if (f === 0 && s === 1 && i === di) continue;
+    const x = -w / 2 + (i + 0.5) * bw, y = 0.5 + f * 2.9 + 1.6, zf = s * (d / 2 + 0.05);
+    B.win(0.72, 0.9, { x, y, z: zf });
+    // рама с переплётом
+    B.box(0.06, 0.9, 0.05, [0.92, 0.9, 0.84], x, y, s * (d / 2 + 0.08));
+    B.box(0.72, 0.05, 0.05, [0.92, 0.9, 0.84], x, y + 0.08, s * (d / 2 + 0.08));
+    B.box(0.9, 0.12, 0.08, P.beam, x, y + 0.5, s * (d / 2 + 0.07));
+    // распахнутые ставни
+    for (const sd of [-1, 1]) {
+      B.box(0.36, 0.9, 0.04, shut, x + sd * 0.56, y, s * (d / 2 + 0.11), { ry: sd * s * 0.25 });
+      B.box(0.3, 0.05, 0.02, shut.map(v => v * 0.75), x + sd * 0.56, y + 0.25, s * (d / 2 + 0.14), { ry: sd * s * 0.25 });
+      B.box(0.3, 0.05, 0.02, shut.map(v => v * 0.75), x + sd * 0.56, y - 0.25, s * (d / 2 + 0.14), { ry: sd * s * 0.25 });
+    }
+    if (f === 0 || rng() < 0.5) { B.box(0.86, 0.16, 0.24, [0.5, 0.32, 0.18], x, y - 0.56, s * (d / 2 + 0.14)); for (let q = 0; q < 4; q++) B.add(Ico(0.07, 0), q % 2 ? [0.95, 0.3, 0.35] : [1, 0.85, 0.3], { x: x - 0.3 + q * 0.2, y: y - 0.42, z: s * (d / 2 + 0.16) }); }
+    else B.box(0.86, 0.07, 0.16, P.stone, x, y - 0.49, s * (d / 2 + 0.1));
+  }
+  const dx = -w / 2 + (di + 0.5) * bw;
   B.box(1.15, 2.15, 0.12, P.door, dx, 0.5 + 1.07, d / 2 + 0.06);
+  // доски двери, рама, ручка, ступень
+  for (let q = -1; q <= 1; q++) B.box(0.03, 2.1, 0.02, P.door.map(v => v * 0.7), dx + q * 0.29, 0.5 + 1.07, d / 2 + 0.125);
+  B.box(1.42, 0.16, 0.16, P.beam, dx, 0.5 + 2.2, d / 2 + 0.08);
+  for (const q of [-1, 1]) B.box(0.14, 2.2, 0.16, P.beam, dx + q * 0.64, 0.5 + 1.1, d / 2 + 0.08);
+  B.add(Ico(0.045, 1), [0.25, 0.24, 0.22], { x: dx + 0.4, y: 1.55, z: d / 2 + 0.15 });
+  B.box(1.7, 0.2, 0.62, P.stone, dx, 0.4, d / 2 + 0.33);
   B.box(1.5, 0.12, 0.7, roofC, dx, 2.8, d / 2 + 0.35, { rx: -0.3 });
   const rise = d * 0.45 + 0.4;
   const run = gableRoof(B, w, d, top, rise, 0.55, roofC);
   gable(B, w, d, top, rise, run, P.wall);
+  // фронтоны: стойка по центру и ригель
+  for (const sx of [1, -1]) {
+    B.box(0.06, 0.12, d * 0.62, P.beam, sx * (w / 2 + 0.04), top + rise * 0.36, 0);
+    for (const sz of [1, -1]) B.box(0.06, rise * 0.4, 0.12, P.beam, sx * (w / 2 + 0.04), top + rise * 0.18, sz * d * 0.31);
+    B.win(0.45, 0.55, { x: sx * (w / 2 + 0.03), y: top + rise * 0.62, z: 0, ry: Math.PI / 2 });
+    B.box(0.06, 0.1, 0.6, P.beam, sx * (w / 2 + 0.05), top + rise * 0.62 - 0.32, 0);
+  }
   B.box(0.6, 1.8, 0.6, P.stone, w / 2 - 0.9, top + rise * 0.65, -d / 4);
+  B.box(0.75, 0.12, 0.75, P.stone.map(v => v * 0.85), w / 2 - 0.9, top + rise * 0.65 + 0.95, -d / 4);
+  CHIMNEYS.push([w / 2 - 0.9, top + rise * 0.65 + 1.05, -d / 4, B.M]);
   if (big) for (const s of [-1, 1]) {
     const tx = s * (w / 2 + 1.2);
     B.cyl(2.0, 2.2, top + 8, 10, P.wall, tx, (top + 8) / 2 - 0.5, d / 2 - 1);
@@ -288,24 +332,61 @@ function houseVelmar(B, w, d, fl, rng, big) {
   return { hw: w / 2 + 0.3 + (big ? 3.4 : 0), hd: d / 2 + 0.3, top: top + rise };
 }
 function houseHild(B, w, d, fl, rng, big) {
-  const P = PAL.hild, H = fl * 2.7, top = 0.5 + H;
+  const P = PAL.hild, H = fl * 2.7, top = 0.5 + H, PI = Math.PI;
   B.box(w + 0.4, 1.8, d + 0.4, P.stone, 0, -0.4, 0);
-  B.box(w, H, d, P.wall, 0, 0.5 + H / 2, 0);
-  for (let y = 0.7; y < top - 0.1; y += 0.45) B.box(w + 0.16, 0.2, d + 0.16, (Math.round(y / 0.45) % 2) ? [0.52, 0.37, 0.24] : [0.42, 0.29, 0.19], 0, y, 0);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.box(0.34, H + 0.3, 0.34, P.beam, sx * w / 2, 0.5 + H / 2, sz * d / 2);
-  B.box(1.3, 2.2, 0.14, P.door, 0, 1.6, d / 2 + 0.1);
-  B.box(1.7, 0.25, 0.2, P.beam, 0, 2.8, d / 2 + 0.12);
-  for (const s of [-1, 1]) {
-    B.win(0.6, 0.6, { x: s * w * 0.3, y: 2.0, z: d / 2 + 0.1 });
-    const sc = rng() < 0.5 ? [0.75, 0.2, 0.2] : [0.2, 0.36, 0.72];
-    B.add(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 14), sc, { x: s * (w * 0.3 + 1.0), y: 1.9, z: d / 2 + 0.15, rx: Math.PI / 2 });
-    B.add(Ico(0.1, 1), [0.75, 0.75, 0.78], { x: s * (w * 0.3 + 1.0), y: 1.9, z: d / 2 + 0.2 });
+  B.box(w - 0.1, H, d - 0.1, P.wall, 0, 0.5 + H / 2, 0);
+  // настоящий сруб: брёвна переплетаются на углах и выступают торцами
+  const R = 0.21, lc = () => { const v = 0.4 + rng() * 0.12; return [v * 1.2, v * 0.86, v * 0.58]; };
+  let row = 0;
+  for (let y = 0.5 + R; y < top - 0.05; y += R * 1.75, row++) {
+    const o = row % 2 ? R * 0.87 : 0;
+    for (const s of [1, -1]) {
+      B.cyl(R, R, w + 0.9, 7, lc(), 0, y + o, s * d / 2, { rz: PI / 2 });
+      B.cyl(R, R, d + 0.9, 7, lc(), s * w / 2, y + (o ? 0 : R * 0.87), 0, { rx: PI / 2 });
+    }
   }
+  // дверь: доски, косяк, кованые петли, ступень
+  B.box(1.3, 2.2, 0.14, P.door, 0, 1.6, d / 2 + R + 0.02);
+  for (let i = -2; i <= 2; i++) B.box(0.025, 2.1, 0.03, [0.2, 0.13, 0.08], i * 0.26 + 0.13, 1.6, d / 2 + R + 0.1);
+  for (const yy of [1.0, 2.2]) B.box(0.9, 0.07, 0.03, [0.18, 0.18, 0.2], -0.15, yy, d / 2 + R + 0.12);
+  for (const q of [-1, 1]) B.box(0.18, 2.5, 0.22, P.beam, q * 0.75, 1.75, d / 2 + R + 0.06);
+  B.box(1.9, 0.3, 0.26, P.beam, 0, 3.0, d / 2 + R + 0.08);
+  B.box(1.8, 0.22, 0.7, P.stone, 0, 0.42, d / 2 + R + 0.4);
+  // окна с наличниками и расписными ставнями — на фасаде и боках
+  const sc = rng() < 0.5 ? [0.7, 0.18, 0.16] : [0.2, 0.34, 0.66];
+  const winAt = (x, y, z, ry) => {
+    const c = Math.cos(ry), sn = Math.sin(ry), at = (u, v, dz, o = {}) => Object.assign({ x: x + u * c + dz * sn, y: y + v, z: z - u * sn + dz * c, ry }, o);
+    B.win(0.6, 0.7, at(0, 0, 0.02));
+    B.add(new THREE.BoxGeometry(0.06, 0.7, 0.05), [0.9, 0.88, 0.8], at(0, 0, 0.07));
+    B.add(new THREE.BoxGeometry(0.85, 0.12, 0.12), P.beam, at(0, 0.45, 0.06));
+    B.add(new THREE.BoxGeometry(0.85, 0.1, 0.18), P.beam, at(0, -0.42, 0.08));
+    for (const q of [-1, 1]) {
+      B.add(new THREE.BoxGeometry(0.32, 0.74, 0.05), sc, at(q * 0.5, 0, 0.06));
+      B.add(new THREE.BoxGeometry(0.1, 0.1, 0.06), [0.95, 0.9, 0.7], at(q * 0.5, 0, 0.1));
+    }
+  };
+  for (const s of [-1, 1]) {
+    winAt(s * w * 0.3, 2.0, d / 2 + R, 0);
+    if (d > 5) winAt(s * (w / 2 + R), 2.0, 0, s * PI / 2);
+    if (fl > 1) winAt(s * w * 0.3, 4.6, d / 2 + R, 0);
+    // щит-оберег у входа
+    B.add(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 14), s > 0 ? [0.75, 0.2, 0.2] : [0.2, 0.36, 0.72], { x: s * (w * 0.3 + 1.05), y: 2.0, z: d / 2 + R + 0.1, rx: PI / 2 });
+    B.add(Ico(0.1, 1), [0.75, 0.75, 0.78], { x: s * (w * 0.3 + 1.05), y: 2.0, z: d / 2 + R + 0.16 });
+  }
+  // поленница у стены
+  if (rng() < 0.7) for (let i = 0; i < 9; i++) B.cyl(0.14, 0.14, 0.9, 6, lc().map(v => v * 1.1), -w / 2 - 0.6, 0.62 + Math.floor(i / 3) * 0.26, -d / 4 + (i % 3) * 0.3 - 0.3 + (Math.floor(i / 3) % 2) * 0.13, { rz: PI / 2 });
   const rise = d * 0.62 + 0.6, roofC = P.roofs[0];
   const run = gableRoof(B, w, d, top, rise, 0.8, roofC);
   for (const s of [1, -1]) B.box(w + 1.3, 0.2, 0.3, [0.3, 0.36, 0.3], 0, top - 0.2, s * (run - 0.1));
+  // снежные шапки свисают с карниза
+  for (const s of [1, -1]) for (let x = -w / 2; x <= w / 2; x += 0.9) B.add(new THREE.ConeGeometry(0.05, 0.35 + rng() * 0.3, 4), [0.85, 0.92, 1], { x: x + rng() * 0.3, y: top - 0.45, z: s * (run - 0.05), rx: PI });
   gable(B, w, d, top, rise, run, P.wall);
   for (const s of [1, -1]) for (const r of [0.65, -0.65]) B.box(0.16, 1.8, 0.16, P.beam, s * (w / 2 + 0.75), top + rise + 0.2, 0, { rx: r });
+  // каменная труба + дым
+  const cz = -d / 4, ch = top + rise * (1 - (d / 4) / run);
+  B.box(0.75, ch - top + 1.3, 0.75, P.stone, w / 4, (top + ch + 1.3) / 2 - 0.1, cz);
+  B.box(0.95, 0.16, 0.95, P.stone.map(v => v * 0.85), w / 4, ch + 1.25, cz);
+  CHIMNEYS.push([w / 4, ch + 1.4, cz, B.M]);
   if (big) for (const s of [-1, 1]) for (const z of [d / 2 + 2, -d / 2 - 2]) {
     B.cyl(0.35, 0.45, 1.3, 8, P.stone, s * w * 0.35, 0.15, z);
     B.glow(new THREE.ConeGeometry(0.35, 0.8, 6), [1.8, 0.8, 0.25], { x: s * w * 0.35, y: 1.2, z });
@@ -367,12 +448,35 @@ function houseZar(B, w, d, fl, rng, big) {
   B.box(w + 0.3, 0.2, d + 0.3, P.stone, 0, H + 0.5, 0);
   par(w, d, H + 0.5);
   B.box(1.3, 2.2, 0.12, P.door, 0, 1.1, d / 2 + 0.06);
-  B.add(new THREE.CylinderGeometry(0.65, 0.65, 0.13, 12, 1, false, 0, Math.PI), P.door, { y: 2.2, z: d / 2 + 0.06, rx: Math.PI / 2, rz: Math.PI / 2, ry: 0 });
+  B.add(new THREE.CylinderGeometry(0.65, 0.65, 0.13, 12, 1, false, Math.PI / 2, Math.PI), P.door, { y: 2.2, z: d / 2 + 0.06, rx: Math.PI / 2 });
   const cl = [[0.85, 0.2, 0.25], [0.15, 0.55, 0.6], [0.95, 0.7, 0.2], [0.5, 0.25, 0.6]][Math.floor(rng() * 4)];
   B.box(2.2, 0.06, 1.1, cl, 0, 2.75, d / 2 + 0.5, { rx: 0.3 });
-  for (const s of [-1, 1]) {
-    B.win(0.5, 0.75, { x: s * w * 0.3, y: 2.0, z: d / 2 + 0.05 });
-    B.win(0.5, 0.75, { x: s * w * 0.3, y: 2.0, z: -d / 2 - 0.05 });
+  const PI = Math.PI, dk = [0.36, 0.24, 0.14];
+  // арочные окна с деревянными решётками
+  const archWin = (x, y, z, s) => {
+    B.win(0.5, 0.75, { x, y, z: z + s * 0.05 });
+    B.add(new THREE.CylinderGeometry(0.25, 0.25, 0.06, 10, 1, false, PI / 2, PI), [0.12, 0.1, 0.1], { x, y: y + 0.375, z: z + s * 0.05, rx: PI / 2 });
+    for (const q of [-0.12, 0, 0.12]) B.box(0.03, 0.75, 0.03, dk, x + q, y, z + s * 0.09);
+    for (const q of [-0.2, 0.05, 0.25]) B.box(0.5, 0.03, 0.03, dk, x, y + q, z + s * 0.09);
+    B.box(0.66, 0.08, 0.16, P.stone, x, y - 0.42, z + s * 0.06);
+    B.add(new THREE.TorusGeometry(0.3, 0.05, 4, 10, PI), P.stone, { x, y: y + 0.375, z: z + s * 0.04 });
+  };
+  for (const s of [-1, 1]) { archWin(s * w * 0.3, 2.0, d / 2, 1); archWin(s * w * 0.3, 2.0, -d / 2, -1); }
+  // торцы балок (вига) под парапетом
+  for (let x = -w / 2 + 0.6; x < w / 2 - 0.3; x += 1.1) for (const s of [1, -1]) B.cyl(0.09, 0.09, 0.5, 6, dk, x, H + 0.15, s * (d / 2 + 0.2), { rx: PI / 2 });
+  // рамка двери, ступени, кувшины, ковёр на парапете
+  B.box(1.6, 0.16, 0.2, P.stone.map(v => v * 0.9), 0, 0.02, d / 2 + 0.1);
+  B.box(2.0, 0.16, 0.6, P.stone, 0, -0.15, d / 2 + 0.4);
+  for (const q of [-1, 1]) B.box(0.16, 2.2, 0.18, P.stone.map(v => v * 0.92), q * 0.73, 1.1, d / 2 + 0.08);
+  B.add(new THREE.TorusGeometry(0.72, 0.08, 4, 12, PI), P.stone.map(v => v * 0.92), { y: 2.2, z: d / 2 + 0.08 });
+  const jar = (x, z, k) => { B.add(new THREE.SphereGeometry(0.28 * k, 10, 7), [0.72, 0.42, 0.26], { x, y: -0.1 + 0.26 * k, z, sy: 1.2 }); B.cyl(0.11 * k, 0.14 * k, 0.16 * k, 8, [0.66, 0.38, 0.24], x, -0.1 + 0.6 * k, z); };
+  if (rng() < 0.8) { jar(1.15, d / 2 + 0.45, 1); jar(1.55, d / 2 + 0.35, 0.75); }
+  if (rng() < 0.5) {
+    const rc = [[0.7, 0.16, 0.18], [0.2, 0.3, 0.6], [0.75, 0.5, 0.15]][Math.floor(rng() * 3)];
+    const rx = (rng() - 0.5) * w * 0.4;
+    B.box(1.3, 1.5, 0.04, rc, rx, H + 0.1, d / 2 + 0.14);
+    for (let i = 0; i < 4; i++) B.box(1.3, 0.07, 0.05, i % 2 ? [0.95, 0.85, 0.5] : rc.map(v => v * 0.6), rx, H - 0.45 + i * 0.35, d / 2 + 0.16);
+    B.box(1.3, 0.04, 0.4, rc, rx, H + 0.86, d / 2 + 0.0);
   }
   let top = H + 1;
   if (fl > 1) {
@@ -541,7 +645,7 @@ function cityWalls(s, id) {
 // ---------- Постройка поселений ----------
 function buildSettlements(scene, withPieces) {
   const W = WORLD;
-  W.waypoints = []; SET.anim = []; SET.crystals = []; SET.statics = [];
+  W.waypoints = []; SET.anim = []; SET.crystals = []; SET.statics = []; CHIMNEYS.length = 0;
   W.npcSpecs = [];
   for (const s of W.settlements) {
     const R = REALMS[s.realm], id = R.id, rng = mulberry32(W.seed + Math.round(s.x * 7 + s.z * 13));
@@ -622,6 +726,7 @@ function buildSettlements(scene, withPieces) {
     addStatic(b.x, b.z, b.y, [{ x0: b.x - 1.8, x1: b.x + 1.8, z0: b.z - 1.8, z1: b.z + 1.8, y0: b.y - 0.4, y1: b.y }]);
   }
   sbFlush(scene);
+  SET.chimneys = CHIMNEYS.map(c => new THREE.Vector3(c[0], c[1], c[2]).applyMatrix4(c[3]));
 }
 function updateRealmAnim(dt) {
   for (const a of SET.anim) if (a.kind === 'spin') a.obj.rotation.z += dt * a.sp;

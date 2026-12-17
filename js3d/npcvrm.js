@@ -3,7 +3,7 @@
 'use strict';
 
 const NPCV = {
-  femaleUrls: ['assets/npc_f.vrm', '/_blob/NPC_F_BLOB'],
+  femaleUrls: ['assets/npc_f.vrm', '/_blob/5fd9078f66524e9f0a25f4f277486f17'],
   bases: { m: null, f: null },
   texCache: {}, matCache: {},
   active: 0,

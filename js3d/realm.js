@@ -205,7 +205,7 @@ function sbFlush(scene) {
   const out = [];
   if (SB.parts.length) { const m = new THREE.Mesh(mergeParts(SB.parts), GFX.bld || (GFX.bld = buildingMaterial())); m.castShadow = m.receiveShadow = true; scene.add(m); out.push(m); }
   if (SB.glow.length) { const m = new THREE.Mesh(mergeParts(SB.glow), GFX.glowMat || (GFX.glowMat = new THREE.MeshBasicMaterial({ vertexColors: true }))); scene.add(m); out.push(m); }
-  if (SB.win.length) { const m = new THREE.Mesh(mergeParts(SB.win), GFX.winMat || (GFX.winMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x6688aa }))); scene.add(m); out.push(m); }
+  if (SB.win.length) { const m = new THREE.Mesh(mergeParts(SB.win), GFX.winMat || (GFX.winMat = windowMaterial())); scene.add(m); out.push(m); }
   SB.parts = []; SB.glow = []; SB.win = [];
   return out;
 }

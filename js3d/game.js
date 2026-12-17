@@ -992,7 +992,11 @@ function updateCameraAndLight(dt) {
   const WU = WORLD.water.material.uniforms;
   WU.time.value = GFX.time.value; WU.sunDir.value.copy(sunDir); WU.skyCol.value.copy(hor); if (WU.skyTop) WU.skyTop.value.copy(top); WU.lightK.value = lerp(0.22, 1, day);
   WU.sunCol.value.copy(U.sunCol.value).multiplyScalar(smooth(-0.05, 0.2, elev));
-  if (GFX.winMat) GFX.winMat.color.setRGB(lerp(1.5, 0.3, day), lerp(1.1, 0.4, day), lerp(0.55, 0.52, day));
+  if (GFX.winMat) {
+    GFX.winMat.color.setRGB(1.5, 1.1, 0.55);
+    const WN = GFX.winMat.userData.U;
+    if (WN) { WN.uCam.value.copy(cam.position); WN.uNight.value = 1 - smooth(0.15, 0.6, day); WN.uSkyTop.value.copy(top); WN.uSkyHor.value.copy(hor); }
+  }
   if (GFX.post) GFX.post.mComp.uniforms.warm.value = sunset * 2 + 0.4;
   WORLD.sky.position.copy(cam.position);
   WORLD.stars.position.copy(cam.position);

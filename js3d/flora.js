@@ -698,3 +698,25 @@ function buildingMaterial() {
     }
     diffuseColor.rgb *= k;`, { tRock: { value: FLORA.tex.rock }, tPave: PAVE_U.tex, uPaveXf: PAVE_U.xf, uPaveN: PAVE_U.n });
 }
+
+// Окна: днём — тёмное стекло с отражением неба (зависит от угла), ночью — тёплый свет изнутри
+function windowMaterial() {
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x6688aa });
+  const U = { uCam: { value: new THREE.Vector3() }, uNight: { value: 0 }, uSkyTop: { value: new THREE.Color(0.3, 0.5, 0.85) }, uSkyHor: { value: new THREE.Color(0.75, 0.85, 0.95) } };
+  m.userData.U = U;
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'varying vec3 vWp;\nvarying vec3 vWn;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * normal);');
+    sh.fragmentShader = 'varying vec3 vWp;\nvarying vec3 vWn;\nuniform vec3 uCam;\nuniform float uNight;\nuniform vec3 uSkyTop;\nuniform vec3 uSkyHor;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 V = normalize(vWp - uCam), N = normalize(vWn);
+      vec3 R = reflect(V, N);
+      float fres = 0.18 + 0.82 * pow(1.0 - abs(dot(V, N)), 4.0);
+      vec3 sky = mix(uSkyHor, uSkyTop, smoothstep(-0.1, 0.7, R.y));
+      // тёмная комната за стеклом и блик рамы сверху
+      vec3 room = vec3(0.07, 0.08, 0.09) + vec3(0.05, 0.04, 0.03) * (1.0 - smoothstep(-0.6, 0.3, R.y));
+      vec3 glass = mix(room, sky * 0.9, fres);
+      diffuseColor.rgb = mix(glass, diffuseColor.rgb, uNight);`);
+  };
+  m.customProgramCacheKey = () => 'window';
+  return m;
+}

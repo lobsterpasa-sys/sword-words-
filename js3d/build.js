@@ -14,35 +14,58 @@ function canvasTex(draw, w = 128, h = 128) {
   return t;
 }
 function initBuildMats() {
+  const R = Math.random;
   const planks = canvasTex((g, w, h) => {
-    g.fillStyle = '#9a6a3e'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 6; i++) {
-      g.fillStyle = `hsl(28, ${35 + Math.random() * 15}%, ${30 + Math.random() * 10}%)`;
-      g.fillRect(0, i * h / 6 + 1, w, h / 6 - 2);
-      g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, i * h / 6, w, 2);
-      g.fillStyle = 'rgba(60,35,15,0.6)'; g.fillRect(((i * 37) % w), i * h / 6, 2, h / 6);
-      for (let k = 0; k < 4; k++) { g.fillStyle = 'rgba(40,20,5,0.15)'; g.fillRect(Math.random() * w, i * h / 6 + Math.random() * h / 6, 20 + Math.random() * 30, 1); }
+    const n = 6, ph = h / n;
+    for (let i = 0; i < n; i++) {
+      const L = 34 + R() * 10, y0 = i * ph;
+      g.fillStyle = `hsl(${26 + R() * 6}, ${38 + R() * 12}%, ${L}%)`; g.fillRect(0, y0, w, ph);
+      // волокна
+      for (let k = 0; k < 26; k++) {
+        g.strokeStyle = `rgba(${R() < 0.5 ? '40,22,8' : '210,160,110'},${0.08 + R() * 0.12})`; g.lineWidth = 0.6 + R() * 1.2;
+        const yy = y0 + R() * ph; g.beginPath(); g.moveTo(0, yy);
+        for (let x = 0; x <= w; x += 32) g.lineTo(x, yy + Math.sin(x * 0.05 + k) * 1.2);
+        g.stroke();
+      }
+      // сучок
+      if (R() < 0.6) { const kx = R() * w, ky = y0 + ph * (0.3 + R() * 0.4); g.fillStyle = 'rgba(50,25,10,0.55)'; g.beginPath(); g.ellipse(kx, ky, 5 + R() * 4, 2.5, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(50,25,10,0.25)'; g.beginPath(); g.ellipse(kx, ky, 11, 4.5, 0, 0, 7); g.stroke(); }
+      // стыки и шляпки гвоздей
+      const jx = (i * 97) % w;
+      g.fillStyle = 'rgba(25,12,4,0.7)'; g.fillRect(jx, y0, 2, ph);
+      g.fillStyle = 'rgba(30,30,32,0.8)'; for (const nx of [jx - 6, jx + 8]) for (const ny of [y0 + ph * 0.3, y0 + ph * 0.7]) g.fillRect(nx, ny, 2.5, 2.5);
+      g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(0, y0, w, 2.5);
+      g.fillStyle = 'rgba(255,220,170,0.12)'; g.fillRect(0, y0 + 2.5, w, 1.5);
     }
-  });
+  }, 256, 256);
   const stone = canvasTex((g, w, h) => {
-    g.fillStyle = '#6e6c68'; g.fillRect(0, 0, w, h);
-    const rows = 5;
+    g.fillStyle = '#4c4a46'; g.fillRect(0, 0, w, h);
+    const rows = 6, rh = h / rows;
     for (let r = 0; r < rows; r++) {
-      const off = (r % 2) * 16;
-      for (let c = -1; c < 5; c++) {
-        const l = 52 + Math.random() * 14;
-        g.fillStyle = `rgb(${l * 2},${l * 1.95},${l * 1.88})`;
-        g.fillRect(c * 32 + off + 2, r * h / rows + 2, 28, h / rows - 4);
+      let x = -(r % 2) * 22 - R() * 10;
+      while (x < w) {
+        const bw = 34 + R() * 30, l = 95 + R() * 45, t = R() * 12 - 6;
+        g.fillStyle = `rgb(${l + t},${l * 0.97 + t},${l * 0.92})`;
+        g.beginPath(); g.roundRect ? g.roundRect(x + 2, r * rh + 2, bw - 4, rh - 4, 4) : g.rect(x + 2, r * rh + 2, bw - 4, rh - 4); g.fill();
+        // светлый верх, тёмный низ — объём
+        g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(x + 3, r * rh + 3, bw - 6, 3);
+        g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(x + 3, r * rh + rh - 6, bw - 6, 3);
+        for (let k = 0; k < 14; k++) { g.fillStyle = `rgba(${R() < 0.5 ? '0,0,0' : '255,255,255'},0.08)`; g.fillRect(x + 4 + R() * (bw - 10), r * rh + 4 + R() * (rh - 10), 2 + R() * 4, 2 + R() * 3); }
+        x += bw;
       }
     }
-  });
+  }, 256, 256);
   const roof = canvasTex((g, w, h) => {
-    g.fillStyle = '#7a3428'; g.fillRect(0, 0, w, h);
-    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-      g.fillStyle = `hsl(8, 45%, ${26 + Math.random() * 10}%)`;
-      g.fillRect(c * 16 + (r % 2) * 8, r * 16, 14, 14);
+    g.fillStyle = '#4a1e16'; g.fillRect(0, 0, w, h);
+    const rows = 8, rh = h / rows, cw = w / 8;
+    for (let r = 0; r < rows; r++) for (let c = -1; c < 9; c++) {
+      const x = c * cw + (r % 2) * cw / 2, y = r * rh;
+      const gr = g.createLinearGradient(0, y, 0, y + rh);
+      const L = 30 + R() * 9;
+      gr.addColorStop(0, `hsl(10, 48%, ${L - 8}%)`); gr.addColorStop(0.7, `hsl(12, 50%, ${L}%)`); gr.addColorStop(1, `hsl(12, 45%, ${L + 6}%)`);
+      g.fillStyle = gr; g.beginPath(); g.moveTo(x + 1, y); g.lineTo(x + cw - 1, y); g.lineTo(x + cw - 1, y + rh * 0.8); g.quadraticCurveTo(x + cw / 2, y + rh * 1.08, x + 1, y + rh * 0.8); g.fill();
+      g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x, y, 1.5, rh * 0.8);
     }
-  });
+  }, 256, 256);
   const thatch = canvasTex((g, w, h) => {
     g.fillStyle = '#b8984e'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 400; i++) { g.strokeStyle = `hsl(42, 45%, ${35 + Math.random() * 25}%)`; g.beginPath(); const x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 4, y + 12); g.stroke(); }
@@ -53,6 +76,9 @@ function initBuildMats() {
     roof: toonMat({ map: roof }),
     thatch: toonMat({ map: thatch }),
     dark: toonMat({ color: 0x4a3020 }),
+    dark2: toonMat({ color: 0x3a2516 }),
+    beam: toonMat({ color: 0x5a3a22 }),
+    shutter: toonMat({ color: 0x3f6a4a }),
     iron: toonMat({ color: 0x555a60 }),
     cloth: toonMat({ color: 0xb03a3a }),
     white: toonMat({ color: 0xe8e0d0 }),
@@ -142,6 +168,19 @@ function propMats() {
 
 // Строит визуал детали. Локальные координаты: центр клетки/ребра/объекта, y=0 — основание.
 // Для рёбер: стена вдоль оси X (длина по X).
+// каркас стены: угловые столбы, нижний и верхний брус (размер чуть разный по осям — без мерцания на стыках)
+function wallFrame(g, p, stone) {
+  const M = BUILD.mats, k = p.axis === 'z' ? 0.02 : 0;
+  if (stone) {
+    for (const x of [-BS / 2 + 0.2, BS / 2 - 0.2]) box(g, 0.42 - k, 3.0, 0.4 - k, M.stone, x, 1.5, 0);
+    box(g, BS + 0.02 - k, 0.18, 0.42 - k, M.stone, 0, 3.0, 0);
+    box(g, BS + 0.02 - k, 0.24, 0.4 - k, M.stone, 0, 0.12, 0);
+    return;
+  }
+  for (const x of [-BS / 2 + 0.13, BS / 2 - 0.13]) box(g, 0.28 - k, 3.0, 0.38 - k, M.beam, x, 1.5, 0);
+  box(g, BS - k, 0.2, 0.38 - k, M.beam, 0, 0.1, 0);
+  box(g, BS - k, 0.2, 0.38 - k, M.beam, 0, 2.95, 0);
+}
 function makePieceMesh(p) {
   const M = BUILD.mats, g = new THREE.Group();
   const mat = p.type.startsWith('stone') ? M.stone : M.wood;
@@ -152,14 +191,21 @@ function makePieceMesh(p) {
     box(g, BS, 0.2, BS, M.wood, 0, -0.1, 0);
   } else if (T === 'wood_wall' || T === 'stone_wall') {
     box(g, BS, 3, 0.3, mat, 0, 1.5, 0);
+    wallFrame(g, p, T === 'stone_wall');
   } else if (T === 'wood_doorway') {
     const sw = (BS - 1.3) / 2;
     box(g, sw, 3, 0.3, M.wood, -BS / 2 + sw / 2, 1.5, 0);
     box(g, sw, 3, 0.3, M.wood, BS / 2 - sw / 2, 1.5, 0);
     box(g, 1.3, 0.7, 0.3, M.wood, 0, 2.65, 0);
+    wallFrame(g, p, false);
+    for (const x of [-0.71, 0.71]) box(g, 0.12, 2.36, 0.38, M.beam, x, 1.15, 0);
+    box(g, 1.6, 0.16, 0.4, M.beam, 0, 2.38, 0);
     const pivot = new THREE.Group(); pivot.position.set(-0.65, 0, 0);
-    const door = box(pivot, 1.28, 2.28, 0.12, M.dark, 0.64, 1.15, 0);
-    box(pivot, 0.08, 0.08, 0.2, M.iron, 1.1, 1.1, 0);
+    for (let i = 0; i < 5; i++) box(pivot, 0.25, 2.28, 0.1, i % 2 ? M.dark : M.dark2, 0.13 + i * 0.255, 1.15, 0);
+    for (const yy of [0.45, 1.85]) { box(pivot, 1.22, 0.14, 0.05, M.dark2, 0.64, yy, 0.07); box(pivot, 0.75, 0.06, 0.03, M.iron, 0.36, yy, 0.11); box(pivot, 1.22, 0.14, 0.05, M.dark2, 0.64, yy, -0.07); }
+    const brace = box(pivot, 0.12, 1.5, 0.05, M.dark2, 0.64, 1.15, 0.07); brace.rotation.z = -0.72;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.015, 5, 12), M.iron); ring.position.set(1.08, 1.05, 0.13); pivot.add(ring);
+    box(pivot, 0.06, 0.06, 0.06, M.iron, 1.08, 1.13, 0.1);
     pivot.rotation.y = p.open ? -Math.PI / 2 * 0.95 : 0;
     g.add(pivot); p.doorPivot = pivot;
   } else if (T === 'wood_window') {
@@ -168,8 +214,18 @@ function makePieceMesh(p) {
     box(g, BS, 0.9, 0.3, M.wood, 0, 2.55, 0);
     box(g, sw, 1.0, 0.3, M.wood, -BS / 2 + sw / 2, 1.6, 0);
     box(g, sw, 1.0, 0.3, M.wood, BS / 2 - sw / 2, 1.6, 0);
+    wallFrame(g, p, false);
     box(g, 1.1, 1.0, 0.04, M.glass, 0, 1.6, 0).castShadow = false;
     box(g, 0.06, 1.0, 0.1, M.dark, 0, 1.6, 0);
+    box(g, 1.1, 0.06, 0.1, M.dark, 0, 1.6, 0);
+    for (const sz of [1, -1]) {
+      box(g, 1.36, 0.12, 0.12, M.beam, 0, 2.16, sz * 0.18);
+      box(g, 1.4, 0.1, 0.22, M.beam, 0, 1.06, sz * 0.22);
+      for (const x of [-0.62, 0.62]) box(g, 0.12, 1.1, 0.1, M.beam, x, 1.6, sz * 0.18);
+    }
+    // открытые ставни
+    for (const x of [-1, 1]) for (let i = 0; i < 2; i++) box(g, 0.25, 1.06, 0.05, M.shutter, x * (0.73 + 0.13 + i * 0.26), 1.6, 0.2);
+    for (const x of [-1, 1]) for (const yy of [1.3, 1.9]) box(g, 0.5, 0.07, 0.03, M.dark2, x * 0.99, yy, 0.24);
   } else if (T === 'fence') {
     for (const x of [-1.4, 0, 1.4]) box(g, 0.15, 1.2, 0.15, M.wood, x, 0.6, 0);
     box(g, BS, 0.12, 0.08, M.wood, 0, 0.85, 0); box(g, BS, 0.12, 0.08, M.wood, 0, 0.4, 0);
@@ -185,6 +241,12 @@ function makePieceMesh(p) {
       const m = new THREE.Mesh(tg, M.wood); m.rotation.y = -Math.PI / 2; m.position.x = px; m.castShadow = true;
       g.add(m);
     }
+    // карнизная доска и конёк
+    const a = Math.atan2(1.5, BS);
+    const fas = box(g, BS + 0.42, 0.24, 0.07, M.beam, 0, -0.02, -BS / 2 - 0.2); fas.rotation.x = -a;
+    box(g, BS + 0.42, 0.16, 0.24, M.beam, 0, 1.62, BS / 2 - 0.05);
+    // стропильные балки под свесом
+    for (const x of [-BS / 2 + 0.1, 0, BS / 2 - 0.1]) { const r = box(g, 0.12, 0.14, len + 0.2, M.beam, x, 0.66, 0); r.rotation.x = -a; }
   } else if (T === 'wood_stairs') {
     for (let s = 0; s < 6; s++) box(g, BS * 0.9, (s + 1) * 0.5, 0.5, M.wood, 0, (s + 1) * 0.25, -BS / 2 + 0.25 + s * 0.5);
   } else if (T === 'campfire') {

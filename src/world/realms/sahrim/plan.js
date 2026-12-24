@@ -1,4 +1,4 @@
-import { Rect, lerp, TAU } from '../../../core/math.js';
+import { Rect, Path, lerp, TAU } from '../../../core/math.js';
 import { RealmPlan } from '../../city/base.js';
 import { STYLE } from './style.js';
 import { under, over } from './chart.js';
@@ -28,7 +28,19 @@ export class ShafranPlan extends RealmPlan {
     this.streetsPlan(); this.marksPlan(); this.sample(); this.housesPlan(r.fork('дома')); this.specials();
     for (const h of this.houses) if (!h.special) D.style(h, r.fork('дом' + h.i), this);
     this.smithFamily(); this.makePeople(r.fork('люди')); this.makeYards(r.fork('дворы'), [['fig', 3], ['well', 2], ['work', 2.4], ['herbs', 1.6], ['rugs', 2.4], ['goats', 1.2]], [7, 5.5, 4.2]);
-    this.makeLamps(r.fork('фонари'), this.streets.filter((s) => !s.dark && s.kind !== 'dirt'), { step: 17 }); this.extraLamps(); this.plantTrees(r.fork('деревья'));
+    this.makeLamps(r.fork('фонари'), this.streets.filter((s) => !s.dark && s.kind !== 'dirt'), { step: 17 }); this.extraLamps(); this.plantTrees(r.fork('деревья')); this.aside();
+  }
+  /** Улицы и переулки огибают углы больших домов, башни и фонтан. */
+  aside() {
+    const M = this.marks, R = ['hall', 'tavern', 'barracks', 'smithy', 'bath', 'dyers', 'stable'].map((id) => M[id].rect), C = [[0, 49.2, 3.1], [-112.6, 31.9, 2.2], [-112.6, -31.9, 2.2], [46.3, -103.9, 1.8], [TOWER.x, TOWER.z, TOWER.R], [GONG.x, GONG.z, GONG.R]];
+    for (const s of [...this.ways, ...this.ways]) {
+      let k = 0; const o = Math.min(s.hw, 1.3) + 0.35, P = []; for (let t = 0, n = Math.max(1, Math.ceil(s.p.len / 1.4)); t <= n; t++) { const q = s.p.at(s.p.len * t / n); P.push([q.x, q.z]); }
+      const p = P.map(([x, z]) => {
+        for (const r of R) { const u = r.lx(x, z), v = r.lz(x, z), a = r.hx + o - Math.abs(u), b = r.hz + o - Math.abs(v); if (a <= 0 || b <= 0 || Math.min(a, b) > 3.2) continue; k++; const U = a < b ? Math.sign(u) * (r.hx + o) : u, V = a < b ? v : Math.sign(v) * (r.hz + o); x = r.wx(U, V); z = r.wz(U, V); }
+        for (const [cx, cz, cr] of C) { const d = Math.hypot(x - cx, z - cz) || 0.01, e = cr + o; if (d < e) { k++; const l = d < 0.3 ? [1, 0] : [(x - cx) / d, (z - cz) / d]; if (cx === 0) l[0] = Math.abs(l[0]) < 0.3 ? 0.3 : l[0]; const m = Math.hypot(l[0], l[1]); x = cx + l[0] / m * e; z = cz + l[1] / m * e; } }
+        return [x, z];
+      }); if (k) s.p = new Path(p.filter((q, i) => !i || Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) > 0.25));
+    } this.sample();
   }
   drawUnder(m, c, s) { under(m, c, s); }
   drawOver(m, c, s, house) { over(m, c, s, house); }

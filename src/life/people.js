@@ -307,7 +307,7 @@ export class People {
   play(dt, clock, player) {
     const H = this.realm.show, S = this.city.stage, m = clock.min; if (!S || clock.skip > 0 || m < H.from || m > H.to - 5) { this.showI = -1; return; } if (!player || Math.hypot(player.x - S.x, player.z - S.z) > 34) return;
     const A = this.shown.filter((p) => p.job === 'actor' && p.act === 'act' && p.mode === AT); if (A.length < (H.solo ? 1 : 3)) return; if (this.showI < 0) { this.showI = 0; this.showT = 2; } this.showT -= dt; if (this.showT > 0) return;
-    const L = H.tales ? H.tales[(clock.day + (this.showN || 0)) % H.tales.length] : H.lines, [who, text] = L[this.showI] || L[0], last = this.showI >= L.length - 1; this.showI = last ? 0 : this.showI + 1; if (last) this.showN = (this.showN || 0) + 1; // сказки идут по кругу this.showT = who < 0 ? (last ? 16 : 3) : Math.max(2.8, 1.3 + text.length * 0.07);
+    const L = H.tales ? H.tales[(clock.day + (this.showN || 0)) % H.tales.length] : H.lines, [who, text] = L[this.showI] || L[0], last = this.showI >= L.length - 1; this.showI = last ? 0 : this.showI + 1; if (last) this.showN = (this.showN || 0) + 1; /* сказки идут по кругу */ this.showT = who < 0 ? (last ? 16 : 3) : Math.max(2.8, 1.3 + text.length * 0.07);
     if (who >= 0) { const p = A.find((q) => q.part === who); if (p) this.say(p, text, this.showT - 0.2); return; }
     const Z = this.shown.filter((p) => p.pl?.show && p.mode === AT); if (Z.length) this.say(Z[Math.floor(this.rng.next() * Z.length)], text, 2.6); this.sound?.('claps', S.x, S.spots[0][2] + 1, S.z); for (const p of Z) if (this.rng.next() < 0.5) p.clap = 2.4 + this.rng.next(); if (last) for (const p of A) p.bow = 2.6;
   }

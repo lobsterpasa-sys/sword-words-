@@ -253,6 +253,8 @@ void main(){
       s.emit = alb * (s.inside > 0.5 ? 2.2 * uDay + 0.03 : 0.12 * uDay + 1.3 * uLampOn);
     } else if (em < 5.5) { // свеча
       s.emit = alb * 4.0;
+    } else if (em > 6.5) { // светляки: ночью горят, днём дремлют
+      s.emit = alb * (0.4 + 3.6 * uLampOn) * (0.86 + 0.14 * sin(uTime * 1.9 + vWP.x * 7.0 + vWP.z * 5.0));
     } else { // дневной свет за окном (вид изнутри)
       s.emit = mix(uFogCol, uAmbTop, 0.4) * 1.1;
     }

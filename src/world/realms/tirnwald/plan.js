@@ -30,6 +30,11 @@ export class ListenholmPlan extends RealmPlan {
     this.square = this.free[0].rect; this.plazas = [{ rect: new Rect(-101, 6, 12.5, 11, 0), name: 'Поляна Торга', step: 2.8, stroll: true }, { rect: new Rect(this.show.x, this.show.z, 5, 5, 0), name: 'Поющая Поляна', step: 2.8 }, { rect: this.spar, name: 'Лучное поле', step: 3, yard: true }];
     this.makeLamps(r.fork('фонари'), [this.way, ...this.ringRoad, ...this.big], { step: 17 }); this.plantTrees(r.fork('деревья')); this.makePeople(r.fork('жители')); this.lampR = r.fork('свет'); this.wallInn = { x: -900, z: -900 }; this.flies = 460; this.glow = this.glows();
   }
+  /** Подпись места: на помостах, лестницах вокруг стволов и подвесных мостах — своя. */
+  placeName(x, z, y) {
+    if (y > this.site.base + 4) { const [d, h] = nearBridge(x, z); for (const n of NESTS) { const r = Math.hypot(x - n.x, z - n.z); if (r < 13.2 ? y > n.Y - 1 : false) return n.name; if (r < 5.8 && y > n.y0 + 2.4) return n.name; } if (d < 1.5 && Math.abs(y - h - this.site.base) < 1.8) return 'Подвесной мост'; if (Math.hypot(x, z) < 19 && y > this.hy + 4) return 'Королевский Дуб'; }
+    return super.placeName(x, z);
+  }
   drawUnder(m, c, s) { under(m, c, s); }
   drawOver(m, c, s, house) { over(m, c, s, house); }
   /** Дома стоят на ровном: не на склоне холма и не в овраге. */
@@ -109,10 +114,10 @@ export class ListenholmPlan extends RealmPlan {
   }
   specials() {
     const sp = (id, o) => this.special(id, { boxes: false, ivy: false, bench: true, ...o }), wood = { low: 'log', high: 'shake', logs: '#7a5c40', roofKind: 'own' };
-    sp('hall', { ...wood, trade: 'mayor', fh: [3.5, 2.7], stairSide: 1, doorX: 0, accent: '#3f6b3a', big: true, gableFront: true, face: 'horns', keeper: { name: 'Олвин', family: 'Старый Корень', role: 'хранитель Рогов', age: 63 } });
-    sp('tavern', { ...wood, trade: 'innkeeper', fh: [3.2, 2.7], logs: '#86664a', stairSide: -1, doorX: 0.3, accent: '#8a5a24', big: true, gableFront: true, face: 'owl', keeper: { name: 'Мэйр', family: 'Горький Мёд', role: 'хозяйка трактира', age: 48, female: true } });
-    sp('barracks', { ...wood, trade: 'sergeant', fh: [3.1, 2.6], logs: '#6c523a', stairSide: 1, doorX: -0.6, accent: '#2f5a35', big: true, gableFront: true, face: 'shield', keeper: { name: 'Кадог', family: 'Тихий Шаг', role: 'начальник стражи', age: 45 } });
-    sp('healers', { ...wood, trade: 'healer', fh: [3.0, 2.5], logs: '#917255', stairSide: 1, doorX: 0.2, accent: '#6d8f4a', big: true, open: [7, 21], keeper: { name: 'Рианнон', family: 'Липовый Цвет', role: 'старшая травница', age: 58, female: true } });
+    sp('hall', { dayK: 1.45, ...wood, trade: 'mayor', fh: [3.5, 2.7], stairSide: 1, doorX: 0, accent: '#3f6b3a', big: true, gableFront: true, face: 'horns', keeper: { name: 'Олвин', family: 'Старый Корень', role: 'хранитель Рогов', age: 63 } });
+    sp('tavern', { dayK: 1.35, ...wood, trade: 'innkeeper', fh: [3.2, 2.7], logs: '#86664a', stairSide: -1, doorX: 0.3, accent: '#8a5a24', big: true, gableFront: true, face: 'owl', keeper: { name: 'Мэйр', family: 'Горький Мёд', role: 'хозяйка трактира', age: 48, female: true } });
+    sp('barracks', { dayK: 1.5, ...wood, trade: 'sergeant', fh: [3.1, 2.6], logs: '#6c523a', stairSide: 1, doorX: -0.6, accent: '#2f5a35', big: true, gableFront: true, face: 'shield', keeper: { name: 'Кадог', family: 'Тихий Шаг', role: 'начальник стражи', age: 45 } });
+    sp('healers', { dayK: 1.5, ...wood, trade: 'healer', fh: [3.0, 2.5], logs: '#917255', stairSide: 1, doorX: 0.2, accent: '#6d8f4a', big: true, open: [7, 21], keeper: { name: 'Рианнон', family: 'Липовый Цвет', role: 'старшая травница', age: 58, female: true } });
     sp('mill', { ...wood, trade: 'miller', fh: [3.0, 2.5], logs: '#7f6448', stairSide: -1, doorX: 0, accent: '#7a5a34', public: true, keeper: { name: 'Имон', family: 'Быстрый Ручей', role: 'мельник', age: 52 } });
     sp('royal', { ...wood, trade: 'king', rich: 0.95, fh: [2.9, 2.6], y: this.marks.royal.y, lo: this.hy + OAK.ring, gy: () => this.hy + OAK.ring, perch: { oak: true, Y: this.hy + OAK.ring }, high: 'shake', logs: '#8a6a48', stairSide: 1, doorX: -0.4, accent: '#3f5f3a', big: true, palace: true });
   }

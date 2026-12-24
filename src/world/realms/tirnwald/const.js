@@ -19,13 +19,13 @@ export const NESTS = TIR.giants.map(([x, z, s], i) => ({ i, x, z, s, name: NEST[
 export const OAK = { x: 0, z: 0, R: 10.6, hall: 8.7, door: 270, ring: 9.6, r1: 12.4, royal: 160, look: 27, top: 59 };
 
 /** Висячие мосты: пары великанов, −1 — балкон дуба. */
-export const LINKS = [[-1, 0], [-1, 3], [-1, 5], [-1, 2], [0, 1], [1, 2], [0, 6], [6, 13], [13, 4], [4, 3], [3, 8], [1, 7], [5, 9], [5, 10], [9, 10], [10, 11], [11, 12], [2, 12]];
+export const LINKS = [[-1, 0], [-1, 3], [-1, 5], [-1, 2], [0, 1], [1, 2], [0, 6], [6, 13], [13, 4], [4, 3], [3, 8], [2, 7], [5, 9], [5, 10], [9, 10], [5, 11], [11, 12], [2, 12]];
 const angle = (dx, dz) => ((Math.atan2(dx, -dz) / RAD) % 360 + 360) % 360, gap = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
 export { angle, gap };
 export const node = (i) => (i < 0 ? { x: 0, z: 0, h: HY + OAK.ring, R: OAK.r1 } : { x: NESTS[i].x, z: NESTS[i].z, h: NESTS[i].h, R: RD });
 /** Мост: концы на кромках настилов, прогиб, точка на доле пути t (высота над base). */
 export const BRIDGES = LINKS.map(([a, b]) => {
-  const A = node(a), B = node(b), dx = B.x - A.x, dz = B.z - A.z, D = Math.hypot(dx, dz), ux = dx / D, uz = dz / D, L = D - A.R - B.R, sag = L * 0.03;
+  const A = node(a), B = node(b), dx = B.x - A.x, dz = B.z - A.z, D = Math.hypot(dx, dz), ux = dx / D, uz = dz / D, L = D - A.R - B.R, sag = a === 2 && b === 12 ? -5 : L * 0.022; /* над мельницей мост выгнут аркой */
   const o = { a, b, ux, uz, L, sag, x0: A.x + ux * A.R, z0: A.z + uz * A.R, x1: B.x - ux * B.R, z1: B.z - uz * B.R, h0: A.h, h1: B.h, hw: 0.86 }; o.y = (t) => o.h0 + (o.h1 - o.h0) * t - 4 * sag * t * (1 - t); o.at = (t) => [o.x0 + (o.x1 - o.x0) * t, o.z0 + (o.z1 - o.z0) * t];
   if (a >= 0) NESTS[a].ports.push(angle(dx, dz)); if (b >= 0) NESTS[b].ports.push(angle(-dx, -dz)); return o;
 });
@@ -53,7 +53,7 @@ const START = [127, 0, 41, 213, 90, 282, 314, 322, 290, 240, 284, 163, 200, 191]
 /** Высоты ступеней над землёй, которые проходят над углом a (лестница делает больше оборота). */
 export function stairAt(n, a) { if (!n.stair) return []; const P = n.stair.P, R = []; for (let i = 1; i < P.length; i++) { const u = P[i - 1][0], v = P[i][0], lo = Math.min(u, v), hi = Math.max(u, v); for (let k = -3; k <= 3; k++) { const q = a + k * 360; if (q >= lo - 6 && q <= hi + 6) { const h = P[i][2]; if (!R.some((x) => Math.abs(x - h) < 1.5)) R.push(h); } } } return R; }
 /** Лестницы считаются, когда известна земля у каждого ствола. */
-export function setStairs(nests) { for (const n of nests) { if (n.legs) continue; const H = n.Y - n.y0, dir = n.i % 2 ? -1 : 1, P = spiral(H, n.s, START[n.i], dir, 0.2), a1 = P[P.length - 1][0], h0 = P.find((p) => p[2] > H - 2.55)[0]; n.stair = { P, a0: START[n.i], a1, dir, h0 }; } }
+export function setStairs(nests) { for (const n of nests) { if (n.legs) continue; const H = n.Y - n.y0, dir = n.i % 2 ? -1 : 1, P = spiral(H, n.s, START[n.i], dir, 0.2), a1 = P[P.length - 1][0], h0 = P.find((p) => p[2] > H - 3.05)[0]; n.stair = { P, a0: START[n.i], a1, dir, h0 }; } }
 export const within = (x, z, r, pad = 0) => Math.hypot(x, z) < r + pad;
 /** Расстояние от точки до ближайшего моста (в плане) и его высота там. */
 export function nearBridge(x, z) { let best = [1e9, 0]; for (const b of BRIDGES) { const dx = b.x1 - b.x0, dz = b.z1 - b.z0, t = Math.max(0, Math.min(1, ((x - b.x0) * dx + (z - b.z0) * dz) / (dx * dx + dz * dz))), d = Math.hypot(b.x0 + dx * t - x, b.z0 + dz * t - z); if (d < best[0]) best = [d, b.y(t)]; } return best; }

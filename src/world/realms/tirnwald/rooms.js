@@ -13,10 +13,10 @@ import { TALES } from './tales.js';
 // Комнаты Листенхольма: мебель из ветвей и спилов, банки со светляками, кресла-гнёзда;
 // трактир с живым ясенем посреди зала, Зал Рогов, Дом Зелёной Стражи, Дом Травниц.
 
-const PI = Math.PI, sn = Math.sin, cs = Math.cos, FLY = ['#e8dc7a', '#dfe08a', '#ecd070'], WEAVE = ['#5f7a3a', '#8a5a2c', '#7a3f3a', '#3f6a5a', '#a8803a', '#5a4a6a'], CREAM = '#dccfa8';
+const PI = Math.PI, sn = Math.sin, cs = Math.cos, FLY = ['#a5943a', '#98983e', '#b08e3a'], WEAVE = ['#5f7a3a', '#8a5a2c', '#7a3f3a', '#3f6a5a', '#a8803a', '#5a4a6a'], CREAM = '#dccfa8';
 const pad = (g) => Math.abs(Math.round(g.m[9] * 7 + g.m[11] * 13)) >>> 0, fab = (g, c) => g.mat('fabric', c);
 /** Банка со светляками; верх горлышка в (0,0,0). */
-export function jar(g, s = 1, k = 0) { g.push().scale(s); plank(g, '#8a6a44'); g.cyl(0, -0.035, 0, 0.05, 0.045, 0.04, 8, { bottom: true }); flat(g, FLY[k % 3], { em: 5 }); g.cyl(0, -0.2, 0, 0.075, 0.072, 0.12, 8, { smooth: true, top: false, bottom: true }); g.cyl(0, -0.08, 0, 0.072, 0.045, 0.045, 8, { smooth: true, top: false }); g.pop(); }
+export function jar(g, s = 1, k = 0) { g.push().scale(s); plank(g, '#8a6a44'); g.cyl(0, -0.035, 0, 0.05, 0.045, 0.04, 8, { bottom: true }); flat(g, FLY[k % 3], { em: 7 }); g.cyl(0, -0.2, 0, 0.075, 0.072, 0.12, 8, { smooth: true, top: false, bottom: true }); g.cyl(0, -0.08, 0, 0.072, 0.045, 0.045, 8, { smooth: true, top: false }); flat(g, '#f0e898', { em: 7 }); for (let i = 0; i < 4; i++) { const a = i * 2.1 + k; g.octa(sn(a) * 0.073, -0.18 + i * 0.03, cs(a) * 0.073, 0.0085, 0.0085); } g.pop(); }
 const hangJar = (g, x, y, z, L, s, k) => { iron(g); g.beam([x, y, z], [x, y - L, z], 0.008, 0.008, [1, 0, 0], false); g.push().move(x, y - L, z); jar(g, s, k); g.pop(); };
 /** Доска с живым краем: верх на y = h. */
 function slab(g, w, d, h, c, t = 0.055) { const P = [], n = 7, e = (i, s) => (d / 2) * (0.9 + 0.1 * sn(i * 1.9 + s * 2.3 + w)); for (let i = 0; i <= n; i++) P.push([lerp(-w / 2, w / 2, i / n), -e(i, 0)]); for (let i = n; i >= 0; i--) P.push([lerp(-w / 2, w / 2, i / n), e(i, 1)]); plank(g, c); g.push().move(0, h, 0).rotX(-PI / 2); g.extrude(P, -t, 0); g.pop(); }

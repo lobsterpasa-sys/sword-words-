@@ -48,7 +48,7 @@ export class City {
   addHouse(h) {
     if (h.outside) this.bare.push(h.rect);
     const R = h.rect, j = h.layout.floors[h.layout.floors.length - 1].zf - h.layout.hz, rect = j ? new Rect(R.wx(0, j / 2), R.wz(0, j / 2), R.hx, R.hz + j / 2, R.r) : R;
-    this.interiors.push({ id: h.id || 'h' + h.i, house: h, title: h.title, rect, y0: h.y, y1: h.y + h.layout.top, build: (ctx) => houseInterior(h, this.plan, ctx) });
+    this.interiors.push({ id: h.id || 'h' + h.i, house: h, title: h.title, rect, y0: h.y, y1: h.y + h.layout.top, day: h.dayK, lum: h.lumK, build: (ctx) => houseInterior(h, this.plan, ctx) });
   }
 
   // ---------- карта улиц ----------

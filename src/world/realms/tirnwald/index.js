@@ -32,10 +32,10 @@ export const LISTENHOLM = {
     room('throne', 'throne', 22); room('library', 'library', 18); room('cathedral', 'cathedral', 22); room('belfry', 'belfry', 16); c('spa', P.spa, 11, { top: 6 }); c('memory', P.memory, 13, { top: 6 }); c('arena', P.spar, 10, { top: 5 }); c('bees', P.bees, 8, { top: 5 }); c('beds', P.beds, 9, { top: 5 }); add('look', 0, 0, 10, { y: P.hy + OAK.look, top: 6 });
     nest('raven', 13, 9); nest('tea', 5, 8); { const L = city.liftSpot || { x: NESTS[10].x, z: NESTS[10].z }; add('lift', L.x, L.z, 6, { top: 13 }); } add('gate', -146, 4, 13, { top: 12 }); out('fallen', -209, roadZ(-209), 18, 12); out('ring', -192, -31, 11, 7); out('camp', -176, -21, 9, 6); out('nursery', -170, 32, 11, 5); void Y; void pol;
   },
-  spawn() { return { x: -166, z: 5, yaw: -Math.PI / 2 }; },
+  spawn() { return { x: -231, z: roadZ(-231), yaw: -1.52 }; },
   shots(city, v) {
     const Y = city.plan.site.base, q = (x0, y0, z0, x1, y1, z1, tx, ty, tz, ux, uy, uz) => v(x0, Y + y0, z0, x1, Y + y1, z1, tx, Y + ty, tz, ux, Y + uy, uz);
-    return [q(-160, 5.6, 6, -130, 7.6, 6, 0, 17.6, 0, 0, 19.6, 0)];
+    return [q(-229, 3.8, 8.4, -209, 2.4, 7.2, -150, 10, 5, -146, 8, 4.5), q(-141, 2.6, 4, -126, 3.2, 5, -96, 6.6, 6, -60, 11, 4), q(15, 7.2, 17.5, 18, 7.4, 15.5, 29, 2.4, 35, 28, 2.2, 32), q(-30, 17.6, 72, -37, 18.6, 65, 0, 19, 0, 3, 20, 0), q(14, 2.2, 92, 11.6, 2.9, 94, -22, 3.6, 80, -22, 5, 78), q(-104, 59.6, 96, -88, 53, 86, -10, 24, 0, -4, 22, 0), q(22, 2.2, -79, 17, 2.5, -83, 31, 8.6, -113, 31, 9.6, -113)];
   },
   names: { male: NAMES.male, female: NAMES.femaleN || NAMES.female, family: NAMES.family },
 };

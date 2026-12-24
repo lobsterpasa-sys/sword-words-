@@ -99,7 +99,7 @@ function dress(q, n, r) {
 export function* nests(env) {
   const city = env.city, T = city.trails ||= []; for (const n of NESTS) {
     n.wide = n.homes.map((a) => env.plan.houses.find((h) => h.perch === n && h.ang === a)?.w); const r = new RNG(`великан ${n.i}` + env.plan.geo.seedStr); spot(env, n.x, n.y0, n.z, 0, (q) => { trunk(q, n, r); stair(q, n, r); deck(q, n, r); dress(q, n, r); }); const w = (R, a, y) => { const [x, z] = pol(R, a); return [n.x + x, n.z + z, y ?? env.gy(n.x + x, n.z + z)]; }, rr = 5.82;
-    T.push({ p: Array.from({ length: 12 }, (_, i) => w(rr, i * 30, n.Y)), loop: true, w: 0.7 }); if (!n.legs) { const L = n.steps, { dir, a1 } = n.stair, p = [w(L[0][1] + 0.1, L[0][0] - dir * 16), w(L[0][1], L[0][0] - dir * 6)]; for (let i = 2; i < L.length; i += 7) p.push(w(L[i][1] - 0.05, L[i][0], n.y0 + L[i][2] + 0.14)); p.push(w(stairR(n.Y - n.y0, n.s), a1 + dir * 4, n.Y), w(4.5, a1 + dir * 18, n.Y)); T.push({ p, both: true, w: 0 }); }
+    T.push(n.loop = { p: Array.from({ length: 24 }, (_, i) => w(rr, i * 15, n.Y)), loop: true, w: 0.7 }); if (!n.legs) { const L = n.steps, { dir, a1 } = n.stair, p = [w(L[0][1] + 0.1, L[0][0] - dir * 16), w(L[0][1], L[0][0] - dir * 6)]; for (let i = 2; i < L.length; i += 7) p.push(w(L[i][1] - 0.05, L[i][0], n.y0 + L[i][2] + 0.14)); p.push(w(stairR(n.Y - n.y0, n.s), a1 + dir * 4, n.Y), w(4.5, a1 + dir * 18, n.Y)); T.push({ p, both: true, w: 0 }); }
     if (n.i % 4 === 3) yield n.i;
   }
 }

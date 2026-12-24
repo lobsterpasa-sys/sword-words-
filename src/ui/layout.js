@@ -1,3 +1,4 @@
+import { CHAT } from '../game/keys.js';
 import { el, btn, icon } from './dom.js';
 import { clamp } from '../core/math.js';
 
@@ -9,6 +10,7 @@ export const PARTS = {
   stick: { n: 'Джойстик', k: 'LP', c: 1, t: 1 }, jump: { n: 'Прыжок', k: 'LP', c: 1, t: 1, h: 1 }, crouch: { n: 'Присесть', k: 'LP', c: 1, t: 1, h: 1 }, use: { n: 'Рука: главное действие', k: 'LP', c: 1, t: 1, h: 1 }, lamp: { n: 'Фонарь', k: 'LP', c: 1, t: 1, h: 1 }, chat: { n: 'Разговор', k: 'LP', c: 1, t: 1, h: 1 },
   belt: { n: 'Пояс на 8 ячеек', k: 'LPD', t: 1 }, prompt: { n: 'Надпись действия', k: 'LPD', t: 1 }, feed: { n: 'Лента разговоров', k: 'LPD', h: 1 }, plate: { n: 'Часы', k: 'LPD', t: 1, h: 1 }, comp: { n: 'Компас', k: 'LPD', h: 1 }, top: { n: 'Карта, журнал, меню', k: 'LPD', t: 1 }, keys: { n: 'Памятка клавиш', k: 'D', h: 1 },
 };
+if (!CHAT) { delete PARTS.chat; delete PARTS.feed; }
 export const KINDS = { L: 'телефон лёжа', P: 'телефон стоя', D: 'компьютер' };
 
 /** Раскладка «как сделали мы»: ax, ay — к какому краю привязано (0, ½, 1), x, y — отступ от него. */
@@ -71,4 +73,4 @@ export function layout(ui, g) {
 }
 const cross = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 6 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 6;
 /** Поменять стороны: джойстик под правую руку, кнопки под левую. */
-function mirror(Y) { for (const id of ['stick', 'jump', 'crouch', 'use', 'lamp', 'chat', 'feed']) { if (!PARTS[id].k.includes(Y.kind)) continue; const c = Y.get(id); Y.put(id, { ax: 1 - c.ax, ay: c.ay, x: -c.x, y: c.y }); } const b = Y.get('belt'); Y.put('belt', { ax: 1 - b.ax, ay: b.ay, x: -b.x, y: b.y }); Y.apply(); }
+function mirror(Y) { for (const id of ['stick', 'jump', 'crouch', 'use', 'lamp', 'chat', 'feed']) { if (!PARTS[id]?.k.includes(Y.kind)) continue; const c = Y.get(id); Y.put(id, { ax: 1 - c.ax, ay: c.ay, x: -c.x, y: c.y }); } const b = Y.get('belt'); Y.put('belt', { ax: 1 - b.ax, ay: b.ay, x: -b.x, y: b.y }); Y.apply(); }

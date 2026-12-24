@@ -1,3 +1,4 @@
+import { CHAT } from '../game/keys.js';
 import { el, btn, icon, shield, REALMS, CROWN } from './dom.js';
 import { Compass, SunDial } from './compass.js';
 import { MapView } from './map.js';
@@ -26,6 +27,7 @@ export class UI {
     this.top = el('div.top', btn('', () => this.open('map'), { icon: 'map', cls: 'round', tip: 'Карта', size: 24 }), btn('', () => this.open('journal'), { icon: 'book', cls: 'round', tip: 'Журнал', size: 24 }), btn('', () => this.open('pause'), { icon: 'menu', cls: 'round', tip: 'Меню', size: 24 }));
     this.bubL = el('div'); this.waitE = el('div.waitw', { hidden: true }); this.beltU = new Belt(this); this.belt = this.beltU.e; this.feed = el('div.feed');
     this.hud = el('div.hud.off', this.bubL, this.stick, this.dp, this.dot, this.plate, this.comp, this.top, this.jumpB, this.crB, this.useB, this.lampB, this.chatB, this.keys, this.feed, this.belt, this.pr, this.law, this.toasts, this.bn, this.fpsE, this.waitE);
+    if (!CHAT) { this.chatB.remove(); this.feed.remove(); }
     this.part = { stick: this.stick, jump: this.jumpB, crouch: this.crB, use: this.useB, lamp: this.lampB, chat: this.chatB, belt: this.belt, prompt: this.pr, feed: this.feed, plate: this.plate, comp: this.comp, top: this.top, keys: this.keys };
     this.fd = el('div.fade.on'); this.layer = el('div'); root.append(this.hud, this.layer, this.fd); this.map = new MapView(game);
     this.lay = new Layout(this); this.lay.apply(); this.keyNames(); addEventListener('resize', () => { this.lay.apply(); this.map.size(); });
@@ -35,7 +37,7 @@ export class UI {
   /** Как подписана клавиша действия. */
   key(a) { return keyName(this.g.input.K.of[a]); }
   /** Памятка клавиш в углу: названия следуют за настройками. */
-  keyNames() { this.keys.replaceChildren(...[['bag', 'рюкзак'], ['chat', 'разговор'], ['lantern', 'фонарь'], ['wait', 'ждать'], ['map', 'карта'], ['journal', 'журнал']].map(([a, t]) => el('span', el('kbd', this.key(a)), ' ' + t)), el('span', el('kbd', 'Esc'), ' меню')); this.promptKey = null; }
+  keyNames() { this.keys.replaceChildren(...[['bag', 'рюкзак'], ['chat', 'разговор'], ['lantern', 'фонарь'], ['wait', 'отдых'], ['map', 'карта'], ['journal', 'журнал']].filter((q) => CHAT || q[0] !== 'chat').map(([a, t]) => el('span', el('kbd', this.key(a)), ' ' + t)), el('span', el('kbd', 'Esc'), ' меню')); this.promptKey = null; }
   /** Образцы надписей, пока игрок расставляет их по экрану. */
   sample(v) { this.root.classList.toggle('edit', v); if (v) { this.pT.textContent = 'Дом пекаря'; this.pT.hidden = false; this.p1.replaceChildren(el('kbd', this.key('use')), 'Постучать'); this.p2.hidden = true; if (!this.hTime.textContent) { this.hTime.textContent = '08:00'; this.hPart.textContent = 'Утро · ясно'; } } this.pr.hidden = !v; this.promptKey = null; }
   /** Геймпад в меню: перейти к соседней кнопке, нажать, вернуться. На карте стик двигает карту, курки меняют масштаб. */

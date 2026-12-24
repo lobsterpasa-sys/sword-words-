@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { U, worldMaterial, depthMaterial } from '../engine/materials.js';
 import { hash01 } from '../core/rng.js';
 import { clamp, lerp, sat, smooth, TAU } from '../core/math.js';
-import { SPECIES, buildSpecies, buildTuft, buildWheat } from './plants.js';
+import { SPECIES, DISTANT, buildSpecies, buildTuft, buildWheat } from './plants.js';
 import { groundColor } from './terrain.js';
 
 // Леса, кусты, камни, трава. Всё расставляется по seed кусками 64 м (деревья) и 16 м (трава),
@@ -403,7 +403,7 @@ export class Flora {
     c.position.copy(cam.position); c.quaternion.copy(cam.quaternion); c.updateMatrixWorld();
     this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
     for (const p of this.pools.values()) p.begin();
-    const R0 = this.Rn, R1 = this.Rn * 3.1, R = this.R, s = this.sph;
+    const R0 = this.Rn, R1 = this.Rn * 3.1, R2 = Math.max(110, this.Rn * 5.6), R = this.R, s = this.sph;
     this.count = 0;
     // куски по удалению: сначала те, что отбрасывают тень
     const near0 = [], near1 = [], rest = [];
@@ -426,7 +426,7 @@ export class Flora {
           continue;
         }
         this.count += l.n;
-        if (lo > R1) { if (hi < R) this.pool(l.s, l.v, 2).block(l.a, 0, l.n); else { const p = this.pool(l.s, l.v, 2); for (let i = 0; i < l.n; i++) if (Math.hypot(l.a[i * ST] - x, l.a[i * ST + 2] - z) < R) p.one(l.a, i); } } else if (lo > R0 && hi < R1) this.pool(l.s, l.v, 1).block(l.a, 0, l.n);
+        if (lo > R1) { const far = lo > R2 && DISTANT[l.name] ? 3 : 2; if (hi < R) this.pool(l.s, l.v, far).block(l.a, 0, l.n); else { const p = this.pool(l.s, l.v, far); for (let i = 0; i < l.n; i++) if (Math.hypot(l.a[i * ST] - x, l.a[i * ST + 2] - z) < R) p.one(l.a, i); } } else if (lo > R0 && hi < R1) this.pool(l.s, l.v, 1).block(l.a, 0, l.n);
         else for (let i = 0; i < l.n; i++) { const dd = Math.hypot(l.a[i * ST] - x, l.a[i * ST + 2] - z); this.pool(l.s, l.v, dd < R0 ? 0 : dd < R1 ? 1 : 2).one(l.a, i); }
       }
     }

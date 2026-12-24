@@ -178,11 +178,11 @@ export class Sky {
         ip.set([rng.range(-4600, 4600), rng.range(420, 760), rng.range(-4600, 4600), rng.range(-0.5, 0.5)], i * 4);
         is.set([s * rng.range(0.9, 1.4), s * rng.range(0.5, 0.8), s * rng.range(0.7, 1.0)], i * 3);
       }
-      const A = new THREE.InstancedBufferAttribute(ip, 4), S = new THREE.InstancedBufferAttribute(is, 3); for (const g of G) { g.setAttribute('iPos', A); g.setAttribute('iScl', S); g.instanceCount = 12; }
-      const m = new THREE.Mesh(G[1], mat); m.G = G; m.frustumCulled = false; m.renderOrder = -9; // первыми среди прозрачных: после неба и гор, но до дыма и дождя
+      const A = new THREE.InstancedBufferAttribute(ip.slice(), 4).setUsage(THREE.DynamicDrawUsage), S = new THREE.InstancedBufferAttribute(is.slice(), 3).setUsage(THREE.DynamicDrawUsage); for (const g of G) { g.setAttribute('iPos', A); g.setAttribute('iScl', S); g.instanceCount = 12; }
+      const m = new THREE.Mesh(G[1], mat); m.G = G; m.ip = ip; m.is = is; m.A = A; m.S = S; m.frustumCulled = false; m.renderOrder = -9; // первыми среди прозрачных: после неба и гор, но до дыма и дождя
       scene.add(m); this.clouds.push(m);
     }
-    this.off = this.cu.uCloudOff.value;
+    this.off = this.cu.uCloudOff.value; this.cloudN = 12;
   }
 
   /** Направление на светило: ha — часовой угол, dec — склонение (сезон). */
@@ -193,6 +193,18 @@ export class Sky {
   }
 
   /** minutes — время суток 0..1440, day — номер дня, dec — склонение солнца, w — погода. */
+  /** Облака вокруг всей земли, а видно только те, что впереди: остальные в этом кадре не рисуем. */
+  cull(cam) {
+    const f = cam.getWorldDirection(this._f ||= new THREE.Vector3()), half = Math.atan(Math.tan(cam.fov * Math.PI / 360) * Math.hypot(1, cam.aspect)) + 0.06, G = this.cu.uGrow.value * 1.65, R = this.cu.uCloudR.value, P = cam.position, wrap = (v) => v - Math.floor(v / (2 * R)) * 2 * R - R, det = this.gfx.p.detail < 60 ? 0 : 1;
+    for (const m of this.clouds) {
+      let k = 0; for (let i = 0; i < this.cloudN; i++) {
+        const q = i * 4, j = i * 3, x = wrap(m.ip[q] + this.off.x - P.x + R), y = m.ip[q + 1] - P.y, z = wrap(m.ip[q + 2] + this.off.y - P.z + R), h = Math.hypot(x, z); if (h > R * 0.97) continue;
+        const d = Math.hypot(h, y), r = Math.max(m.is[j], m.is[j + 1], m.is[j + 2]) * G; if (d > r && Math.acos(Math.min(1, Math.max(-1, (x * f.x + y * f.y + z * f.z) / d))) > half + Math.asin(r / d)) continue;
+        for (let e = 0; e < 4; e++) m.A.array[k * 4 + e] = m.ip[q + e]; for (let e = 0; e < 3; e++) m.S.array[k * 3 + e] = m.is[j + e]; k++;
+      }
+      m.A.needsUpdate = m.S.needsUpdate = true; m.geometry = m.G[det]; m.geometry.instanceCount = k; m.visible = k > 0;
+    }
+  }
   update(minutes, day, dec, w, dt) {
     const g = this.gfx, u = this.u;
     Object.assign(this.w, w);
@@ -262,8 +274,7 @@ export class Sky {
     shd.copy(U.uAmbSide.value).multiplyScalar(0.75).add(V.copy(u.uZen.value).multiplyScalar(0.3)).multiplyScalar(1 - dull * 0.3);
     if (!useMoon) shd.lerp(V.copy(u.uHor.value).multiplyScalar(0.72), 0.45);
     this.off.x += (8 + 10 * U.uWind.value.z) * U.uWind.value.x * dt; this.off.y += (8 + 10 * U.uWind.value.z) * U.uWind.value.y * dt;
-    const n = Math.max(2, Math.round(lerp(3, 26, sat(cover * 1.05)) * (this.gfx.p.detail < 30 ? 0.6 : 1))); 
-    for (const m of this.clouds) { m.geometry = m.G[this.gfx.p.detail < 60 ? 0 : 1]; m.geometry.instanceCount = n; }
+    this.cloudN = Math.max(2, Math.round(lerp(3, 26, sat(cover * 1.05)) * (this.gfx.p.detail < 30 ? 0.6 : 1)));
     this.cu.uGrow.value = lerp(0.8, 1.55, cover);
     // выдержка: ночью глаз привыкает
     g.exposure = lerp(a[9], b[9], t) * lerp(1, 1.12, dull * day01);

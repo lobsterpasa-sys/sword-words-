@@ -1,5 +1,5 @@
 import { lerp, TAU } from '../../../core/math.js';
-import { boxOn, mixc, tint } from '../../city/kit.js';
+import { boxOn, facing, mixc, tint } from '../../city/kit.js';
 import { timberFrame, quoins } from '../../city/house.js';
 import { barrel, woodpile, pot, crate, sack } from '../../city/props.js';
 import { antlers } from '../../city/styles.js';
@@ -18,8 +18,8 @@ export const TRIM = {
     const { near } = K.out, fine = near.fine || near, P = R.P, u0 = q.u, u1 = q.u + q.w, v0 = q.v, v1 = q.v + q.h, c = tint(h.beam, 1.7), cx = (u0 + u1) / 2; if (q.shop) { wood(near, c); boxOn(near, P, u0 - 0.14, v1, u1 + 0.14, v1 + 0.16, -0.01, 0.07, 'z'); return; }
     wood(near, c); if (q.arch) { // наличник по стрельчатой дуге, наверху листок
       const aV = v1 - q.w / 2, e = 0.12, A = ogive(q.w, q.w / 2, 4), B = ogive(q.w + e * 2, q.w / 2 + e * 1.5, 4), d = 0.05; for (let i = 0; i < A.length - 1; i++) { near.quad(P(cx + A[i][0], aV + A[i][1], d), P(cx + B[i][0], aV + B[i][1], d), P(cx + B[i + 1][0], aV + B[i + 1][1], d), P(cx + A[i + 1][0], aV + A[i + 1][1], d)); fine.like(near); fine.quad(P(cx + B[i][0], aV + B[i][1], d), P(cx + B[i][0], aV + B[i][1], 0), P(cx + B[i + 1][0], aV + B[i + 1][1], 0), P(cx + B[i + 1][0], aV + B[i + 1][1], d)); }
-      for (const [a, b] of [[u0 - e, u0], [u1, u1 + e]]) boxOn(near, P, a, v0, b, aV, -0.01, d, 'zyY');
-    } else { boxOn(near, P, u0 - 0.12, v0, u0, v1, -0.01, 0.05, 'zyY'); boxOn(near, P, u1, v0, u1 + 0.12, v1, -0.01, 0.05, 'zyY'); boxOn(near, P, u0 - 0.2, v1, u1 + 0.2, v1 + 0.13, -0.01, 0.07, 'z'); if (s !== 'b') { wood(fine, tint(h.beam, 2)); const p = [[-0.24, 0], [0.24, 0], [0.12, 0.13], [0, 0.24], [-0.12, 0.13]]; fine.poly(p.map(([a, b]) => P(cx + a, v1 + 0.13 + b * 0.9, 0.03))); } }
+      for (const [a, b] of [[u0 - e, u0], [u1, u1 + e]]) facing(near, fine, P, a, v0, b, aV, -0.01, d);
+    } else { facing(near, fine, P, u0 - 0.12, v0, u0, v1, -0.01, 0.05); facing(near, fine, P, u1, v0, u1 + 0.12, v1, -0.01, 0.05); facing(near, fine, P, u0 - 0.2, v1, u1 + 0.2, v1 + 0.13, -0.01, 0.07); if (s !== 'b') { wood(fine, tint(h.beam, 2)); const p = [[-0.24, 0], [0.24, 0], [0.12, 0.13], [0, 0.24], [-0.12, 0.13]]; fine.poly(p.map(([a, b]) => P(cx + a, v1 + 0.13 + b * 0.9, 0.03))); } }
     boxOn(near, P, u0 - 0.17, v0 - 0.09, u1 + 0.17, v0, 0, 0.1, 'z');
   },
 
@@ -58,7 +58,7 @@ export const TRIM = {
     if (room && h.bench) { at(x1, hz + 0.34, () => logBench(near, 1.4, '#8f7350')); const y = gy(x1, hz + 0.34); K.solid(x1 - 0.7, hz + 0.14, x1 + 0.7, hz + 0.54, y - 0.3, y + 0.44); K.act(x1, 0.46 + y, hz + 0.34, { type: 'sit', label: 'Сесть на бревно' }); }
     else if (room && r.chance(0.7)) { const k = r.int(0, 3); at(x1, hz + 0.42, () => (k === 0 ? barrel(near, r, '#7f6344') : k === 1 ? tub(near, r, 0.34) : k === 2 ? crate(near, r, 0.56) : stump(near, r))); cyl(x1, hz + 0.42, 0.36, 0.7); }
     // поленница вдоль боковой стены
-    const e = r.sign(); if (L.sideFree[e] && r.chance(0.55)) { const x = e * (L.hx + 0.34), z = r.range(-hz + 1.4, hz - 1.6), w = 1.8, l = gy(x, z); if (Math.abs(l - gy(x, z + 0.9)) < 0.25) { for (const g of [near]) { g.push().move(x, l, z).rotY(e > 0 ? PI / 2 : -PI / 2); woodpile(g, w, r, true); g.pop(); } K.solid(x - 0.3, z - w / 2, x + 0.3, z + w / 2, l - 0.3, l + 0.9); } }
+    const e = r.sign(); if (L.sideFree[e] && r.chance(0.55)) { const x = e * (L.hx + 0.34), z = r.range(-hz + 1.4, hz - 1.6), w = 1.8, l = gy(x, z); if (Math.abs(l - gy(x, z + 0.9)) < 0.25) { for (const g of [near]) { g.push().move(x, l, z).rotY(e > 0 ? PI / 2 : -PI / 2); woodpile(g, w, r); g.pop(); } K.solid(x - 0.3, z - w / 2, x + 0.3, z + w / 2, l - 0.3, l + 0.9); } }
     if (r.chance(0.5)) { const x = -side * (L.hx - 0.3), z = hz + 0.3; near.push().move(x, gy(x, z), z); shrooms(near, 5, r, 0.3); near.pop(); }
   },
 };

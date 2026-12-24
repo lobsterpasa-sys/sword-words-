@@ -114,7 +114,7 @@ export class Kit {
       bar(u0, v0, u0 + f, aV); bar(u1 - f, v0, u1, aV); bar(u0 + f, v0, u1 - f, v0 + f); if (!h.arch) bar(u0 + f, v1 - f, u1 - f, v1); else archRing(near, P, h, f, -0.15, -0.05, fine);
       const um = (u0 + u1) / 2; if (o.lattice) { const c = 5, e = Math.max(4, Math.round(h.h / 0.2)); for (let i = 1; i < c; i++) { const u = lerp0(u0, u1, i / c); bar(u - 0.013, v0 + f, u + 0.013, h.arch ? v1 - 0.06 - Math.abs(u - um) * 0.9 : v1 - f, -0.12, -0.06); } for (let i = 1; i < e; i++) { const v = lerp0(v0, aV, i / e); bar(u0 + f, v - 0.013, u1 - f, v + 0.013, -0.115, -0.065); } } else if (h.w > 0.62) bar(um - 0.022, v0 + f, um + 0.022, h.arch ? v1 - 0.05 : v1 - f, -0.15, -0.07);
       if (h.h > 0.95 && !o.lattice) { const vm = v0 + (aV - v0) * 0.6; bar(u0 + f, vm - 0.022, u1 - f, vm + 0.022, -0.15, -0.07); }
-      if (o.sill !== false) { (o.sillMat || ((g) => g.mat('ashlar', '#b9b0a0')))(near); boxOn(near, P, u0 - 0.07, v0 - 0.07, u1 + 0.07, v0, -0.02, 0.09); }
+      if (o.sill !== false) { (o.sillMat || ((g) => g.mat('ashlar', '#b9b0a0')))(near); near.poly([P(u0 - 0.07, v0, 0.09), P(u1 + 0.07, v0, 0.09), P(u1 + 0.07, v0, -0.02), P(u0 - 0.07, v0, -0.02)]); facing(near, fine, P, u0 - 0.07, v0 - 0.07, u1 + 0.07, v0, -0.02, 0.09); fine.mat('beam', frame); }
       if (o.shutters) {
         const s = o.shutters, w = h.w / 2 + 0.01;
         for (const k of [0, 1]) {
@@ -271,9 +271,11 @@ function reveals(g, P, h, d, y0) {
 /** Брусок на плоскости стены: u0..u1, v0..v1, от глубины d0 до d1. skip 'z' — без задней грани. */
 export function boxOn(g, P, u0, v0, u1, v1, d0, d1, skip = 'z') {
   const a = P(u0, v0, d1), b = P(u1, v0, d1), c = P(u1, v1, d1), d = P(u0, v1, d1), e = P(u0, v0, d0), f = P(u1, v0, d0), h = P(u1, v1, d0), i = P(u0, v1, d0);
-  g.poly([a, b, c, d]); g.poly([b, f, h, c]); g.poly([e, a, d, i]); g.poly([d, c, h, i]); g.poly([e, f, b, a]);
+  g.poly([a, b, c, d]); g.poly([b, f, h, c]); g.poly([e, a, d, i]); if (!skip.includes('Y')) g.poly([d, c, h, i]); if (!skip.includes('y')) g.poly([e, f, b, a]);
   if (!skip.includes('z')) g.poly([f, e, i, h]);
 }
+/** Планка на стене: лицо видно издали, боковины — только вблизи. */
+export function facing(near, fine, P, u0, v0, u1, v1, d0, d1) { near.poly([P(u0, v0, d1), P(u1, v0, d1), P(u1, v1, d1), P(u0, v1, d1)]); if (fine !== near) fine.like(near); sidesOn(fine, P, u0, v0, u1, v1, d0, d1); }
 /** Только боковины бруска: лицевая грань рисуется отдельно и видна издали. */
 export function sidesOn(g, P, u0, v0, u1, v1, d0, d1) {
   const a = P(u0, v0, d1), b = P(u1, v0, d1), c = P(u1, v1, d1), d = P(u0, v1, d1), e = P(u0, v0, d0), f = P(u1, v0, d0), h = P(u1, v1, d0), i = P(u0, v1, d0); g.poly([b, f, h, c]); g.poly([e, a, d, i]); g.poly([d, c, h, i]); g.poly([e, f, b, a]);

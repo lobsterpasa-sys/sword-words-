@@ -35,7 +35,7 @@ export class Chat {
     const g = this.g; if (g.busy || g.clock.skip > 0 || this.ui.screen) return; if (this.on && this.p === p) { if (focus) this.focus(); return; } this.flush(); this.turn(p); this.open(focus); g.hints.did('greet'); this.meet(p);
   }
   meet(p) {
-    const g = this.g, first = !p.met; p.met = true; if (first && p.act !== 'sleep') p.waveT = 0.9; if (first) { this.note(`Новое знакомство: ${g.people.fullTitle(p)}`); g.dirtySince += 5; } const tip = g.rumor(p), r = g.talk.begin(p); if (r.text || r.acts.length) this.later({ p, r }, 0.3);
+    const g = this.g, first = !p.met; p.met = true; if (first && p.act !== 'sleep') p.waveT = 0.9; if (first) { this.note(`Новое знакомство: ${g.people.fullTitle(p)}`); g.dirtySince += 5; } const tip = g.law.tres || p.act === 'sleep' ? null : g.rumor(p), r = g.talk.begin(p); if (r.text || r.acts.length) this.later({ p, r }, 0.3);
     if (tip) { p.said = (p.said || 0) + 1; this.later({ p, r: { text: tip.text, acts: [] }, fn: () => { g.found[tip.q.id] = g.found[tip.q.id] || 1; g.audio.ui('page', 0.6); this.note(`Отмечено на карте: ${tip.q.name}`); g.save('auto'); } }, 1.5); } this.chips();
   }
   /** Повернуться к другому собеседнику. null — говорить всем вокруг. */

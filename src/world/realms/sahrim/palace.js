@@ -22,7 +22,7 @@ export function niches(g, P, x0, x1, n, y0, y1, o) {
 /** Лицо коробки: k = 0 (+Z), 1 (+X), 2 (−Z), 3 (−X); D — вынос грани от середины. */
 export const face = (k, D, cx = 0, cz = 0) => [(x, y, z) => [cx + x, y, cz + D + z], (x, y, z) => [cx + D + z, y, cz - x], (x, y, z) => [cx - x, y, cz - D - z], (x, y, z) => [cx - D - z, y, cz + x]][k];
 /** Восьмигранная колонна из белого камня с капителью-чашей. */
-export function column(g, x, z, y0, y1, R = 0.14, c = WHITE) { pla(g, 1.05, 1, c); lathe(g, [[R * 1.75, y0], [R * 1.75, y0 + R], [R * 1.1, y0 + R * 1.9], [R, y0 + R * 3], [R * 0.94, y1 - R * 4.6], [R * 1.25, y1 - R * 4.2], [R * 1.05, y1 - R * 3.7], [R * 1.9, y1 - R * 1.1], [R * 2, y1]], 8, x, z); }
+export function column(g, x, z, y0, y1, R = 0.14, c = WHITE) { pla(g, 1.05, 1, c); g.lod((G) => { G.like(g); lathe(G, [[R * 1.75, y0], [R * 1.75, y0 + R], [R * 1.1, y0 + R * 1.9], [R, y0 + R * 3], [R * 0.94, y1 - R * 4.6], [R * 1.25, y1 - R * 4.2], [R * 1.05, y1 - R * 3.7], [R * 1.9, y1 - R * 1.1], [R * 2, y1]], 8, x, z); }, (G) => { G.like(g); lathe(G, [[R * 1.15, y0], [R * 1.05, y1 - R * 3.7], [R * 2.1, y1]], 4, x, z); }); }
 
 // ---------- стена ----------
 function run(env, a, b, Y) {

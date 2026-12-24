@@ -254,12 +254,12 @@ function arcAt(h, c, r, vs, t) {
   const a = t * Math.PI; return [c + Math.cos(a) * r, vs + Math.sin(a) * r];
 }
 function archFill(g, P, h, d, inner) {
-  const r = h.w / 2, c = h.u + r, vs = h.v + h.h - (h.arch === 'point' ? r * 1.35 : r), top = h.v + h.h;
-  for (let i = 0; i < ARC; i++) {
+  const r = h.w / 2, c = h.u + r, vs = h.v + h.h - (h.arch === 'point' ? r * 1.35 : r), top = h.v + h.h, A = (t) => { const p = arcAt(h, c, r, vs, t); return P(p[0], p[1], d); };
+  g.lod((G) => { G.like(g); for (let i = 0; i < ARC; i++) {
     const p = arcAt(h, c, r, vs, i / ARC), q = arcAt(h, c, r, vs, (i + 1) / ARC);
     const a = [P(q[0], q[1], d), P(p[0], p[1], d), P(p[0], top, d), P(q[0], top, d)];
-    g.poly(inner ? a.reverse() : a);
-  }
+    G.poly(inner ? a.reverse() : a);
+  } }, (G) => { G.like(g); /* издали: по два треугольника в углах арки */ for (const [k, x] of [[0, h.u + h.w], [1, h.u]]) { const a = [P(x, top, d), A(0.5), A(k ? 0.76 : 0.24), A(k)]; G.poly((k === 1) !== !!inner ? a : a.reverse()); } });
 }
 function reveals(g, P, h, d, y0) {
   const u0 = h.u, u1 = h.u + h.w, v0 = h.v, v1 = h.v + h.h, r = h.w / 2, vs = h.arch ? v1 - (h.arch === 'point' ? r * 1.35 : r) : v1;

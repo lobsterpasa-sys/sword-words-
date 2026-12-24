@@ -45,6 +45,8 @@ export class Geom {
     return this;
   }
   color(c) { c = rgb(c); this.r = c[0]; this.g = c[1]; this.b = c[2]; return this; }
+  /** Взять материал у другого слоя. */
+  like(q) { this.layer = q.layer; this.r = q.r; this.g = q.g; this.b = q.b; this.em = q.em; this.gl = q.gl; this.rn = q.rn; this.rot = q.rot; this.us = q.us; this.a = q.a; this.ou = q.ou; this.ov = q.ov; return this; }
   ao(a) { this.a = a; return this; }
   push() { this.stack.push(this.m.slice()); return this; }
   pop() { this.m = this.stack.pop(); return this; }

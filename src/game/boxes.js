@@ -20,7 +20,7 @@ export class Boxes {
   id(a) { return this.g.law.key(a.o) + ':' + a.n; }
   /** Первый сундук трактира — для вещей постояльцев: тут хранит своё и герой. */
   mine(a) { if (a.o.house?.id !== 'tavern' && a.o.id !== 'tavern') return false; const L = this.g.city.rooms.live.get(a.o); return !!L && L.boxes.findIndex((b) => b.kind === 'chest') === a.n; }
-  name(a) { const q = NAME[a.box.kind]; return this.mine(a) ? 'Сундук для постояльцев' : q[1]; }
+  name(a) { const q = a.box.title || NAME[a.box.kind]; return this.mine(a) ? 'Сундук для постояльцев' : q[1]; }
   /** Содержимое: сохранённое, если герой его менял, иначе — по расчёту на эту неделю. */
   list(a) {
     const g = this.g, id = this.id(a), day = g.clock.day, s = this.saved[id], n = CELLS[a.box.kind], own = this.mine(a); if (s && (own || day - s.d < WEEK)) return s.s; if (s) delete this.saved[id]; if (own) return Array(n).fill(null); const h = a.o.house, week = Math.floor((day + hashStr(id) % WEEK) / WEEK), all = g.people.list;

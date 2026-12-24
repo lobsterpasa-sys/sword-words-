@@ -2,10 +2,13 @@ import { RNG } from '../../core/rng.js';
 import { clamp, lerp, TAU } from '../../core/math.js';
 import { Kit, tint, mixc } from './kit.js';
 import { houseLayout, T } from './house.js';
-import { bench, barrel, sack, crate, bucket } from './props.js';
-import * as F from './furniture.js';
+import { bench, bucket } from './props.js';
+import * as F0 from './furniture.js';
 import { TEXTS } from '../texts.js';
 import { like } from '../names.js';
+
+let F = F0; // мебель страны, где сейчас герой: в Сахриме вместо стульев подушки, вместо бочек кувшины
+const barrel = (...a) => F.barrel(...a), sack = (...a) => F.sack(...a), crate = (...a) => F.crate(...a);
 
 // Внутренность домов: полы, балки, лестницы, перегородки и обстановка по ремеслу хозяина.
 // Строится, когда игрок подходит, и убирается, когда уходит далеко.
@@ -60,8 +63,17 @@ export class Room {
   }
   candle(P, x, y, z, k = 1) { const p = P.at(x, y, z), g = this.K.inn; g.push().move(p[0], p[1], p[2]); F.candle(g); g.pop(); this.ctx.lamp(this.K, p[0], p[1] + 0.2, p[2], { r: 4.6, c: [1.5 * k, 0.78 * k, 0.3 * k], when: 'eve', flame: 0.075 }); }
   seat(x, z, ry, y = 0.47) { this.K.act(x, this.y + y, z, { type: 'sit', label: 'Сесть', ry }); }
+  /** Подушка на полу: сидят, поджав ноги. */
+  pillow(x, z, ry, seat) { const g = this.K.inn; g.push().move(x, this.y + 0.03, z).rotY(ry); F.chair(g, null, seat); g.pop(); this.K.act(x, this.y + 0.2, z, { type: 'sit', low: true, label: 'Сесть на подушку', ry }); }
+  /** Низкий столик на ковре, вокруг подушки. */
+  feast(c, o = {}) {
+    const { r } = this, long = Math.min(o.w ?? 1.35, 1.7), wd = 0.66, W = long + 0.3, D = wd + 1.5, col = r.pick(rugs), mat = (g, w, d) => { if (!this.matted) F.rug(g, w, d, ...col); }; let P = this.center(W, D, 0, (g) => { mat(g, W, D); F.board(g, long, wd, c); F.meal(g, r, long, wd, 0.32); }, { pad: Math.min(o.pad ?? 0.2, 0.3), core: [long, wd] });
+    if (P) { this.K.solid(P.x - long / 2, P.z - wd / 2, P.x + long / 2, P.z + wd / 2, this.y, this.y + 0.34); const n = Math.max(2, Math.round(long / 0.68)); for (const s of [-1, 1]) for (let i = 0; i < n; i++) this.pillow(P.x - long / 2 + (i + 0.5) * long / n, P.z + s * (wd / 2 + 0.38), s > 0 ? Math.PI : 0); this.candle(P, r.range(-0.12, 0.12), 0.32, 0.05); return P; }
+    P = this.center(1.5, 1.5, 0, (g) => { mat(g, 1.5, 1.5); g.push().move(0, 0.03, 0); F.board(g, 0.62, 0.62, c, 0.3); g.move(0, 0.3, 0); F.tray(g, r); g.pop(); }, { pad: 0.12, core: [0.62, 0.62] }); if (!P) return null; this.K.solid(P.x - 0.31, P.z - 0.31, P.x + 0.31, P.z + 0.31, this.y, this.y + 0.34); for (const [a, b, ry] of [[-0.52, 0, Math.PI / 2], [0.52, 0, -Math.PI / 2]]) this.pillow(P.x + a, P.z + b, ry); return P;
+  }
   /** Стол со стульями и трапезой. */
   dining(c, o = {}) {
+    if (F.low) return this.feast(c, o);
     const { r } = this, long = o.w ?? r.pick([1.2, 1.5, 1.7]), wd = o.d ?? 0.78, bn = o.bench, W = long + 0.1, D = wd + 1.15;
     const P = this.center(W, D, 0, (g) => { F.table(g, long, wd, c); F.meal(g, r, long, wd); if (bn) for (const s of [-1, 1]) { g.push().move(0, 0, s * (wd / 2 + 0.28)); F.longBench(g, long, c); g.pop(); } }, { pad: o.pad ?? 0.42, core: [long, wd] });
     if (!P) { const q = this.center(0.95, 0.95, 0, (g) => { F.roundTable(g, 0.42, c); F.meal(g, r, 0.5, 0.6); }, { pad: 0.3, core: [0.8, 0.8] }); if (q) this.K.solidC(q.x, q.z, 0.4, this.y, this.y + 0.76); return q; }
@@ -71,6 +83,7 @@ export class Room {
   }
   /** Круглый столик с двумя стульями: посидеть вечером. */
   nook(c, seat) {
+    if (F.low) { const P = this.center(1.75, 1.0, 0, (g) => { F.board(g, 0.6, 0.6, c, 0.3); g.push().move(0, 0.3, 0); F.tray(g, this.r); g.pop(); }, { pad: 0.2, core: [0.6, 0.6] }); if (!P) return null; this.K.solid(P.x - 0.3, P.z - 0.3, P.x + 0.3, P.z + 0.3, this.y, this.y + 0.32); for (const s of [-1, 1]) this.pillow(P.x + s * 0.6, P.z, -s * Math.PI / 2, seat); return P; }
     const { r, K } = this, along = r.chance(0.5), w = along ? 1.95 : 0.86, d = along ? 0.86 : 1.95, P = this.center(w, d, 0, (g) => { F.roundTable(g, 0.36, c); F.mug(g, r, 0.16, 0.76, 0.06); F.mug(g, r, -0.15, 0.76, -0.1); }, { pad: 0.4, core: along ? [1.5, 0.66] : [0.66, 1.5] }); if (!P) return null;
     K.solidC(P.x, P.z, 0.32, this.y, this.y + 0.76); for (const s of [-1, 1]) { const x = P.x + (along ? s * 0.68 : 0), z = P.z + (along ? 0 : s * 0.68), ry = along ? -s * Math.PI / 2 : s > 0 ? Math.PI : 0, g = K.inn; g.push().move(x, this.y, z).rotY(ry + r.range(-0.14, 0.14)); F.chair(g, c, seat); g.pop(); this.seat(x, z, ry); } this.candle(P, 0.02, 0.76, 0.02); return P;
   }
@@ -82,7 +95,7 @@ export class Room {
   /** Место для жителя (в осях города): list — work или stand. */
   mark(list, x, z, ry, o) { const R = this.K.rect; this.ctx[list]?.push({ x: R.wx(x, z), y: this.K.y + this.y, z: R.wz(x, z), yaw: R.r + ry, ...o }); }
   /** Рабочее место у предмета P на расстоянии d от стены; sit — за столом, лицом в комнату. */
-  workAt(P, d, sit) { if (!P) return P; const p = P.at(0, 0, d); this.mark('work', p[0], p[2], P.ry + (sit ? 0 : Math.PI), { sit: !!sit }); return P; }
+  workAt(P, d, sit) { if (!P) return P; const p = P.at(0, 0, d); this.mark('work', p[0], p[2], P.ry + (sit ? 0 : Math.PI), sit && F.low ? { sit: true, low: true, y: this.K.y + this.y + 0.13 } : { sit: !!sit }); return P; }
   /** Свободные точки пола, где можно постоять. */
   stands(n) {
     const C = [], cx = (this.x0 + this.x1) / 2, cz = (this.z0 + this.z1) / 2, got = [], q = new RNG(Math.round(cx * 97 + cz * 31 + this.y * 13)); for (let x = this.x0 + 0.5; x <= this.x1 - 0.5; x += 0.42) for (let z = this.z0 + 0.5; z <= this.z1 - 0.5; z += 0.42) if (!this.hit([x - 0.27, z - 0.27, x + 0.27, z + 0.27], 0.05)) C.push([x, z]); q.shuffle(C);
@@ -97,7 +110,7 @@ void LIT;
 export function* houseInterior(h, plan, ctx) {
   const L = houseLayout(h, plan), r = new RNG(h.seed ^ 0x77e1), { hx, hz, S } = L, rich = h.rich;
   const K = new Kit({ rect: h.rect, y: h.y, inn: ctx.inn, col: ctx.col, acts: ctx.acts, rng: r }), g = ctx.inn, wood = r.pick(F.WOODS), poor = rich < 0.3 && !h.special, IN = ctx.env?.city?.realm?.inside, skin = (q) => (q ? (gg) => gg.mat(q[0], q[1], q[2]) : null); // IN — отделка, принятая в этой стране
-  rugs = IN?.rugs || RUGS; arms = IN?.arms || ARMS; const RM = ctx.env?.city?.realm?.rooms, fb = tint(h.beam, 1.25), wallC = IN?.plaster ? r.pick(IN.plaster) : h.special ? '#e6d8bb' : poor ? '#cdbfa2' : r.pick(['#e8dcc2', '#dfd0b2', '#e3d6c4', '#d9cdb8']);
+  F = IN?.kit || F0; rugs = IN?.rugs || RUGS; arms = IN?.arms || ARMS; const RM = ctx.env?.city?.realm?.rooms, fb = tint(h.beam, 1.25), wallC = IN?.plaster ? r.pick(IN.plaster) : h.special ? '#e6d8bb' : poor ? '#cdbfa2' : r.pick(['#e8dcc2', '#dfd0b2', '#e3d6c4', '#d9cdb8']);
   const inW = (k) => skin(IN?.wall?.(h, k, wallC)) || ((gg) => (poor && k === 0 && h.low !== 'stone' ? gg.mat('planks', tint(h.beam, 1.75), { rot: 1 }) : gg.mat('plaster', k ? tint(wallC, 1.02) : wallC)));
   const floorM = (k) => skin(IN?.floor?.(h, k)) || ((gg) => (k === 0 ? (h.id === 'tavern' ? gg.mat('planks', '#a37c54') : h.id === 'hall' || h.id === 'barracks' || rich > 0.55 || h.low === 'stone' ? gg.mat('flag', h.id === 'hall' ? '#c9beaa' : '#a59a88') : poor && h.floors === 1 ? gg.mat('dirt', '#94795a') : gg.mat('planks', '#a07a52')) : gg.mat('planks', '#a8835a')));
   const posts = [], ceilM = skin(IN?.ceil) || ((gg) => gg.mat('planks', '#8f7052'));
@@ -158,7 +171,7 @@ export function* houseInterior(h, plan, ctx) {
     }
     return R;
   };
-  if (h.id === 'tavern') yield* tavern(h, L, K, ctx, r, mk, wood); else if (h.id === 'hall') yield* townHall(h, L, K, ctx, r, mk, wood); else if (h.id === 'barracks') yield* barracks(h, L, K, ctx, r, mk, wood);
+  if (!RM?.[h.id] && h.id === 'tavern') yield* tavern(h, L, K, ctx, r, mk, wood); else if (!RM?.[h.id] && h.id === 'hall') yield* townHall(h, L, K, ctx, r, mk, wood); else if (!RM?.[h.id] && h.id === 'barracks') yield* barracks(h, L, K, ctx, r, mk, wood);
   else if (RM?.[h.id]) yield* RM[h.id]({ h, L, K, ctx, r, mk, wood, *upper() { const Rs = []; for (const rm of L.rooms) if (rm.k) { yield; const R = mk(rm); R.master = furnish(h, R, rm, r, wood, rich, L); Rs.push(R); } if (Rs.length) { yield; berths(h, Rs, r, wood, rich); for (const R of Rs) { yield; lived(h, R, R, r, wood, rich); R.stands(2); } } } });
   else {
     const Rs = []; for (const rm of L.rooms) { yield; const R = mk(rm); R.master = furnish(h, R, rm, r, wood, rich, L); Rs.push(R); } yield; berths(h, Rs, r, wood, rich);
@@ -200,8 +213,8 @@ function furnish(h, R, rm, r, wood, rich, L) {
     }
     if (books && master) R.wall(1.14, 0.38, 2.05, (g) => F.bookcase(g, r, wood), { act: { ...read('book', bk()), z: 0.35, y: 1.2 } });
     const n = R.wall(0.5, 0.4, 0.62, (g) => { g.mat('planks', tint(wood, 1)); g.box(-0.2, 0, 0.02, 0.2, 0.6, 0.38, 'z', 0.75); }, { front: 0.2 }); if (n) R.candle(n, 0, 0.6, 0.2);
-    if (rich > 0.35 || rm.k > 0) { const x = (R.x0 + R.x1) / 2, z = (R.z0 + R.z1) / 2, w = Math.min(2.2, (R.x1 - R.x0) * 0.45); const g = R.K.inn; g.push().move(x, R.y, z); F.rug(g, w, w * 0.66, ...col); g.pop(); }
-    if (rich > 0.5) R.hang(0.8, 1.2, (g) => F.tapestry(g, 0.8, 1.25, ...r.pick(rugs), r), 2.15); if (r.chance(0.5)) R.hang(0.4, 0.5, (g) => F.mirror(g), 1.55); if (!single) return master;
+    if (rich > 0.35 || rm.k > 0) { const x = (R.x0 + R.x1) / 2, z = (R.z0 + R.z1) / 2, w = Math.min(2.2, (R.x1 - R.x0) * 0.45); const g = R.K.inn; g.push().move(x, R.y, z); F.rug(g, w, w * 0.66, ...col); g.pop(); R.matted = true; }
+    if (rich > 0.5) R.hang(0.8, 1.2, (g) => F.tapestry(g, 0.8, 1.25, ...r.pick(rugs), r), 2.15); if (r.chance(0.5)) R.hang(0.4, 0.5, (g) => F.mirror(g), 1.55); if (!single) { F.extra?.(R, { h, rm, r, rich, single }); return master; }
   }
   if (rm.k === 0) {
     if (!day || single || !rm.front) { // кухня
@@ -209,7 +222,7 @@ function furnish(h, R, rm, r, wood, rich, L) {
       R.wall(0.62, 0.62, 0.85, (g) => { g.push().move(0, 0, 0.31); barrel(g, r); g.pop(); }, { corner: true, front: 0 }); R.wall(0.6, 0.55, 0.5, (g) => { g.push().move(0, 0, 0.28); sack(g, r); g.pop(); }, { front: 0 }); R.wall(0.4, 0.4, 0.3, (g) => { g.push().move(0, 0, 0.2); bucket(g); g.pop(); }, { front: 0, solid: false });
     }
     if (rm.front || single) { R.dining(wood, { w: rich > 0.6 ? 1.7 : 1.3, seat: rich > 0.6 ? col[0] : null, bench: rich < 0.4 }); if (rich > 0.7) { const g = R.K.inn, x = (R.x0 + R.x1) / 2, z = (R.z0 + R.z1) / 2; g.push().move(x, R.y + R.H, z); for (const p of F.chandelier(g, 0.42, 0.75, 5)) R.ctx.flame(R.K, x + p[0], R.y + R.H + p[1], z + p[2], 0.07, 'eve'); g.pop(); R.ctx.lamp(R.K, x, R.y + R.H - 0.8, z, { r: 8, c: [2.2, 1.2, 0.5], when: 'eve' }); } } else { R.center(1.1, 0.7, 0.76, (g) => { F.table(g, 1.1, 0.7, wood); F.meal(g, r, 0.6, 0.6); }, { pad: 0.45 }); }
-    if (rich > 0.45 && rm.front) R.hang(0.9, 1.2, (g) => F.tapestry(g, 0.9, 1.3, ...r.pick(rugs), r), 2.2); if (r.chance(0.5)) R.hang(0.56, 0.5, (g) => F.picture(g, r), 1.65);
+    if (rich > 0.45 && rm.front) R.hang(0.9, 1.2, (g) => F.tapestry(g, 0.9, 1.3, ...r.pick(rugs), r), 2.2); if (r.chance(0.5)) R.hang(0.56, 0.5, (g) => F.picture(g, r), 1.65); F.extra?.(R, { h, rm, r, rich, single });
   }
 }
 /** Рабочее место мастера. */
@@ -262,7 +275,7 @@ function* tavern(h, L, K, ctx, r, mk, c) {
 }
 function trophy(g) { g.mat('planks', '#6a4a32'); g.extrude([[0, -0.3], [0.17, -0.12], [0.17, 0.14], [-0.17, 0.14], [-0.17, -0.12]], 0, 0.03); g.mat('plain', '#8a5f3c'); g.push().move(0, -0.02, 0.03).rotX(0.35); g.cyl(0, -0.05, 0.09, 0.09, 0.075, 0.2, 7, { smooth: true }); g.blob(0, 0.17, 0.17, 0.075, 0.075, 0.13, 1, 0.03, { range: () => 0 }); for (const s of [-1, 1]) g.octa(s * 0.11, 0.2, 0.1, 0.05, 0.025); g.mat('plain', '#17120e'); g.octa(0, 0.155, 0.29, 0.025); for (const s of [-1, 1]) g.octa(s * 0.06, 0.2, 0.2, 0.014); g.mat('beam', '#d9c49c'); for (const s of [-1, 1]) { const p = [[0.04, 0.22, 0.1], [0.16, 0.4, 0.06], [0.2, 0.62, 0.12], [0.14, 0.8, 0.18]].map(([x, y, z]) => [x * s, y, z]); for (let i = 1; i < 4; i++) g.beam(p[i - 1], p[i], 0.03, 0.03, [0, 0, 1], false); g.beam(p[1], [p[1][0] + s * 0.13, p[1][1] + 0.1, 0.12], 0.022, 0.022, [0, 0, 1], false); g.beam(p[2], [p[2][0] + s * 0.12, p[2][1] + 0.12, 0.16], 0.02, 0.02, [0, 0, 1], false); } g.pop(); }
 /** Верхний этаж больших домов: коридор вдоль, двери по обе стороны. */
-function* upperRooms(h, L, K, ctx, r, c, fill, front = 4, back = 4) {
+export function* upperRooms(h, L, K, ctx, r, c, fill, front = 4, back = 4) {
   const f = L.floors[1], y = f.y0, S = L.S, x0 = -L.hx + T, x1 = L.hx - T, z0 = f.zb + T, z1 = f.zf - T, run = L.stair.runs[0], za = run.zB - 1.45, zb = run.zB - 0.02, H = f.y1 - 0.2, g = ctx.inn, W = L.walls[1];
   const mat = (gg) => gg.mat('plaster', '#e2d4b6'), fb = tint(h.beam, 1.25), sx0 = S > 0 ? x0 : L.stair.x1 + 0.08, sx1 = S > 0 ? L.stair.x0 - 0.08 : x1;
   const winOf = (s) => W[s].holes.filter((o) => o.kind === 'win').map((o) => { const w = W[s], a = s === 'f' ? w.a[0] + o.u : s === 'b' ? w.a[0] - o.u - o.w : s === 'r' ? w.a[1] - o.u - o.w : w.a[1] + o.u; return [a - 0.12, a + o.w + 0.12]; }), wn = { f: winOf('f'), b: winOf('b'), l: winOf('l'), r: winOf('r') };

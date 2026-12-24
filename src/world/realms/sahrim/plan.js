@@ -22,7 +22,7 @@ const PI = Math.PI;
 export class ShafranPlan extends RealmPlan {
   constructor(geo) {
     super(geo, D); const r = this.rng;
-    this.poly = arcs(WALL.R, 0, 352.5, 7.5); this.square = new Rect(0, -38.4, 15.5, 7.8, 0); this.caravan = new Rect(0, -125, 14, 10.5, 0); this.mirror = new Rect(-73.4, 0, 9.6, 13.2, 0); this.lamps0 = new Rect(49.5, 0, 11.5, 12.6, 0); this.stars = new Rect(0, 49.2, 12.6, 11.4, 0);
+    this.poly = arcs(WALL.R, 0, 352.5, 7.5); this.wall = [{ x: 7.4, z: -WALL.R, gate: true }, ...Array.from({ length: WALL.n - 1 }, (_, i) => { const [x, z] = pol(WALL.R, (i + 1) * 360 / WALL.n); return { x, z }; }), { x: -7.4, z: -WALL.R, gate: true }]; /* стена на карте */ this.square = new Rect(0, -38.4, 15.5, 7.8, 0); this.caravan = new Rect(0, -125, 14, 10.5, 0); this.mirror = new Rect(-73.4, 0, 9.6, 13.2, 0); this.lamps0 = new Rect(49.5, 0, 11.5, 12.6, 0); this.stars = new Rect(0, 49.2, 12.6, 11.4, 0);
     this.plazas = [{ rect: this.square, name: 'Площадь Тысячи Ламп', step: 3 }, { rect: this.caravan, name: 'Караванная площадь', step: 3 }, { rect: this.mirror, name: 'Двор Зеркальной Воды', step: 3 }, { rect: this.lamps0, name: 'Двор Лампад', step: 3 }, { rect: this.stars, name: 'Сад Звёзд', step: 3, stroll: true }];
     this.garden = new Rect(-76, 23, 8, 6.5, 0); this.paradise = new Rect(-46.5, 21.5, 8.6, 10, 0); this.perch = { x: 0, z: -38, n: 20 }; this.spar = { x: -30, z: -103.6, R: 8 }; this.ring0 = { x: 9.4, z: -39, r: 3.4, n: 8 };
     this.streetsPlan(); this.marksPlan(); this.sample(); this.housesPlan(r.fork('дома')); this.specials();

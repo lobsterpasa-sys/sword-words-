@@ -180,7 +180,7 @@ const sahrim = {
   },
   ground(geo, S, x, z) {
     const n = geo.nMisc.n((x + S.x) * 0.019, (z + S.z) * 0.019), r = Math.hypot(x, z), L = SAH.lake, p = SAH.pal; let h = S.base + 0.35 * n + 1.2 * smooth(40, 140, r);
-    const e = (Math.hypot((x - L[0]) / L[2], (z - L[1]) / L[3]) - 1) * (L[2] + L[3]) / 2; h = lerp(S.base - 1.5, h, smooth(-3.5, 1.2, e)); // чаша озера
+    const e = (Math.hypot((x - L[0]) / L[2], (z - L[1]) / L[3]) - 1) * (L[2] + L[3]) / 2; h = lerp(S.base - 1.5, h, smooth(-3.5, 1.2, e)); if (e < -4) h -= 1.35 * (1 - smooth(-8.5, -4.5, e)) * smooth(5.4, 7.6, Math.hypot(x, z)) * (x > 0 ? smooth(2.2, 4.4, Math.abs(z)) : 1); // чаша озера, в стороне от беседки и моста — глубина
     const q = Math.hypot(Math.max(0, Math.abs(x - p[0]) - p[2]), Math.max(0, Math.abs(z - p[1]) - p[3])); h = lerp(S.base + p[4], h, smooth(0.6, 3.4, q)); // дворцовая терраса
     h = carve(S, x, z, h); const w = smooth(SAH.R + 8, SAH.R + 60, r); return h + w * (1.6 * geo.nHill.n((x + S.x) * 0.012, (z + S.z) * 0.02) + 0.4); // за стеной начинаются пески
   },

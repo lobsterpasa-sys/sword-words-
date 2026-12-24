@@ -110,7 +110,7 @@ export function lowTable(g, R = 0.42, h = 0.34, c = '#8a5a36') { const n = 8, S 
 const GLASS = ['#ff9a3a', '#ffcf5a', '#f2603a', '#4fd0c8', '#5f9cff', '#ffd98a', '#d95fb0'];
 /** Фонарь-звезда: гранёное цветное стекло в латунной оправе; центр в начале координат. */
 export function lantern(g, s = 1, k = 0, o = {}) {
-  const E = o.em ?? 2, c = E === 5 ? tint(GLASS[k % GLASS.length], 0.42) : GLASS[k % GLASS.length]; g.push().scale(s); if (o.star) { flat(g, c, { em: E }); for (const f of [0, 1]) { g.push().rotY(f * Math.PI / 4); star(g, 0, 0, 0.3, 0.42, 8); g.pop(); } brass(g); g.octa(0, 0.3, 0, 0.035, 0.05); g.pop(); return; }
+  const E = o.em ?? 2, c = tint(GLASS[k % GLASS.length], E === 5 ? 0.42 : o.k ?? 1); g.push().scale(s); if (o.star) { flat(g, c, { em: E }); for (const f of [0, 1]) { g.push().rotY(f * Math.PI / 4); star(g, 0, 0, 0.3, 0.42, 8); g.pop(); } brass(g); g.octa(0, 0.3, 0, 0.035, 0.05); g.pop(); return; }
   brass(g); lathe(g, [[0.03, -0.24], [0.09, -0.2], [0.13, -0.15]], 6); lathe(g, [[0.17, 0.12], [0.12, 0.2], [0.05, 0.26], [0.04, 0.32], [0, 0.36]], 6); flat(g, c, { em: E }); lathe(g, [[0.12, -0.15], [0.19, -0.03], [0.155, 0.12]], 6); brass(g); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, S = Math.sin(a), C = Math.cos(a); g.beam([S * 0.125, -0.15, C * 0.125], [S * 0.195, -0.03, C * 0.195], 0.014, 0.014); g.beam([S * 0.195, -0.03, C * 0.195], [S * 0.16, 0.12, C * 0.16], 0.014, 0.014); } g.pop();
 }
 /** Фонарь на цепи: y — точка подвеса, l — длина цепи. */

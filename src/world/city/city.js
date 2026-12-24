@@ -126,7 +126,7 @@ export class City {
   /** Стрелки всех циферблатов: одна сетка, пересобирается раз в игровую минуту. */
   buildClock() { if (!this.clocks.length) return; const m = this.clockMesh = new THREE.Mesh(new THREE.BufferGeometry(), this.m.solid); m.matrixAutoUpdate = false; this.group.add(m); m.updateMatrixWorld(true); this.setClock(600); }
   setClock(min) {
-    min = Math.floor(min); if (min === this.clockMin || !this.clockMesh) return; this.clockMin = min; const g = new Geom(512);
+    this.minute = min; min = Math.floor(min); if (min === this.clockMin || !this.clockMesh) return; this.clockMin = min; const g = new Geom(512);
     for (const c of this.clocks) { g.push().move(c.x, c.y, c.z).rotY(c.r); g.mat('metal', c.col || '#2b2c30', { gloss: 0.3 }); for (const [a, L, w, d] of [[(min % 720) / 720, 0.56, 0.1, 0.05], [(min % 60) / 60, 0.86, 0.065, 0.085]]) { const t = Math.PI / 2 - a * Math.PI * 2, x = Math.cos(t), y = Math.sin(t), R = c.R, p = (u, v) => [(x * u - y * v) * R, (y * u + x * v) * R, d]; g.poly([p(-0.16, -w / 2), p(L * 0.8, -w / 2), p(L, 0), p(L * 0.8, w / 2), p(-0.16, w / 2)]); } g.mat('metal', '#d3a945', { gloss: 0.6 }); g.octa(0, 0, 0.09, 0.07); g.pop(); }
     this.clockMesh.geometry.dispose(); this.clockMesh.geometry = g.build();
   }

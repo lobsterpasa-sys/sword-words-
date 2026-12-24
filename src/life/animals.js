@@ -6,7 +6,7 @@ import { beasts, birds, PARTS, QN, QPAR, SPEC, BPIV, PAL, EXTRA } from './beasts
 // Поведение домашней живности: пасутся, гуляют, спят, следят за прохожим, разлетаются от бегущего.
 
 const mats = Array.from({ length: QN }, () => M.id()), ID = M.id();
-const BIRD = { hen: 1, duck: 1, pigeon: 1 }, LIE = { cow: 1, sheep: 1, pig: 1, dog: 1, cat: 1 };
+const BIRD = { hen: 1, duck: 1, pigeon: 1 }, LIE = { cow: 1, sheep: 1, pig: 1, dog: 1, cat: 1, camel: 1 };
 /** Порядок ног: шагом — зад и перёд одной стороны друг за другом, рысцой — крест-накрест. */
 const GAIT = [[0, 0.5, 0.5, 0], [0.25, 0.75, 0, 0.5]];
 export class Animals {
@@ -21,13 +21,13 @@ export class Animals {
     // та самая пропавшая кошка с доски объявлений: сидит за усыпальницей
     const G = P.graveyard; if (G) this.countess = this.list[this.list.push(this.make({ kind: 'cat', x: G.wx(3.35, -G.hz + 1.45), z: G.wz(3.35, -G.hz + 1.45), yaw: G.r + 0.5, coat: 0, name: 'Графиня', still: true, sits: true })) - 1];
   }
-  make(p) { const r = this.r; return { id: this.ids = (this.ids || 0) + 1, kind: p.kind, x: p.x, z: p.z, y: p.y ?? this.city.plan.gy(p.x, p.z), hx: p.x, hz: p.z, yaw: p.yaw || 0, coat: p.coat || 0, pen: p.pen, pond: p.pond, still: p.still, saddle: p.saddle, cock: p.cock, lie: 0, graze: p.graze, sits: p.sits, name: p.name, roam: p.roam || (BIRD[p.kind] ? 3.5 : 6), flock: p.flock, ph: r.next() * 6, k: r.next() * 100, t: r.next() * 4, mode: 0, v: 0, neck: 0, fly: 0, s: r.range(0.92, 1.08) * (p.scale || 1), fixY: p.y !== undefined }; }
+  make(p) { const r = this.r; return { id: this.ids = (this.ids || 0) + 1, kind: p.kind, x: p.x, z: p.z, y: p.y ?? this.city.plan.gy(p.x, p.z), hx: p.x, hz: p.z, yaw: p.yaw || 0, coat: p.coat || 0, pen: p.pen, pond: p.pond, still: p.still, saddle: p.saddle, load: p.load, down: p.down, cock: p.cock, lie: p.down ? 1 : 0, graze: p.graze, sits: p.sits, name: p.name, roam: p.roam || (BIRD[p.kind] ? 3.5 : 6), flock: p.flock, ph: r.next() * 6, k: r.next() * 100, t: r.next() * 4, mode: 0, v: 0, neck: 0, fly: 0, s: r.range(0.92, 1.08) * (p.scale || 1), fixY: p.y !== undefined }; }
 
   /** Поведение: стоит, щиплет, гуляет; птицы разлетаются от бегущего. */
   think(a, dt, px, pz, pv, night) {
     const d = Math.hypot(a.x - px, a.z - pz), r = this.r, b = BIRD[a.kind];
     if (a.kind === 'pigeon' && !a.fly && (a.scare || d < (pv > 3.5 ? 4.2 : 1.7))) { a.scare = false; for (const o of this.list) if (o.kind === 'pigeon' && !o.fly && Math.hypot(o.x - a.x, o.z - a.z) < 5) { o.fly = 0.001 + r.next() * 0.25; const an = Math.atan2(o.x - px, o.z - pz) + r.range(-0.7, 0.7), L = r.range(11, 19); o.fx = o.x; o.fz = o.z; o.tx = o.hx * 0.3 + (o.x + Math.sin(an) * L) * 0.7; o.tz = o.hz * 0.3 + (o.z + Math.cos(an) * L) * 0.7; { const C = this.perch, u = o.tx - C.x, v = o.tz - C.z; if (Math.abs(u) > 19 || Math.abs(v) > 13 || Math.hypot(u, v) < 6) { const q = r.range(0, TAU), e = r.range(6.5, 10.5); o.tx = C.x + Math.cos(q) * e; o.tz = C.z + Math.sin(q) * e * 0.85; } } o.top = r.range(3, 6.5); } this.sound?.('wings', a.x, a.y + 1, a.z); }
-    if (a.fly) return; a.t -= dt; a.rest = LIE[a.kind] && a.mode === 0 && !a.still && (night ? a.kind !== 'cat' : a.nap);
+    if (a.fly) return; a.t -= dt; a.rest = a.down || (LIE[a.kind] && a.mode === 0 && !a.still && (night ? a.kind !== 'cat' : a.nap));
     if (d < 1.15 && !a.still && a.kind !== 'pigeon' && pv > 0.6) { const an = Math.atan2(a.x - px, a.z - pz); if (a.mode !== 2) { if (b && r.chance(0.5)) this.sound?.(a.kind, a.x, a.y, a.z); a.mode = 2; } a.t = 0.9; this.goal(a, a.x + Math.sin(an) * 1.6, a.z + Math.cos(an) * 1.6); }
     if (a.t <= 0) { if (night && a.kind !== 'cat') { a.mode = 0; a.t = 4 + r.next() * 6; a.nod = 0; } else { const q = r.next(); if (!a.still && q < (a.kind === 'dog' ? 0.55 : b ? 0.5 : 0.34)) { a.mode = 1; a.nap = false; a.t = r.range(1.5, 4.5); let x = a.hx + r.range(-1, 1) * a.roam, z = a.hz + r.range(-1, 1) * a.roam; const P = a.pond || a.pen; if (P) { x = P.wx(r.range(-0.8, 0.8) * P.hx, r.range(-0.8, 0.8) * P.hz); z = 0; const u = r.range(-0.8, 0.8) * P.hx, v = r.range(-0.8, 0.8) * P.hz; x = P.wx(u, v); z = P.wz(u, v); } this.goal(a, x, z); } else { a.mode = 0; a.t = r.range(1.5, 5); a.nod = q > 0.62 || b ? 1 : 0; a.nap = !a.nod && r.chance(a.kind === 'dog' || a.kind === 'cat' ? 0.4 : 0.22); a.perch = !a.nap && r.chance(0.7); if (a.nap) a.t += r.range(6, 22); else if (a.perch && SPEC[a.kind]?.sit) a.t += r.range(2, 9); if (r.chance(b ? 0.05 : 0.07) && d < 22) this.sound?.(a.cock && r.chance(0.5) ? 'crow' : a.kind, a.x, a.y, a.z); } } }
   }
@@ -51,7 +51,7 @@ export class Animals {
   root(a, y) { const m = mats[0]; M.copy(m, ID); M.move(m, a.x + this.city.ox, y, a.z + this.city.oz); M.ry(m, a.yaw); M.scale(m, a.s); return m; }
   inside(a) { return 0; }
   poseBeast(a, t, lod, dt, d, px, pz) {
-    const S = SPEC[a.kind], T = PAL[a.kind], c = a.coat % T.length, m = 1 << PARTS[a.kind] | (EXTRA[a.kind]?.[c] || 0) | (a.saddle ? 1 << PARTS.tack : 0) | (a.kind === 'dog' && a.k % 1 < 0.7 ? 1 << PARTS.collar : 0), o = this.beast.add(lod, m, 0, 0, T[c]); if (o < 0) return;
+    const S = SPEC[a.kind], T = PAL[a.kind], c = a.coat % T.length, m = 1 << PARTS[a.kind] | (EXTRA[a.kind]?.[c] || 0) | (a.saddle ? 1 << (a.kind === 'camel' ? PARTS.pack : PARTS.tack) : 0) | (a.load ? 1 << PARTS.load : 0) | (a.kind === 'dog' && a.k % 1 < 0.7 ? 1 << PARTS.collar : 0), o = this.beast.add(lod, m, 0, 0, T[c]); if (o < 0) return;
     const go = smooth(0.02, 0.3, a.v / S.v), run = a.kind === 'dog' || a.v > S.v * 1.5 ? 0 : S.gait, Q = S.sit; a.neck = damp(a.neck, a.mode === 0 && a.nod && (!a.still || a.graze) && a.lie < 0.3 ? 1 : 0, 2.2, dt); a.up = a.sits ? 1 : damp(a.up || 0, Q && a.perch && a.mode === 0 && !a.rest && a.lie < 0.2 ? 1 : 0, 3, dt); a.lie = damp(a.lie, a.rest && a.up < 0.2 ? 1 : 0, 1.8, dt); const lie = smooth(0.02, 0.98, a.lie), sit = Q ? smooth(0.02, 0.98, a.up) : 0, low = S.lie * lie + (Q ? Q.y * sit : 0);
     // голова следит за подошедшим
     const look = d < 4.5 ? clamp(angDiff(Math.atan2(px - a.x, pz - a.z), a.yaw), -0.9, 0.9) : 0; a.look = damp(a.look || 0, look * (1 - a.neck), 4, dt); this.root(a, a.y); const br = Math.sin(t * 1.6 + a.k) * 0.01, wag = a.kind === 'dog' ? Math.sin(t * (d < 5 ? 14 : 3) + a.k) * (d < 5 ? 0.55 : 0.2) : Math.sin(t * 1.3 + a.k) * 0.18 + Math.max(0, Math.sin(t * 0.6 + a.k)) * Math.sin(t * 7) * 0.2, G = GAIT[run], duty = run ? 0.62 : 0.52, soft = a.kind === 'dog' || a.kind === 'cat';
@@ -59,7 +59,7 @@ export class Animals {
       const p = S.piv[b], m = mats[b]; if (b) M.copy(m, mats[QPAR[b]]); M.move(m, p[0], p[1], p[2]);
       if (b === 0) { M.move(m, 0, Math.abs(Math.sin(a.ph * (run ? 2 : 1))) * 0.018 * go * p[1] + br * p[1] * (1 - sit * 0.7) - low, 0); if (sit) M.rx(m, -Q.p * sit); if (lie) { M.rz(m, lie * (a.k % 2 < 1 ? 0.05 : -0.05)); if (soft) M.rx(m, lie * -0.1); } }
       else if (b === 1) { M.ry(m, a.look * 0.5); M.rx(m, S.graze * a.neck + (sit ? Q.neck * sit : 0) + lie * (soft ? 0.45 : 0.2) + Math.sin(a.ph * 2) * 0.035 * go); }
-      else if (b === 2) { M.ry(m, a.look * 0.5); M.rx(m, (a.kind === 'horse' || a.kind === 'cow' ? -0.12 : 0.3) * a.neck + (sit ? Q.head * sit : 0) + Math.sin(t * (a.neck > 0.5 ? 5 : 0.7) + a.k) * 0.05); }
+      else if (b === 2) { M.ry(m, a.look * 0.5); M.rx(m, (a.kind === 'horse' || a.kind === 'cow' ? -0.12 : a.kind === 'camel' ? -0.5 : 0.3) * a.neck + (sit ? Q.head * sit : 0) + Math.sin(t * (a.neck > 0.5 ? 5 : 0.7) + a.k) * 0.05); }
       else if (b === 11) {
         // сидя: хвост ложится на землю и огибает лапы
         if (sit) { const e = a.k % 2 < 1 ? 1 : -1; M.rx(m, Q.p * sit); M.ry(m, -e * 1.3 * sit); M.rx(m, -0.17 * sit); M.rz(m, -e * Math.PI / 2 * sit); }
@@ -70,7 +70,7 @@ export class Animals {
         // стопа: на земле держится ровно, в шаге подгибается; лёжа лапы вытянуты ладонью вниз
         if (foot) M.rx(m, lerp((x * amp * 0.85 + (swing ? Math.sin(Math.PI * k) * (soft ? 0.7 : 1.05) : 0)) * go, soft ? 1.57 : 0.45, lie) + (sit && !front ? Q.foot * sit : 0));
         else {
-          const walk = knee ? (swing ? Math.sin(Math.PI * Math.min(1, k * 1.15)) * (front ? 1.0 : 0.8) : 0) * go : -x * amp * go, down = soft ? S.down[(front ? 0 : 2) + knee] : front ? (knee ? 2.39 : -0.82) : knee ? -0.62 : -0.95;
+          const walk = knee ? (swing ? Math.sin(Math.PI * Math.min(1, k * 1.15)) * (front ? 1.0 : 0.8) : 0) * go : -x * amp * go, down = soft ? S.down[(front ? 0 : 2) + knee] : S.fold ? S.fold[(front ? 0 : 2) + knee] : front ? (knee ? 2.39 : -0.82) : knee ? -0.62 : -0.95;
           M.rx(m, lerp(lerp(walk, down, lie), sit ? (front ? (knee ? 0 : Q.p) : knee ? Q.hock : Q.hip) : 0, sit));
           if (lie && !knee) M.rz(m, lie * (i % 2 ? -0.12 : 0.12));
         }

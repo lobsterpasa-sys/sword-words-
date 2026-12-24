@@ -8,7 +8,7 @@ import { ado, bri, pla, til, sto, wood, beam, flat, fab, clay, brass, arch, lift
 const Q = (g, P, u0, v0, u1, v1, d) => g.quad(P(u0, v0, d), P(u1, v0, d), P(u1, v1, d), P(u0, v1, d)), PI = Math.PI;
 const clear = (holes, u0, v0, u1, v1, m = 0.08) => !holes.some((q) => u0 < q.u + q.w + m && u1 > q.u - m && v0 < q.v + q.h + m && v1 > q.v - m);
 /** Решётка из реек в плоскости P: клетка s, рейки шириной w. */
-function lattice(g, P, u0, v0, u1, v1, d, s = 0.16, w = 0.026) { const n = Math.max(2, Math.round((u1 - u0) / s)), m = Math.max(2, Math.round((v1 - v0) / s)); for (let i = 1; i < n; i++) { const u = lerp(u0, u1, i / n); Q(g, P, u - w / 2, v0, u + w / 2, v1, d); } for (let j = 1; j < m; j++) { const v = lerp(v0, v1, j / m); Q(g, P, u0, v - w / 2, u1, v + w / 2, d + 0.004); } }
+export function lattice(g, P, u0, v0, u1, v1, d, s = 0.16, w = 0.026) { const n = Math.max(2, Math.round((u1 - u0) / s)), m = Math.max(2, Math.round((v1 - v0) / s)); for (let i = 1; i < n; i++) { const u = lerp(u0, u1, i / n); Q(g, P, u - w / 2, v0, u + w / 2, v1, d); } for (let j = 1; j < m; j++) { const v = lerp(v0, v1, j / m); Q(g, P, u0, v - w / 2, u1, v + w / 2, d + 0.004); } }
 
 export const TRIM = {
   window(K, h, R, q, k, s) {
@@ -102,4 +102,3 @@ function roofLife(K, h, L, zf, r, env, Z, used, ch) {
 /** Крыша королевских покоев: зубцы и два ребристых купола. */
 function palaceRoof(K, h, L, zf) { const { base: g } = K.out, y = L.top; for (const s of [-1, 1]) { const x = s * L.hx * 0.52, R = 2.3; pla(g, 1.02, 1, '#e6d8ba'); g.cyl(x, y - 0.1, 0, R + 0.1, R, 1.0, 16, { smooth: true, top: false }); til(g, LAP); g.cyl(x, y + 0.9, 0, R + 0.06, R + 0.06, 0.28, 16, { smooth: true, top: false }); ribbed(g, R, DOME.onion, 16, { seg: 2, amp: 0.07, x, y: y + 1.18, z: 0, mat: (q, j) => til(q, j > 8 ? '#e0b54a' : j === 3 ? LAP : TURQ) }); finial(g, x, y + 1.1 + R * 1.8, 0, 0.6, false); K.solidC(x, 0, R, y, y + 3); } void zf; }
 void sto; void bri; void brass; void no;
-export { lattice };

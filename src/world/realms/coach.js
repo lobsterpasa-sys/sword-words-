@@ -39,7 +39,7 @@ function hornPost(g, c1, c2) {
 export function coachStop(env, x, z, ry, o = {}) {
   const r = new RNG('карета' + env.plan.geo.seedStr), R = env.city.realm, Q = { body: R.color, trim: '#e2b64a', roof: '#4a3a30', ...o }, K = kitAt(env, x, z, 1, 2.2, ry, r); coach(K.out.base, K.out.near, K.out.glass, r, Q); K.solid(-0.86, -1.5, 0.86, 1.9, -0.4, 2.4); K.solid(-0.1, 1.9, 0.1, 3.9, -0.2, 1.0);
   for (const s of [-1, 1]) K.light(s * 0.95, 1.8, 0.9, { r: 7, c: [1.5, 0.9, 0.4], fire: true }); const at = (a, b) => [K.rect.wx(a, b), K.rect.wz(a, b)];
-  if (!o.noHorses) for (const s of [-1, 1]) { const [a, b] = at(s * 0.56, 3.05); env.city.pets.push({ kind: 'horse', x: a, z: b, y: env.gy(a, b), yaw: ry, coat: s > 0 ? 0 : 1, still: true }); }
+  if (!o.noHorses) for (const s of [-1, 1]) { const [a, b] = at(s * 0.56, 3.05); env.city.pets.push({ kind: o.team || 'horse', x: a, z: b, y: env.gy(a, b), yaw: ry, coat: s > 0 ? 0 : 1, still: true }); }
   K.act(1.05, 1.5, -0.2, { type: 'coach', label: 'Поехать в другую страну', title: 'Почтовая карета', R: 3 }); K.act(-1.05, 1.5, -0.2, { type: 'coach', label: 'Поехать в другую страну', title: 'Почтовая карета', R: 3 }); K.done();
   { const side = o.side || 1, [a, b] = at(side * 2.1, -1.5), P2 = kitAt(env, a, b, 0.2, 0.2, ry + Math.PI / 2, r); hornPost(P2.out.base, R.color, '#e2b64a'); P2.solidC(0, 0, 0.12, -0.4, 2.9); P2.act(0.5, 1.9, 0, { type: 'coach', label: 'Поехать в другую страну', title: 'Почтовая карета', R: 2.6 }); P2.done(); const [u, v] = at(side * 1.9, 1.7); env.city.coach = { x: u, z: v, y: env.gy(u, v), yaw: ry + side * 0.9 }; }
 }

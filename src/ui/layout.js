@@ -1,4 +1,3 @@
-import { CHAT } from '../game/keys.js';
 import { el, btn, icon } from './dom.js';
 import { clamp } from '../core/math.js';
 
@@ -10,7 +9,6 @@ export const PARTS = {
   stick: { n: 'Джойстик', k: 'LP', c: 1, t: 1 }, jump: { n: 'Прыжок', k: 'LP', c: 1, t: 1, h: 1 }, crouch: { n: 'Присесть', k: 'LP', c: 1, t: 1, h: 1 }, use: { n: 'Рука: главное действие', k: 'LP', c: 1, t: 1, h: 1 }, lamp: { n: 'Фонарь', k: 'LP', c: 1, t: 1, h: 1 }, chat: { n: 'Разговор', k: 'LP', c: 1, t: 1, h: 1 },
   belt: { n: 'Пояс на 8 ячеек', k: 'LPD', t: 1 }, prompt: { n: 'Надпись действия', k: 'LPD', t: 1 }, feed: { n: 'Лента разговоров', k: 'LPD', h: 1 }, plate: { n: 'Часы', k: 'LPD', t: 1, h: 1 }, comp: { n: 'Компас', k: 'LPD', h: 1 }, top: { n: 'Карта, журнал, меню', k: 'LPD', t: 1 }, keys: { n: 'Памятка клавиш', k: 'D', h: 1 },
 };
-if (!CHAT) { delete PARTS.chat; delete PARTS.feed; }
 export const KINDS = { L: 'телефон лёжа', P: 'телефон стоя', D: 'компьютер' };
 
 /** Раскладка «как сделали мы»: ax, ay — к какому краю привязано (0, ½, 1), x, y — отступ от него. */
@@ -40,7 +38,7 @@ export class Layout {
     ui.part.belt.style.setProperty('--cell', this.B.cell + 'px'); for (const id in PARTS) this.place(id);
   }
   place(id) {
-    const P = PARTS[id], e = this.ui.part[id], K = this.kind, W = this.W, H = this.H, S = this.S, c = this.get(id), on = P.k.includes(K) && !(c.h && P.h); if (id === 'stick') this.ui.dp.classList.toggle('no', !on); e.classList.toggle('no', !on && !(this.editing && P.k.includes(K))); if (!P.k.includes(K)) return; const k = this.scale(id), o = clamp(c.o * this.g.set.dim, 0.12, 1) * (on ? 1 : 0.35);
+    const P = PARTS[id], e = this.ui.part[id], K = this.kind, W = this.W, H = this.H, S = this.S, c = this.get(id); if (id === 'feed') e.classList.toggle('up', c.ay === 1); const on = P.k.includes(K) && !(c.h && P.h); if (id === 'stick') this.ui.dp.classList.toggle('no', !on); e.classList.toggle('no', !on && !(this.editing && P.k.includes(K))); if (!P.k.includes(K)) return; const k = this.scale(id), o = clamp(c.o * this.g.set.dim, 0.12, 1) * (on ? 1 : 0.35);
     let X = S.l + c.ax * (W - S.l - S.r) + c.x, Y = S.t + c.ay * (H - S.t - S.b) + c.y; const px = P.c ? 0.5 : c.ax, py = P.c ? 0.5 : c.ay, inp = this.g.input; if (id === 'stick') { const R = inp.R0 = clamp(Math.min(W, H) * 0.15, 46, 78) * k, d = inp.arrows ? 92 * k : R; X = fit(X, d * 2, 0.5, S.l, W - S.r); Y = fit(Y, d * 2, 0.5, S.t, H - S.b); inp.home = { x: X, y: Y }; const D = this.ui.dp.style; D.left = X + 'px'; D.top = Y + 'px'; D.transform = `translate(-50%,-50%) scale(${k})`; D.opacity = o; e.style.setProperty('--o', o); this.ui.idleStick(); return; }
     X = fit(X, e.offsetWidth * k, px, S.l, W - S.r); Y = fit(Y, e.offsetHeight * k, py, S.t, H - S.b); const q = e.style; q.left = X + 'px'; q.top = Y + 'px'; q.transformOrigin = `${px * 100}% ${py * 100}%`; q.transform = `translate(${-px * 100}%,${-py * 100}%) scale(${k})`; q.setProperty('--o', o); q.textAlign = px === 0 ? 'left' : px === 1 ? 'right' : 'center';
   }

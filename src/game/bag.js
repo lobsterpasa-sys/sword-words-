@@ -18,7 +18,7 @@ export function shift(A, i, B, j, n) {
 const text = (v, n) => (typeof v === 'string' && v ? v.slice(0, n) : undefined);
 /** Стопка из файла: только настоящие вещи и разумные числа. */
 export function cleanStack(q) {
-  const I = q && Object.hasOwn(ITEMS, q.id) ? ITEMS[q.id] : null; if (!I) return null; const s = { id: I.id, n: Math.max(1, Math.min(I.st, Math.floor(+q.n) || 1)) }, t = text(q.t, 60), b = text(q.b, 1600), w = text(q.w, 24); if (t) s.t = t; if (b) s.b = b; if (w) s.w = w; if (Number.isInteger(q.c) && q.c > 0 && q.c < 9) s.c = q.c; if (I.id === 'flask') s.f = Math.max(0, Math.min(I.fill, Math.floor(+q.f) || 0)); return s;
+  const I = q && Object.hasOwn(ITEMS, q.id) ? ITEMS[q.id] : null; if (!I) return null; const s = { id: I.id, n: Math.max(1, Math.min(I.st, Math.floor(+q.n) || 1)) }, t = text(q.t, 60), b = text(q.b, 1600), w = text(q.w, 24); if (t) s.t = t; if (b) s.b = b; if (w) s.w = w; if (Number.isInteger(q.c) && q.c > 0 && q.c < 9) s.c = q.c; if (Number.isInteger(q.k) && q.k > 0 && I.id === 'letter') s.k = q.k; if (I.id === 'flask') s.f = Math.max(0, Math.min(I.fill, Math.floor(+q.f) || 0)); return s;
 }
 export const cleanRow = (L, n) => Array.from({ length: n }, (_, i) => cleanStack(Array.isArray(L) ? L[i] : null));
 

@@ -8,7 +8,7 @@ import { Lore, LANDS } from './lore.js';
 import { DEED } from './mind.js';
 import { library } from './lib.js';
 import { guessShe } from './who.js';
-import { H, G, reply as answerTo } from './handlers.js';
+import { H, G, reply as answerTo, openShop } from './handlers.js';
 import './lively.js';
 import { like } from '../world/names.js';
 import { coins } from '../game/items.js';
@@ -22,6 +22,12 @@ import { coins } from '../game/items.js';
 const SMALL = new Set('hello thanks bye laugh smile angry birthday sorry'.split(' '));
 /** Шутки, сказки и песни не обращены к герою: на «вы» их не переводим. */
 const PLAIN = new Set('joke story song poem'.split(' '));
+/** Готовые ответы на вопрос жителя. */
+const QUICK = {
+  name: (t) => [`Меня зовут ${t.g.name || 'Странник'}`, 'Не скажу'], from: () => ['Я издалека', 'Я здешний'], job: (t) => [t.she ? 'Я странница' : 'Я странник', 'Ищу работу'], like: () => ['Люблю дорогу', 'Люблю вкусно поесть'], family: (t) => ['Есть семья', t.she ? 'Я одна' : 'Я один'], dream: () => ['Хочу увидеть весь мир', 'Хочу разбогатеть'], city: () => ['Город чудесный', 'Не очень'], day: () => ['День удачный', 'Тяжёлый день'], age: () => ['Мне двадцать', 'Угадай'],
+  small: () => ['Расскажи ещё', 'Понятно'], good: () => ['Пустяки', 'Рад помочь'], deed: (t) => ['Прости, больше не буду', t.she ? 'Это была не я' : 'Это был не я'], guest: (t) => ['Прости, я сейчас уйду', t.she ? 'Я заблудилась' : 'Я заблудился'], rent: () => ['Беру', 'Нет, спасибо'], trade: () => ['Да, показывай', 'Нет, спасибо'], quest: () => ['Да, помогу', 'Сколько заплатишь?', 'Не сейчас'], giveback: () => ['Вот, возвращаю', 'Ничего не знаю'], bribe: () => ['Держи', 'Нет, это дорого'],
+  dice: () => ['Бросаем!', 'Хватит'], rps: () => ['Камень', 'Ножницы', 'Бумага', 'Хватит'], riddle: () => ['Подскажи', 'Сдаюсь'], guess: () => ['10', '5', '15', 'Сдаюсь'], play: () => ['Кости', 'Загадки', 'Камень, ножницы, бумага', 'Угадай число'], parts: () => ['Дальше', 'Хватит'], learn: () => ['Это такое место', 'Забудь'], where: () => ['Трактир', 'Библиотека', 'Рынок'],
+};
 /** О чём спрашивают, когда речь о другом человеке. */
 const ASP = Object.entries({
   home: '(живет/жила/жил/живут/обитает) _;(его/ее) дом*;дом*', where: '(где/куда/найти/ищу/искать/видел*/проводи*/отведи*) _;как (пройти/дойти/добраться/найти) _', age: 'сколько ~ (лет/годов);возраст*;стар(ый/ая) ли', family: '(женат*/замужем/муж*/жен(а/ат/у/ой/е)/семь*/дет(и/ей)/сын*/доч*/родител*/холост*/одинок*/невест*/жених*)', friend: '(друж*/друг/друзья/друзей/подруг*)',
@@ -29,10 +35,13 @@ const ASP = Object.entries({
 }).map(([k, s]) => [k, pat(s)]);
 const KIN = Object.entries({ wife: 'жен(а/ы/у/е/ой);супруг(а/у/е/и)', husband: 'муж(а/у/ем)?;супруг', son: 'сын(а/у/ом/ок)?;сын*', daughter: 'доч(ь/ка/ки/ку/ери/ерью/ке)', mother: 'мам(а/ы/у/е/ой/ка);мат(ь/ери/ерью)', father: 'пап(а/ы/у/е/ой/ка);от(ец/ца/цу/цом);батя;бати', brother: 'брат(а/у/ом)?', sister: 'сестр(а/ы/у/е/ой/енка)', friend: 'друг(а/у/ом)?;подруг(а/и/у/е/ой);приятел*', foe: 'враг(а/у/ом)?;недруг*' }).map(([k, s]) => [k, pat(s)]);
 const YOUR = pat('(твой/твоя/твою/твоей/твоего/твоему/твоим/твое/ваш/ваша/вашу/вашей/вашего/у тебя/у вас/свой/свою/своего/своей)'), HIM = / (?:он|она|его|ее|ему|ей|нем|ней|него|нее|ним|нею)(?= )/;
+/** Свой правитель зовётся по-своему: конунг на севере, шах в пустыне. */
+const CROWN = { 1: { король: 'конунг', короля: 'конунга', королю: 'конунгу', королем: 'конунгом', короле: 'конунге' }, 3: { король: 'шах', короля: 'шаха', королю: 'шаху', королем: 'шахом', короле: 'шахе', королева: 'шахиня', королевы: 'шахини', королеве: 'шахине', королеву: 'шахиню', королевой: 'шахиней' } };
+const crownWords = (t, i) => { const M = CROWN[i]; return M ? t.replace(/(?<![а-яё])корол(?:ь|я|ю|[её]м|е|ева|евы|еве|еву|евой)(?![а-яё])/gi, (w) => { const q = M[w.toLowerCase().replace(/ё/g, 'е')]; return q ? (w[0] === 'К' ? q[0].toUpperCase() + q.slice(1) : q) : w; }) : t; };
 export class Talk {
   constructor(g) { this.g = g; this.C = new Map(); this.recent = []; this.r = new RNG((Date.now() ^ hashStr(g.geo.seedStr)) >>> 0); this.L = null; }
   /** Библиотека и знания о городе собираются при первом обращении. */
-  get lib() { if (!this.L) { this.L = library(); this.lore = new Lore(this.g); const w = this.lore.words(); this.L.V.add(w); this.L.K.add(w); } return this.L; }
+  get lib() { if (!this.L) { this.L = library(); this.lore = new Lore(this.g); const w = this.lore.words(), s = this.lore.spelled(); for (const v of [this.L.V, this.L.K]) v.add(w).add(s.full.join(' ')).stems(s.pre); } return this.L; }
   get list() { return this.g.people.list; }
   get she() { return this.g.she ?? guessShe(this.g.name || ''); }
   /** Нить разговора с человеком. */
@@ -49,18 +58,18 @@ export class Talk {
   /** Подстановки, которые есть всегда. */
   base(c, k) {
     const g = this.g, p = c.p, L = LANDS[g.realm.i], h = g.clock.min / 60, inn = this.lore.L.find((q) => q.key === 'tavern'); switch (k) {
-      case 'h': return this.hero(c); case 'hail': return h < 5 ? 'Доброй ночи' : h < 11.5 ? 'Доброе утро' : h < 17.5 ? 'Добрый день' : h < 22 ? 'Добрый вечер' : 'Доброй ночи'; case 'n': return p.name; case 'nA': return nameIn(p.name, p.female, 3); case 'nI': return nameIn(p.name, p.female, 4); case 'full': return this.full(p); case 'trade': return low(g.people.title(p)); case 'cityG': return L.cg; case 'cityP': return L.cp; case 'city': return L.city; case 'age': return p.age; case 'years': return plural(p.age, 'год', 'года', 'лет'); case 'next': return p.age + 1; case 'innAt': case 'innat': return inn?.at; case 'innto': return inn?.to; case 'hn': return c.R.k.n; default: return undefined;
+      case 'h': return this.hero(c); case 'hail': return h < 5 ? 'Доброй ночи' : h < 11.5 ? 'Доброе утро' : h < 17.5 ? 'Добрый день' : h < 22 ? 'Добрый вечер' : 'Доброй ночи'; case 'n': return p.name; case 'nA': return nameIn(p.name, p.female, 3); case 'nI': return nameIn(p.name, p.female, 4); case 'full': return this.full(p); case 'trade': return low(g.people.title(p)); case 'cityG': return L.cg; case 'cityP': return L.cp; case 'city': return L.city; case 'age': return p.age; case 'years': return plural(p.age, 'год', 'года', 'лет'); case 'next': return p.age + 1; case 'innAt': case 'innat': return inn?.at; case 'innto': return inn?.to; case 'hallat': return this.lore.L.find((q) => q.key === 'hall')?.at; case 'hallto': return this.lore.L.find((q) => q.key === 'hall')?.to; case 'hn': return c.R.k.n; default: return undefined;
     }
   }
   full(p) { return [p.name, p.family].filter(Boolean).join(' '); }
   /** Готовый текст: пол, «вы», подстановки. */
-  put(c, t, v = {}) { return fill(t, c.p.female, v, c.vy, this.she); }
+  put(c, t, v = {}) { t = fill(t, c.p.female, v, c.vy, this.she); return /^king_|^about_royal/.test(c.id || '') && !/^king_other/.test(c.id) ? crownWords(t, this.g.realm.i) : t; }
   /** Реплика из списка id: по характеру, настроению и без повторов. o — поправки к состоянию, noq — без вопросов. */
   pick(c, id, v = {}, o = {}) {
     const L = typeof id === 'string' ? this.lib.B.get(id) : id; if (!L) { this.miss?.('нет списка ' + id); return ''; }
     const s = { ...this.state(c), ...o }, got = {}, val = (k) => { if (k in got) return got[k]; let x = k in v ? v[k] : this.base(c, k); if (typeof x === 'function') x = x(); return got[k] = x === undefined || x === null || x === '' ? null : x; }; if (s.st === 'k') s.own = L.some((q) => q.st.includes('k'));
     const age = (q) => { const i = c.said.lastIndexOf(q.id), n = c.said.length - i; if (i >= 0) return n < 25 ? 0.004 : 0.05; return this.recent.includes(q.id) ? 0.3 : 1; }, fit = (q) => (o.noq && q.q ? 0 : 1) * (q.v.every((k) => val(k) !== null) ? 1 : 0); let W = L.map((q) => (fit(q) ? weight(q, s) * age(q) : 0)); const some = () => W.some((w) => w > 0);
-    if (!some()) W = L.map((q) => (fit(q) && !q.job && !q.st && !/[-+!NFMOPREVIXY01]/.test(q.c) ? age(q) : 0)); if (!some() && o.noq) return this.pick(c, id, v, { ...o, noq: false }); if (!some()) W = L.map((q) => (q.v.every((k) => val(k) !== null) && !q.job && !!s.why === q.c.includes('Y') && !/[FMOPREVIX]/.test(q.c) ? age(q) * 0.5 : 0)); if (!some()) { if (!o.quiet) this.miss?.('пусто ' + (typeof id === 'string' ? id : 'тема')); return ''; }
+    if (!some()) W = L.map((q) => (fit(q) && !q.job && !q.st && !/[-+!NFMOPREVTSCIXY01]/.test(q.c) ? age(q) : 0)); if (!some() && o.noq) return this.pick(c, id, v, { ...o, noq: false }); if (!some()) W = L.map((q) => (q.v.every((k) => val(k) !== null) && !q.job && !!s.why === q.c.includes('Y') && !/[FMOPREVTSCIX]/.test(q.c) ? age(q) * 0.5 : 0)); if (!some()) { if (!o.quiet) this.miss?.('пусто ' + (typeof id === 'string' ? id : 'тема')); return ''; }
     let x = this.r.next() * W.reduce((a, b) => a + b, 0), i = 0; for (; i < W.length - 1; i++) if ((x -= W[i]) <= 0) break; while (!W[i]) i--; const q = L[i]; c.said.push(q.id); if (c.said.length > 80) c.said.shift(); this.recent.push(q.id); if (this.recent.length > 50) this.recent.shift(); if (typeof id === 'string') c.id = id; return PLAIN.has(id) ? fill(q.t, c.p.female, got, false, this.she) : this.put(c, q.t, got);
   }
   chance(k) { return this.r.next() < k; }
@@ -166,6 +175,16 @@ export class Talk {
     const R = c.R, M = c.M, p = c.p; if (o.end || c.q || o.care || R.r < -10 || /\?/.test(o.text) || o.text.length > 230 || p.act === 'sleep' || c.n - (c.led ?? -9) < 3) return; const talky = 0.1 + M.tr.talk * 0.16 + M.tr.curious * 0.14; if (!o.push && !this.chance(c.n < 2 ? talky * 0.8 : talky * 1.25)) return; const L = []; if (!R.k.n && !c.asked.name) L.push('name', 'name', 'name'); for (const k of ['from', 'job', 'like', 'family', 'dream', 'city']) if (!R.k[k === 'family' ? 'fam' : k] && !c.asked[k]) L.push(k); if (!c.asked.day && this.g.clock.min > 1020) L.push('day'); if (R.c > 25 && !c.asked.long) L.push('long'); if (M.kid) L.splice(0, L.length, ...L.filter((k) => ['name', 'from', 'like', 'job'].includes(k)));
     c.led = c.n; if (R.r >= 45 && this.chance(0.3) && !c.asked.nice) { c.asked.nice = 1; o.text += ' ' + this.pick(c, 'compliment'); return; } if (!L.length) return; const k = this.r.pick(L); c.asked[k] = 1; const s = this.pick(c, k === 'name' ? 'askname' : 'ask_' + k); if (!s) return; o.text += ' ' + s; c.q = { k: k === 'long' ? 'small' : k, n: c.n };
   }
+  /** Подсказки: что герой может сказать прямо сейчас одним касанием. */
+  quick(p) {
+    const c = this.ctx(p), g = this.g, L = [], q = c.q && c.n - c.q.n <= 2 ? c.q : null, W = this.lore.wares(p), M = c.M, r = c.R.r, she = this.she, has = (k) => c.log.some((x) => !x.who && x.t === k), add = (...s) => { for (const x of s) if (x && !L.includes(x)) L.push(x); };
+    if (p.act === 'sleep' && !(p.up > g.clock.abs)) return ['Проснись!', 'Спи дальше, прости']; if (q) add(...(QUICK[q.k]?.(this, c, q) || [])); if (q && ['guest', 'rps', 'riddle', 'guess', 'rent', 'quest', 'bribe', 'giveback'].includes(q.k)) return L.slice(0, 5);
+    if (p.ask?.k === 'follow') add('Подожди здесь', 'Можешь идти домой'); else if (p.ask?.k === 'stay') add('Идём дальше', 'Можешь идти домой'); const T = g.tasks?.of(p), B = g.tasks?.to(p); if (B || (T && g.tasks.ready(T))) add(T?.kind === 'item' ? 'Вот, я принёс, что ты просил' : 'Держи письмо'); if (c.R.o && g.bag.coins >= c.R.o) add('Возвращаю долг'); if (c.id.startsWith('hello') || c.n < 2) add('Как дела?'); if (r <= -12) add(she ? 'Прости меня, я была неправа' : 'Прости меня, я был неправ');
+    if (p.job === 'innkeeper') add('Хочу снять комнату'); if (W && openShop(this, p) === 'yes') add('Покажи товар', c.R.disc === g.clock.day ? '' : 'Сделаешь скидку?'); if (!T && r > -10) add('Есть для меня дело?'); if (M.kid) add('Во что ты играешь?', 'Давай играть!', 'Загадай загадку'); else add('Что нового в городе?', 'Расскажи о себе'); if (c.who !== null && this.list[c.who] && this.list[c.who] !== p) add(`А что за человек ${this.list[c.who].name}?`);
+    if (!M.kid && r >= 18 && !p.ask) add('Пойдём со мной'); if (r >= 16 && !M.kid) add('О чём ты мечтаешь?'); add(...this.idea(c)); return L.filter((x) => !has(x) || /^(Покажи товар|Подожди|Идём|Можешь|Есть для)/.test(x)).slice(0, 6);
+  }
+  /** Ещё несколько идей, каждый раз другие. */
+  idea(c) { const p = c.p, L = ['Расскажи анекдот', 'Спой что-нибудь', 'Расскажи про город', 'Что посмотреть в городе?', 'Где можно поесть?', 'Как зовут правителя?', 'Расскажи историю', 'Сыграем в кости?', 'Что думаешь о погоде?', 'Чего ты боишься?', 'Кто твой лучший друг?', 'Дай совет', 'Кто я, по-твоему?']; if (['guard', 'sergeant'].includes(p.job)) L.push('Всё ли спокойно?', 'Какие у вас законы?'); if (p.trade && !c.M.kid) L.push('Расскажи о своём ремесле', 'Трудная у тебя работа?'); return [0, 1, 2].map((i) => L[Math.floor(hash01(p.key, c.n, i, 5) * L.length)]); }
   /** Кто-то рядом слышит разговор героя с другим. */
   crowd(p, raw) { const c = this.ctx(p); this.o = { text: '', acts: [] }; const s = this.pick(c, 'crowd'); return s; }
 }

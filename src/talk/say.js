@@ -5,18 +5,18 @@ import { hash01 } from '../core/rng.js';
 //   gj+N: текст        — буквы до двоеточия: манеры речи и условия
 // Манеры: p учтивый, g ворчливый, j шутник, d мечтатель, b деловой, r набожный, s робкий, o хвастун, w мудрый, m служивый, y величавый, k дитя, n простой.
 // Условия: + дружит с героем, - не любит, ! злится, ^ весел, _ хмур, N ночь, D день, F говорит женщина, M мужчина, 0 первая встреча, 1 сегодня уже говорили,
-//          A только взрослый, O старик, P бедный, R богатый, E Эстерхолд, V Вальдмар, I под крышей, X на улице, L нравится, H не нравится, Y ответ на «почему».
+//          A только взрослый, O старик, P бедный, R богатый, E Эстерхолд, V Вальдмар, T Тирнвальд, S Сахрим, C Лорентия, I под крышей, X на улице, L нравится, H не нравится, Y ответ на «почему».
 //   @smith: текст      — только для этого ремесла
 // В тексте: {сказал|сказала} — по полу говорящего, $имя — подстановка.
 
-const STY = new Set('pgjdbrsowmykn'), COND = new Set('+-!^_NDFM01AOPREVIXLHY');
+const STY = new Set('pgjdbrsowmykn'), COND = new Set('+-!^_NDFM01AOPREVTSCIXLHY');
 /** Разобрать книгу. */
 export function book(src, into = new Map()) {
   let L = null, key = ''; for (let l of src.split('\n')) { l = l.trim(); if (!l) continue; if (l.startsWith('# ')) { key = l.slice(2).trim(); L = into.get(key); if (!L) into.set(key, L = []); continue; } const m = /^(?:@([a-z]+) ?)?([a-zA-Z01+\-!^_]*): /.exec(l), q = { st: '', c: '', t: m ? l.slice(m[0].length) : l, id: `${key}/${L.length}` }; if (m?.[1]) q.job = m[1]; if (m) for (const x of m[2]) if (STY.has(x)) q.st += x; else if (COND.has(x)) q.c += x; else throw new Error('Неизвестный знак ' + x + ' в: ' + l); L.push(q); } return into;
 }
 /** Подходит ли реплика и насколько. s — состояние говорящего. */
 export function weight(q, s) {
-  let w = 1; if (q.job) { if (!s.jobs?.includes(q.job)) return 0; w = 5; } if (s.why && !q.c.includes('Y')) return 0; for (const x of q.c) { let ok; switch (x) { case '+': ok = s.rel >= 30; break; case '-': ok = s.rel <= -20; break; case '!': ok = s.angry; break; case '^': ok = s.mood > 0.2; break; case '_': ok = s.mood < -0.2; break; case 'N': ok = s.night; break; case 'D': ok = !s.night; break; case 'F': ok = s.female; break; case 'M': ok = !s.female; break; case '0': ok = s.first; break; case '1': ok = s.again; break; case 'A': ok = !s.kid; break; case 'O': ok = s.old; break; case 'P': ok = s.rich < 0.35; break; case 'R': ok = s.rich > 0.65; break; case 'E': ok = s.realm === 0; break; case 'V': ok = s.realm === 1; break; case 'I': ok = s.inside; break; case 'X': ok = !s.inside; break; case 'L': ok = s.like !== false; break; case 'H': ok = s.like !== true; break; case 'Y': ok = !!s.why; break; default: ok = true; } if (!ok) return 0; w *= x === 'A' || x === 'D' ? 1.05 : 2.2; }
+  let w = 1; if (q.job) { if (!s.jobs?.includes(q.job)) return 0; w = 5; } if (s.why && !q.c.includes('Y')) return 0; for (const x of q.c) { let ok; switch (x) { case '+': ok = s.rel >= 30; break; case '-': ok = s.rel <= -20; break; case '!': ok = s.angry; break; case '^': ok = s.mood > 0.2; break; case '_': ok = s.mood < -0.2; break; case 'N': ok = s.night; break; case 'D': ok = !s.night; break; case 'F': ok = s.female; break; case 'M': ok = !s.female; break; case '0': ok = s.first; break; case '1': ok = s.again; break; case 'A': ok = !s.kid; break; case 'O': ok = s.old; break; case 'P': ok = s.rich < 0.35; break; case 'R': ok = s.rich > 0.65; break; case 'E': ok = s.realm === 0; break; case 'V': ok = s.realm === 1; break; case 'T': ok = s.realm === 2; break; case 'S': ok = s.realm === 3; break; case 'C': ok = s.realm === 4; break; case 'I': ok = s.inside; break; case 'X': ok = !s.inside; break; case 'L': ok = s.like !== false; break; case 'H': ok = s.like !== true; break; case 'Y': ok = !!s.why; break; default: ok = true; } if (!ok) return 0; w *= x === 'A' || x === 'D' ? 1.05 : 2.2; }
   if (q.st) { if (q.st.includes(s.st)) w *= 3.4; else if (s.st === 'k' || !q.st.includes('n')) return 0; } else if (s.st === 'k' && s.own) return 0; if (s.angry && !q.c.includes('!') && !q.c.includes('-')) w *= 0.35; return w;
 }
 

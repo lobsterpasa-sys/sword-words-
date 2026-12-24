@@ -56,6 +56,8 @@ export class Minds {
   /** Новость о герое, которую человек ещё не обсудил с ним. */
   news(p) { const q = this.of(p); while (q.h.length) { const e = this.ev.find((c) => c.id === q.h[0]); if (e && DEED[e.k].t && this.T - e.t < DAY * 9) return e; q.h.shift(); } return null; }
   told(p, e) { const q = this.rec(p); q.h = q.h.filter((i) => i !== e.id); }
+  /** Кому герой должен: [человек, сколько]. */
+  debts() { const L = []; for (const i in this.p) if (this.p[i].o) { const p = this.g.people.list[i]; if (p) L.push([p, this.p[i].o]); } return L; }
   /** Последняя известная человеку история о герое. */
   fame(p) { const L = this.ev.filter((e) => DEED[e.k].t && this.knows(p, e)); return L[L.length - 1] || null; }
 
@@ -70,7 +72,7 @@ export class Minds {
 /** Проверка памяти из сохранения: берём только понятное. */
 export function cleanMinds(d) {
   if (!d || typeof d !== 'object') return null; const num = (v, a, b, z = 0) => (Number.isFinite(+v) ? Math.min(b, Math.max(a, Math.round(+v))) : z), str = (v, n) => (typeof v === 'string' ? v.replace(/[<>$[\]{}|]/g, '').slice(0, n) : ''), ids = (l) => (Array.isArray(l) ? l.slice(0, 80).filter((i) => Number.isInteger(i) && i >= 0) : []), o = { n: num(d.n, 0, 1e7), p: {}, e: [], w: {} };
-  for (const i of Object.keys(d.p && typeof d.p === 'object' ? d.p : {}).slice(0, 900)) { const q = d.p[i]; if (!/^\d{1,4}$/.test(i) || !q || typeof q !== 'object') continue; const k = {}; for (const f of FACTS) { const s = str(q.k?.[f], 60); if (s) k[f] = s; } o.p[i] = { r: num(q.r, -100, 100), f: num(q.f, 0, 100), a: num(q.a, 0, 1e9), c: num(q.c, 0, 1e6), d: num(q.d, -1, 1e6, -1), t: num(q.t, 0, 1e9), e: ids(q.e), h: ids(q.h), k, ...(q.o ? { o: num(q.o, 0, 1e6) } : {}), ...(q.s ? { s: 1 } : {}), ...(q.g !== undefined ? { g: num(q.g, 0, 1e6) } : {}), ...(q.pr ? { pr: str(q.pr, 80) } : {}) }; }
+  for (const i of Object.keys(d.p && typeof d.p === 'object' ? d.p : {}).slice(0, 900)) { const q = d.p[i]; if (!/^\d{1,4}$/.test(i) || !q || typeof q !== 'object') continue; const k = {}; for (const f of FACTS) { const s = str(q.k?.[f], 60); if (s) k[f] = s; } o.p[i] = { r: num(q.r, -100, 100), f: num(q.f, 0, 100), a: num(q.a, 0, 1e9), c: num(q.c, 0, 1e6), d: num(q.d, -1, 1e6, -1), t: num(q.t, 0, 1e9), e: ids(q.e), h: ids(q.h), k, ...(q.o ? { o: num(q.o, 0, 1e6) } : {}), ...(Number.isFinite(q.disc) ? { disc: num(q.disc, 0, 1e6) } : {}), ...(q.s ? { s: 1 } : {}), ...(q.g !== undefined ? { g: num(q.g, 0, 1e6) } : {}), ...(q.pr ? { pr: str(q.pr, 80) } : {}) }; }
   for (const e of Array.isArray(d.e) ? d.e.slice(-EVENTS) : []) if (e && DEED[e.k]) o.e.push({ id: num(e.id, 0, 1e7), t: num(e.t, 0, 1e9), k: e.k, v: num(e.v, -1, 5000, -1), w: ids(e.w), ...(ITEMS[e.x] ? { x: e.x } : {}) });
   for (const x of Object.keys(d.w && typeof d.w === 'object' ? d.w : {}).slice(0, 60)) { const w = d.w[x], y = str(w?.y, 80), k = str(x, 30); if (k && y && !/^__/.test(k)) o.w[k] = { y, by: num(w.by, 0, 5000), t: num(w.t, 0, 1e9) }; } return o;
 }

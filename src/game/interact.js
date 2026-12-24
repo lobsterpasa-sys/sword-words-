@@ -1,6 +1,7 @@
 import { clamp } from '../core/math.js';
 import { TRADES } from '../world/names.js';
 import { label } from './items.js';
+import { openShop } from '../talk/handlers.js';
 
 // Что можно сделать прямо сейчас: ищет лучшую цель перед глазами и выполняет действие.
 
@@ -25,11 +26,14 @@ export class Interact {
     for (const q of g.people.shown) { if (q.d > 3) continue; const y = q.y + (q.act === 'sleep' ? 0.6 : 1.25 * q.s), s = this.score(q.x, y, q.z, 2.9, 0.42, -0.12); if (s !== null && s < bs && this.sees(q.x, y, q.z)) put(s, { kind: 'man', o: q, key: 'p' + q.i }); }
     if (g.animals) for (const a of g.animals.list) { if (!PET[a.kind] || Math.abs(a.x - x) > 2.4 || Math.abs(a.z - z) > 2.4) continue; const tall = a.kind === 'horse' ? 1.35 : a.kind === 'camel' ? 1.55 - 0.7 * (a.lie || 0) : a.kind === 'cow' ? 1.05 : a.kind === 'deer' ? 1.1 - 0.4 * (a.lie || 0) : 0, s = this.score(a.x, a.y + (tall || 0.35), a.z, tall ? 2.6 : 2.1, 0.55, 0); if (s !== null && s < bs && this.sees(a.x, a.y + 0.6, a.z)) put(s, { kind: 'pet', o: a, key: 'z' + a.id }); }
     for (const o of g.drops.list) { if (Math.abs(o.x - x) > 2.6 || Math.abs(o.z - z) > 2.6) continue; const s = this.score(o.x, o.y + 0.06, o.z, 2.7, 0.3, -0.05); if (s !== null && s < bs && this.sees(o.x + (x - o.x) * 0.1, o.y + 0.16, o.z + (z - o.z) * 0.1)) put(s, { kind: 'drop', o, key: 'l' + o.id + o.s.n }); }
+    const room = c.rooms.cur, L = room && c.rooms.live.get(room); if (L) for (const b of L.beds) { const X = b.x + Math.sin(b.yaw) * 0.95, Z = b.z + Math.cos(b.yaw) * 0.95; if (Math.abs(b.y - P.y) > 1.4) continue; const s = this.score(X, b.y + 0.45, Z, 2.7, 0.6, 0.25); if (s !== null && s < bs && !this.slept(b) && this.sees(X + (x - X) * 0.4, b.y + 0.95, Z + (z - Z) * 0.4)) put(s, { kind: 'bed', o: b, key: 'b' + b.x + b.z }); }
     for (const G of c.gates) { if (G.a > 0.6 || G.hold > 0 || Math.abs(G.y - P.y) > 3 || Math.hypot(G.x - x, G.z - z) > 10) continue; const s = this.score(G.x, G.y + 1.6, G.z, 9, 0.85, 1.2); put(s, { kind: 'gate', o: G, key: 'g' + G.id }); }
     return best && this.describe(best);
   }
   taken(a) { for (const q of this.g.people.shown) if (q.d < 4 && Math.hypot(q.x - a.x, q.z - a.z) < 0.45 && Math.abs(q.y - a.y) < 1) return true; return false; }
 
+  /** Занята ли кровать. */
+  slept(b) { for (const q of this.g.people.shown) if (q.d < 6 && q.act === 'sleep' && Math.abs(q.y - b.y) < 1.4 && Math.hypot(q.x - b.x, q.z - b.z) < (b.w > 1 ? 1.5 : 2.1)) { const u = (q.x - b.x) * Math.sin(b.yaw) + (q.z - b.z) * Math.cos(b.yaw), v = (q.x - b.x) * Math.cos(b.yaw) - (q.z - b.z) * Math.sin(b.yaw); if (u > -0.3 && u < 2.1 && Math.abs(v) < (b.w > 1 ? 1 : 0.6)) return true; } return false; }
   /** Подписи и действия для выбранной цели. */
   describe(t) {
     const g = this.g, P = g.player, o = t.o; if (t.kind === 'door') {
@@ -38,7 +42,8 @@ export class Interact {
       const I = g.law.of(o), h = o.house, free = I && g.law.free(I), shop = h.trade && TRADES[h.trade]?.shop && !h.special, title = h.title || 'Дом'; if (free) return { ...t, title: title + (shop ? ' · лавка открыта' : ''), main: 'Войти', run: go }; if (I && g.law.allowed(I)) return { ...t, title: title + ' · вас пригласили', main: 'Войти', run: go };
       return { ...t, title: title + (shop ? ' · лавка закрыта' : h.owner && !h.special ? ` · ${h.owner}` : ''), main: 'Постучать', alt: 'Войти без спроса', bad: true, wait: !!g.law.wait, run: () => g.law.knock(o), run2: () => g.law.breakIn(o) };
     }
-    if (t.kind === 'man') return { ...t, title: o.met ? g.people.fullTitle(o) : g.people.title(o), main: o.act === 'sleep' ? 'Окликнуть' : 'Поздороваться', run: () => g.greet(o) };
+    if (t.kind === 'man') { const C = g.ui.chat, sell = o.act !== 'sleep' && openShop(g.talk, o) === 'yes'; if (C.on && C.p === o && !sell) return null; return { ...t, key: t.key + (sell ? 's' : '') + (C.p === o && C.on), title: o.met ? g.people.fullTitle(o) : g.people.title(o), ...(C.on && C.p === o ? { main: 'Посмотреть товар', run: () => g.trade.open(o) } : { main: o.act === 'sleep' ? 'Разбудить' : 'Поговорить', run: () => g.greet(o), ...(sell ? { alt: 'Посмотреть товар', run2: () => g.trade.open(o) } : {}) }) }; }
+    if (t.kind === 'bed') { const why = g.law.bed(g.city.rooms.cur); return { ...t, key: t.key + why, title: why === 'no' ? 'Чужая кровать' : why ? 'Кровать для постояльцев' : 'Ваша кровать на эту ночь', main: why ? 'Лечь' : 'Лечь спать', wait: false, run: () => g.lie(o) }; }
     if (t.kind === 'drop') return { ...t, title: label(o.s), main: 'Взять', run: () => g.pick(o) };
     if (t.kind === 'pet') { const n = PET[o.kind]; return { ...t, title: o.name || n[0], main: n[1], run: () => g.pet(o) }; }
     if (t.kind === 'gate') return { ...t, title: 'Ворота закрыты до пяти утра', main: 'Попросить стражу открыть', run: () => g.askGate(o) };

@@ -41,4 +41,8 @@ export const TRADES = {
 };
 /** На какое ремесло Эстерхолда похоже это. */
 export const like = (t) => TRADES[t]?.like || t;
+/** Мастера, к которым днём заходят прямо в мастерскую. */
+const CRAFT = new Set('weaver potter carpenter cobbler scribe cooper fletcher carver netmaker painter dyer healer basketer shipwright smith'.split(' '));
+/** Куда днём входят без стука: лавка, мастерская или ничего. */
+export const openTo = (t) => (!t ? '' : TRADES[t]?.shop ? 'лавка' : CRAFT.has(t) || CRAFT.has(like(t)) ? 'мастерская' : '');
 export const LANES = ['Кузнечный ряд', 'Ткацкая', 'Гончарная', 'Соборная', 'Липовая', 'Колодезная', 'Рыбная', 'Свечной переулок', 'Кошачий переулок', 'Медовая', 'Хлебная', 'Бочарная', 'Старая Стенная', 'Голубиная', 'Садовая', 'Каретная', 'Тихий переулок', 'Лучная'];

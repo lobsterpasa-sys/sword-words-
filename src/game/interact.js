@@ -1,5 +1,5 @@
 import { clamp } from '../core/math.js';
-import { TRADES } from '../world/names.js';
+import { worksIn } from './law.js';
 import { label } from './items.js';
 import { openShop } from '../talk/handlers.js';
 
@@ -39,8 +39,8 @@ export class Interact {
     const g = this.g, P = g.player, o = t.o; if (t.kind === 'door') {
       const D = g.doors, out = D.side(o, P.x, P.z) > 0; if (o.open) return { ...t, title: '', main: 'Закрыть дверь', run: () => { if (!D.close(o)) g.ui.toast('Кто-то стоит в проёме'); } };
       const go = () => { D.open(o, P); g.stats.doors++; }; if (o.inner || !out || !o.house) return { ...t, title: o.title || '', main: 'Открыть дверь', run: go };
-      const I = g.law.of(o), h = o.house, free = I && g.law.free(I), shop = h.trade && TRADES[h.trade]?.shop && !h.special, title = h.title || 'Дом'; if (free) return { ...t, title: title + (shop ? ' · лавка открыта' : ''), main: 'Войти', run: go }; if (I && g.law.allowed(I)) return { ...t, title: title + ' · вас пригласили', main: 'Войти', run: go };
-      return { ...t, title: title + (shop ? ' · лавка закрыта' : h.owner && !h.special ? ` · ${h.owner}` : ''), main: 'Постучать', alt: 'Войти без спроса', bad: true, wait: !!g.law.wait, run: () => g.law.knock(o), run2: () => g.law.breakIn(o) };
+      const I = g.law.of(o), h = o.house, free = I && g.law.free(I), shop = worksIn(h), title = h.title || 'Дом'; if (free) return { ...t, title: title + (shop ? ` · ${shop} открыта` : ''), main: 'Войти', run: go }; if (I && g.law.allowed(I)) return { ...t, title: title + ' · вас пригласили', main: 'Войти', run: go };
+      return { ...t, title: title + (shop ? ` · ${shop} закрыта` : h.owner && !h.special ? ` · ${h.owner}` : ''), main: 'Постучать', alt: 'Войти без спроса', bad: true, wait: !!g.law.wait, run: () => g.law.knock(o), run2: () => g.law.breakIn(o) };
     }
     if (t.kind === 'man') { const C = g.ui.chat, sell = o.act !== 'sleep' && openShop(g.talk, o) === 'yes'; if (C.on && C.p === o && !sell) return null; return { ...t, key: t.key + (sell ? 's' : '') + (C.p === o && C.on), title: o.met ? g.people.fullTitle(o) : g.people.title(o), ...(C.on && C.p === o ? { main: 'Посмотреть товар', run: () => g.trade.open(o) } : { main: o.act === 'sleep' ? 'Разбудить' : 'Поговорить', run: () => g.greet(o), ...(sell ? { alt: 'Посмотреть товар', run2: () => g.trade.open(o) } : {}) }) }; }
     if (t.kind === 'bed') { const why = g.law.bed(g.city.rooms.cur); return { ...t, key: t.key + why, title: why === 'no' ? 'Чужая кровать' : why ? 'Кровать для постояльцев' : 'Ваша кровать на эту ночь', main: why ? 'Лечь' : 'Лечь спать', wait: false, run: () => g.lie(o) }; }

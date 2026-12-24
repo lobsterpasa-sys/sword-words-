@@ -41,7 +41,10 @@ const crownWords = (t, i) => { const M = CROWN[i]; return M ? t.replace(/(?<![а
 export class Talk {
   constructor(g) { this.g = g; this.C = new Map(); this.recent = []; this.r = new RNG((Date.now() ^ hashStr(g.geo.seedStr)) >>> 0); this.L = null; }
   /** Библиотека и знания о городе собираются при первом обращении. */
-  get lib() { if (!this.L) { this.L = library(); this.lore = new Lore(this.g); const w = this.lore.words(), s = this.lore.spelled(); for (const v of [this.L.V, this.L.K]) v.add(w).add(s.full.join(' ')).stems(s.pre); } return this.L; }
+  get lore() { return this.O || (this.O = new Lore(this.g)); }
+  get lib() { if (!this.L) { this.L = library(); const w = this.lore.words(), s = this.lore.spelled(); for (const v of [this.L.V, this.L.K]) v.add(w).add(s.full.join(' ')).stems(s.pre); } return this.L; }
+  /** Прогреть заранее, пока идёт загрузка: иначе первая фраза на телефоне ждёт сборки всех образцов. */
+  warm() { const T = parse('как дела и что нового', this.lib.V); read(T); this.topic(T); void this.lore.L; }
   get list() { return this.g.people.list; }
   get she() { return this.g.she ?? guessShe(this.g.name || ''); }
   /** Нить разговора с человеком. */
@@ -67,7 +70,7 @@ export class Talk {
   /** Реплика из списка id: по характеру, настроению и без повторов. o — поправки к состоянию, noq — без вопросов. */
   pick(c, id, v = {}, o = {}) {
     const L = typeof id === 'string' ? this.lib.B.get(id) : id; if (!L) { this.miss?.('нет списка ' + id); return ''; }
-    const s = { ...this.state(c), ...o }, got = {}, val = (k) => { if (k in got) return got[k]; let x = k in v ? v[k] : this.base(c, k); if (typeof x === 'function') x = x(); return got[k] = x === undefined || x === null || x === '' ? null : x; }; if (s.st === 'k') s.own = L.some((q) => q.st.includes('k'));
+    const s = { ...this.state(c), ...o }, got = {}, val = (k) => { if (k in got) return got[k]; let x = k === 'coinsN' ? v.coins : k in v ? v[k] : this.base(c, k); if (typeof x === 'function') x = x(); if (k === 'coins' && x) x = String(x).replace(/1 монета$/, '1 монету'); return got[k] = x === undefined || x === null || x === '' ? null : x; }; if (s.st === 'k') s.own = L.some((q) => q.st.includes('k'));
     const age = (q) => { const i = c.said.lastIndexOf(q.id), n = c.said.length - i; if (i >= 0) return n < 25 ? 0.004 : 0.05; return this.recent.includes(q.id) ? 0.3 : 1; }, fit = (q) => (o.noq && q.q ? 0 : 1) * (q.v.every((k) => val(k) !== null) ? 1 : 0); let W = L.map((q) => (fit(q) ? weight(q, s) * age(q) : 0)); const some = () => W.some((w) => w > 0);
     if (!some()) W = L.map((q) => (fit(q) && !q.job && !q.st && !/[-+!NFMOPREVTSCIXY01]/.test(q.c) ? age(q) : 0)); if (!some() && o.noq) return this.pick(c, id, v, { ...o, noq: false }); if (!some()) W = L.map((q) => (q.v.every((k) => val(k) !== null) && !q.job && !!s.why === q.c.includes('Y') && !/[FMOPREVTSCIX]/.test(q.c) ? age(q) * 0.5 : 0)); if (!some()) { if (!o.quiet) this.miss?.('пусто ' + (typeof id === 'string' ? id : 'тема')); return ''; }
     let x = this.r.next() * W.reduce((a, b) => a + b, 0), i = 0; for (; i < W.length - 1; i++) if ((x -= W[i]) <= 0) break; while (!W[i]) i--; const q = L[i]; c.said.push(q.id); if (c.said.length > 80) c.said.shift(); this.recent.push(q.id); if (this.recent.length > 50) this.recent.shift(); if (typeof id === 'string') c.id = id; return PLAIN.has(id) ? fill(q.t, c.p.female, got, false, this.she) : this.put(c, q.t, got);
@@ -179,7 +182,7 @@ export class Talk {
   quick(p) {
     const c = this.ctx(p), g = this.g, L = [], q = c.q && c.n - c.q.n <= 2 ? c.q : null, W = this.lore.wares(p), M = c.M, r = c.R.r, she = this.she, has = (k) => c.log.some((x) => !x.who && x.t === k), add = (...s) => { for (const x of s) if (x && !L.includes(x)) L.push(x); };
     if (p.act === 'sleep' && !(p.up > g.clock.abs)) return ['Проснись!', 'Спи дальше, прости']; if (q) add(...(QUICK[q.k]?.(this, c, q) || [])); if (q && ['guest', 'rps', 'riddle', 'guess', 'rent', 'quest', 'bribe', 'giveback'].includes(q.k)) return L.slice(0, 5);
-    if (p.ask?.k === 'follow') add('Подожди здесь', 'Можешь идти домой'); else if (p.ask?.k === 'stay') add('Идём дальше', 'Можешь идти домой'); const T = g.tasks?.of(p), B = g.tasks?.to(p); if (B || (T && g.tasks.ready(T))) add(T?.kind === 'item' ? 'Вот, я принёс, что ты просил' : 'Держи письмо'); if (c.R.o && g.bag.coins >= c.R.o) add('Возвращаю долг'); if (c.id.startsWith('hello') || c.n < 2) add('Как дела?'); if (r <= -12) add(she ? 'Прости меня, я была неправа' : 'Прости меня, я был неправ');
+    if (p.ask?.k === 'follow') add('Подожди здесь', 'Можешь идти домой'); else if (p.ask?.k === 'stay') add('Идём дальше', 'Можешь идти домой'); const T = g.tasks?.of(p), B = g.tasks?.to(p); if (B) add('Держи письмо'); else if (T?.kind === 'item' && g.tasks.ready(T)) add(`Вот, я ${she ? 'принесла' : 'принёс'}, что ты просил${p.female ? 'а' : ''}`); if (c.R.o && g.bag.coins >= c.R.o) add('Возвращаю долг'); if (c.id.startsWith('hello') || c.n < 2) add('Как дела?'); if (r <= -12) add(she ? 'Прости меня, я была неправа' : 'Прости меня, я был неправ');
     if (p.job === 'innkeeper') add('Хочу снять комнату'); if (W && openShop(this, p) === 'yes') add('Покажи товар', c.R.disc === g.clock.day ? '' : 'Сделаешь скидку?'); if (!T && r > -10) add('Есть для меня дело?'); if (M.kid) add('Во что ты играешь?', 'Давай играть!', 'Загадай загадку'); else add('Что нового в городе?', 'Расскажи о себе'); if (c.who !== null && this.list[c.who] && this.list[c.who] !== p) add(`А что за человек ${this.list[c.who].name}?`);
     if (!M.kid && r >= 18 && !p.ask) add('Пойдём со мной'); if (r >= 16 && !M.kid) add('О чём ты мечтаешь?'); add(...this.idea(c)); return L.filter((x) => !has(x) || /^(Покажи товар|Подожди|Идём|Можешь|Есть для)/.test(x)).slice(0, 6);
   }

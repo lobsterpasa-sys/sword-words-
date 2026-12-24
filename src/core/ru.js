@@ -8,8 +8,20 @@ function word(w, f, c) {
   if (f) return e === 'ь' ? s + ['', 'и', 'и', 'ь', 'ью', 'и'][c] : w; if (e === 'й') return s + ['', 'я', 'ю', 'я', 'ем', 'е'][c]; if (e === 'ь') return s + ['', 'я', 'ю', 'я', 'ем', 'е'][c]; if (VOW.test(w)) return w; return w + ['', 'а', 'у', 'а', SIB.test(w) ? 'ем' : 'ом', 'е'][c];
 }
 const PRE = { отец: ['отца', 'отцу', 'отца', 'отцом', 'отце'], брат: ['брата', 'брату', 'брата', 'братом', 'брате'], сестра: ['сестры', 'сестре', 'сестру', 'сестрой', 'сестре'], мать: ['матери', 'матери', 'мать', 'матерью', 'матери'] };
-/** Имя в падеже: «Марта» → «Марте», «Отец Ансельм» → «отцу Ансельму». */
-export const nameIn = (name, female, c) => String(name).split(' ').map((w) => (PRE[w.toLowerCase()] && c ? PRE[w.toLowerCase()][c - 1] : word(w, female, c))).join(' ');
+/** Прозвища: «Кривой Топор» → «Кривому Топору», «Лисий Хвост» → «Лисьему Хвосту», «Долгий» → «Долгому». */
+const ADJ = /(?:[ыо]й|ая|яя|[ое]е|[кгхнжшщчс]ий)$/i, POSS = /ь[яе]$/i, NUM = /^(?:одна|две|два|три|пять|семь|девять|сто)$/i;
+const NOUN = { лоб: 'лба лбу лба лбом лбе', котёл: 'котла котлу котла котлом котле', ухо: 'уха уху ухо ухом ухе', венец: 'венца венцу венца венцом венце', камень: 'камня камню камня камнем камне', мох: 'мха мху мха мхом мхе', корень: 'корня корню корня корнем корне', ручей: 'ручья ручью ручья ручьём ручье', перо: 'пера перу перо пером пере', ветвь: 'ветви ветви ветвь ветвью ветви', плащ: 'плаща плащу плаща плащом плаще', дождь: 'дождя дождю дождя дождём дожде' };
+const like = (w, t) => (/^[А-ЯЁ]/.test(w) ? t[0].toUpperCase() + t.slice(1) : t), at = (t, c) => t.split(' ')[c - 1];
+function adj(w, c) {
+  const s = w.slice(0, -2), e = w.slice(-2).toLowerCase(), S = /[жшчщ]$/i.test(s); if (/^одно$/i.test(w)) return like(w, at('одного одному одно одним одном', c)); if (POSS.test(w)) return w.slice(0, -1) + at(/я$/i.test(w) ? 'ей ей ю ей ей' : 'его ему е им ем', c); if (/^(?:волч|лис|медвеж|птич|заяч|сороч|олен|барсуч)ий$/i.test(w)) return s + 'ь' + at('его ему его им ем', c);
+  if (e === 'ая') return s + at(S ? 'ей ей ую ей ей' : 'ой ой ую ой ой', c); if (e === 'яя') return s + at('ей ей юю ей ей', c); if (e === 'ое') return s + at('ого ому ое ым ом', c); if (e === 'ее') return s + at('его ему ее им ем', c); return s + at(e !== 'ий' ? 'ого ому ого ым ом' : /[кгх]$/i.test(s) ? 'ого ому ого им ом' : 'его ему его им ем', c);
+}
+/** Имя в падеже: «Марта» → «Марте», «Отец Ансельм» → «отцу Ансельму», «Торгрим Кривой Топор» → «Торгриму Кривому Топору». */
+export const nameIn = (name, female, c) => {
+  const W = String(name).split(' '); if (!c) return W.join(' '); const n = W.findIndex((w) => NUM.test(w)); let nick = false; return W.map((w, i) => {
+    const l = w.toLowerCase(); if (n >= 0 && i >= n) return w; if (PRE[l]) return PRE[l][c - 1]; if (i && w === l) return w; if ((i || W.length === 1) && (ADJ.test(w) || (i && (POSS.test(w) || l === 'одно')))) { nick = i > 0; return adj(w, c); } if (nick) return NOUN[l] ? like(w, at(NOUN[l], c)) : word(w, false, c); return word(w, female, c);
+  }).join(' ');
+};
 export const plural = (n, a, b, c) => { const m = Math.abs(Math.round(n)) % 100, k = m % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k > 1 && k < 5 ? b : c; };
 export const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 export const low = (s) => (s ? s[0].toLowerCase() + s.slice(1) : s);

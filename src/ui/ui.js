@@ -51,7 +51,7 @@ export class UI {
   touchMode(v) { this.root.classList.toggle('touch', v); this.promptKey = null; this.lay.apply(); this.chat.foot(); this.chat.fit(); }
 
   // ---------- экраны ----------
-  show(name, node, o = {}) { this.layer.replaceChildren(node); this.screen = node; this.name = name; this.backFn = o.back || null; this.g.onScreen(true); if (!this.g.input.touch) (node.querySelector('[autofocus]') || node.querySelector('.btn.main') || node.querySelector('.btn'))?.focus({ preventScroll: true }); }
+  show(name, node, o = {}) { if (!this.screen) for (const t of this.toastsN) t.t = Math.min(t.t, 0.35); this.layer.replaceChildren(node); this.screen = node; this.name = name; this.backFn = o.back || null; this.g.onScreen(true); if (!this.g.input.touch) (node.querySelector('[autofocus]') || node.querySelector('.btn.main') || node.querySelector('.btn'))?.focus({ preventScroll: true }); }
   /** Открыть экран по имени: pause, map, journal, settings, saves, wait, new, help. */
   open(name, arg) {
     const g = this.g; if (g.busy && name !== 'title') return; if (g.state === 'play' && !this.screen && g.clock.skip > 0) return; g.audio.ui(name === 'journal' || name === 'map' ? 'page' : 'click'); if (name === 'map') { this.map.open(arg); return; } const f = S[name]; if (f) f(this, g, arg);

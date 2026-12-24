@@ -1,4 +1,4 @@
-import { TRADES } from '../world/names.js';
+import { openTo } from '../world/names.js';
 import { KNOCK, THIEF, THIEF_SEEN } from '../life/lines.js';
 import { hash01, hashStr } from '../core/rng.js';
 import { hhmm } from './time.js';
@@ -7,6 +7,9 @@ import { ward } from './deeds.js';
 
 // Закон пяти королевств: чужой дом — чужой. Стук, приглашение, свидетели, стража.
 
+/** Лавка или мастерская в этом доме. */
+export const worksIn = (h) => (h.special ? '' : openTo(h.trade));
+
 export class Law {
   constructor(game) { this.g = game; this.permits = {}; this.log = []; this.count = 0; this.grudge = {}; this.tres = null; this.wait = null; this.seen = 0; this.loss = {}; this.beds = {}; this.lt = 0; }
   get T() { return this.g.clock.abs; }
@@ -14,12 +17,12 @@ export class Law {
   /** Открыто ли здание для всех прямо сейчас. */
   free(o) {
     const q = o.house, t = this.h(); if (!q) return o.id !== 'royal'; if (q.open) return t >= q.open[0] && t < q.open[1]; if (q.id === 'royal') return false; if (q.id === 'library') return t >= 7 && t < 20; if (q.id === 'tavern') return true; if (q.id === 'hall') return t >= 7 && t < 19; if (q.id === 'smithy') return t >= 6.5 && t < 20; if (q.id === 'barracks') return t >= 6 && t < 22;
-    return !!TRADES[q.trade]?.shop && !q.outside && t >= 8 && t < 19;
+    return !!worksIn(q) && !q.outside && t >= 8 && t < 19;
   }
   /** Ключ дома; у каждой страны свои. */
   key(o) { const i = this.g.geo.cur; return (i ? `r${i}` : '') + (o.house ? 'h' + o.house.i : o.id); }
   allowed(o) { return this.free(o) || (this.permits[this.key(o)] || 0) > this.T; }
-  permit(o, min) { this.permits[this.key(o)] = this.T + min; for (const k in this.permits) if (this.permits[k] < this.T) delete this.permits[k]; }
+  permit(o, min) { this.permits[this.key(o)] = this.T + min; for (const k in this.permits) if (this.permits[k] < this.T) delete this.permits[k]; if (this.tres && this.tres.o === o && !this.tres.theft) this.tres = null; }
   of(d) { return this.g.city.interiors.find((o) => o.house === d.house); }
 
   /** Чей это дом: номер хозяина или −1. */
@@ -57,11 +60,11 @@ export class Law {
     const g = this.g; if ((this.lt -= dt) <= 0) { this.lt = 1.5; for (const k in this.loss) { const q = this.loss[k]; if (!q.told && q.at < this.T) { q.told = 1; g.minds?.robbed(k, q); } } } if (this.wait && (this.wait.t -= dt) <= 0) { const w = this.wait; this.wait = null; this.answer(w); }
     const o = g.city.rooms.cur, bad = o && !this.allowed(o) ? o : null; let T = this.tres;
     if (bad && (!T || T.o !== bad)) { // порог чужого дома
-      T = this.tres = { o: bad, t: 0, hunt: 0 }; this.scan = 0.8; const late = bad.house && TRADES[bad.house.trade]?.shop; g.ui.toast(bad.id === 'royal' ? 'Это покои королевской семьи. Посторонним сюда нельзя' : late && g.wasFree === bad ? 'Лавка закрывается. Пора уходить' : 'Вы в чужом доме без спроса. Это преступление', 'bad'); }
+      T = this.tres = { o: bad, t: 0, hunt: 0 }; this.scan = 0.8; const late = bad.house && worksIn(bad.house); g.ui.toast(bad.id === 'royal' ? 'Это покои королевской семьи. Посторонним сюда нельзя' : late && g.wasFree === bad ? 'Здесь закрываются. Пора уходить' : 'Вы в чужом доме без спроса. Это преступление', 'bad'); }
     if (o && this.free(o)) g.wasFree = o; if (!T) { this.seen = 0; return; } T.t += dt; const inside = o === T.o;
     if (!T.hunt && inside) { this.scan -= dt; if (this.scan <= 0) { this.scan = 0.35; const w = this.witness(9, o); if (w) { g.people.say(w, THIEF[w.key % THIEF.length], 4); w.talkT = 5; g.minds.event(w, 'trespass', { victim: this.owner(o) }); this.alarm(o, 13, w); } } }
     if (!inside && !T.hunt) { this.tres = null; return; }
-    if (T.hunt) { T.hunt -= dt; const far = T.o.rect.dist(g.player.x, g.player.z); if (!inside && far > (T.street ? 34 : 16)) { this.crime(T.o, T.street ? 'Угрожал людям, скрылся от стражи' : T.theft ? 'Замечен за кражей, скрылся от стражи' : 'Замечен в чужом доме, скрылся от стражи'); g.ui.toast('Вы ушли от стражи, но случай записан', 'bad'); this.grudge[this.key(T.o)] = this.T + 1440 * 2; this.tres = null; return; } if (T.hunt <= 0) { this.tres = null; if (inside || far < (T.street ? 30 : 12)) this.caught(T.o, T.theft); else this.crime(T.o, T.street ? 'Угрожал людям' : T.theft ? 'Замечен за кражей' : 'Замечен в чужом доме'); } }
+    const C = g.ui.chat; /* хозяин ещё слушает объяснения — стража ждёт */ if (T.hunt) { if (inside && !T.theft && C.on && C.p && C.p.home?.o === T.o && C.p.act !== 'sleep') T.hunt = Math.max(T.hunt, 3); T.hunt -= dt; const far = T.o.rect.dist(g.player.x, g.player.z); if (!inside && far > (T.street ? 34 : 16)) { this.crime(T.o, T.street ? 'Угрожал людям, скрылся от стражи' : T.theft ? 'Замечен за кражей, скрылся от стражи' : 'Замечен в чужом доме, скрылся от стражи'); g.ui.toast('Вы ушли от стражи, но случай записан', 'bad'); this.grudge[this.key(T.o)] = this.T + 1440 * 2; this.tres = null; return; } if (T.hunt <= 0) { this.tres = null; if (inside || far < (T.street ? 30 : 12)) this.caught(T.o, T.theft); else this.crime(T.o, T.street ? 'Угрожал людям' : T.theft ? 'Замечен за кражей' : 'Замечен в чужом доме'); } }
     this.seen = T.hunt > 0 ? 2 : 1;
   }
   crime(o, text) { this.count++; this.log.unshift({ day: this.g.clock.day, at: hhmm(this.g.clock.min), date: this.g.clock.date, text: `${text}: ${o.house?.title || o.title || 'дом'}` }); this.log.length = Math.min(this.log.length, 40); this.g.save?.('auto'); }

@@ -16,7 +16,7 @@ export const DEED = {
   robbed: { t: '', me: 0, all: 0, fly: 1.1, quiet: 1 },
 };
 /** Отношение словом. */
-export const bondWord = (r) => (r <= -60 ? 'враг' : r <= -25 ? 'недруг' : r < 10 ? 'знакомый' : r < 35 ? 'приятель' : r < 65 ? 'друг' : 'близкий друг');
+export const bondWord = (r, she) => (r <= -60 ? 'враг' : r <= -25 ? 'недруг' : r < 10 ? (she ? 'знакомая' : 'знакомый') : r < 35 ? (she ? 'приятельница' : 'приятель') : r < 65 ? (she ? 'подруга' : 'друг') : she ? 'близкая подруга' : 'близкий друг');
 
 export class Minds {
   constructor(g) { this.g = g; this.load(null); }

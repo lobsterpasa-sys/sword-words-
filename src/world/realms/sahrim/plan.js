@@ -69,13 +69,13 @@ export class ShafranPlan extends RealmPlan {
     { const [x, z] = pol(126, 334); this.pen = new Rect(x, z, 9, 6, inn(334)); H(x, z, 9.6, 6.8, inn(334)); } this.groves = [[126, 113, 11.5, 7.4], [126.4, 146, 11, 7.2], [126, 192, 11.5, 7.2], [127, 247, 9.5, 6.6], [126.5, 60, 9.5, 7]].map(([q, a, hx, hz]) => { const [x, z] = pol(q, a); H(x, z, hx, hz, inn(a)); return new Rect(x, z, hx, hz, inn(a)); });
   }
   housesPlan(r) {
-    const zone = (x, z) => { const [d, a] = this.polar(x, z); return d < 56 ? 'core' : d < 72 ? (a < 90 || a > 290 ? 'core' : 'mid') : d < 96 ? 'mid' : 'edge'; }, row = (s, side, o = {}) => this.row(s.p, side, s.hw, zone, s.name, { rng: r, drop: 1.0, gap: [0.12, 0.6], near: [0.05, 0.34], air: 0.13, airGap: [1.6, 3.4], wall: 7, ...o });
+    const zone = (x, z) => { const [d, a] = this.polar(x, z); return d < 56 ? 'core' : d < 72 ? (a < 90 || a > 290 ? 'core' : 'mid') : d < 96 ? 'mid' : 'edge'; }, row = (s, side, o = {}) => this.row(s.p, side, s.hw, zone, s.name, { rng: r, drop: 1.0, gap: [0.12, 0.6], near: [0.07, 0.3], air: 0.13, airGap: [1.6, 3.4], wall: 7, pad: 0.05, inc: 0.3, ...o });
     row(this.lotus, -1, { size: (g) => [g.range(7.4, 9), g.range(8.2, 9)], air: 0.4, airGap: [2, 5] });
     for (const s of this.A) { row(s, -1); row(s, 1, { size: (g) => [g.range(6.6, 8.2), g.range(7, 7.9)] }); } for (const s of this.B) { row(s, 1, { size: (g) => [g.range(6.4, 8.2), g.range(7, 7.8)] }); row(s, -1); } for (const s of this.C) { row(s, 1, { air: 0.3, airGap: [2, 6] }); row(s, -1, { air: 0.34, airGap: [2, 7], wall: 9 }); }
     for (const s of this.streets) if (s.name === 'Храмовый проход' || s.name === 'Проход Переписчиков' || s.name === 'Садовый проход') for (const e of [1, -1]) row(s, e, { air: 0.4, airGap: [2, 6] });
     for (const s of this.lanes) for (const e of [1, -1]) row(s, e, { size: (g) => [g.range(5.6, 7), g.range(6, 7.2)], gap: [0.05, 0.3], air: 0.3 });
     // второй проход: узкие домики в оставшихся просветах, чтобы кварталы стояли плотно
-    const slim = { size: (g) => [g.range(5.2, 6.1), g.range(5.8, 6.6)], gap: [0.05, 0.5], near: [0.04, 0.2], air: 0.1, airGap: [1.6, 3.6] }; for (const L of [this.A, this.B, this.lanes, this.C]) for (const s of L) for (const e of [1, -1]) row(s, e, slim); for (const s of this.streets) if (/Храмовый|Переписчиков|Садовый/.test(s.name)) for (const e of [1, -1]) row(s, e, slim);
+    const slim = { size: (g) => [g.range(5.2, 6.1), g.range(5.8, 6.6)], gap: [0.05, 0.5], near: [0.07, 0.2], air: 0.06, airGap: [1.6, 3] }; for (const L of [this.A, this.B, this.lanes, this.C]) for (const s of L) for (const e of [1, -1]) row(s, e, slim); for (const s of this.streets) if (/Храмовый|Переписчиков|Садовый/.test(s.name)) for (const e of [1, -1]) row(s, e, slim);
   }
   specials() {
     const sp = (id, o) => this.special(id, { shutters: false, boxes: false, vine: false, balcony: false, lattice: true, dye: false, ...o }), W = { low: 'adobe', high: 'adobe', plaster: '#dcc090', stone: '#cfb184', reveal: ['mosaic', '#2b8f96'], roofKind: 'flat', parapet: 0.9, steps: true, horns: true, arches: () => 'point' };

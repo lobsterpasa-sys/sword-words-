@@ -62,7 +62,7 @@ export class RealmPlan extends PlanBase {
     const g = o.rng || this.rng, L = path.len; let s = o.from ?? 0; const end = (o.to ?? L) - 4.5;
     while (s < end) {
       const [w, d] = (o.size || this.D.size)(g, zone), q = path.at(s + w / 2), nx = -q.dz * side, nz = q.dx * side, set = hw + g.range(...(o.gap || [0.55, 1.3]));
-      if (this.put(q.x + nx * (set + d / 2), q.z + nz * (set + d / 2), w, d, Math.atan2(-nx, -nz), typeof zone === 'function' ? zone(q.x, q.z) : zone, name, o)) s += w + (g.chance(o.air ?? 0.24) ? g.range(...(o.airGap || [1.8, 4])) : g.range(...(o.near || [0.5, 1.4]))); else s += 1.0;
+      if (this.put(q.x + nx * (set + d / 2), q.z + nz * (set + d / 2), w, d, Math.atan2(-nx, -nz), typeof zone === 'function' ? zone(q.x, q.z) : zone, name, o)) s += w + (g.chance(o.air ?? 0.24) ? g.range(...(o.airGap || [1.8, 4])) : g.range(...(o.near || [0.5, 1.4]))); else s += o.inc ?? 1.0;
     }
   }
   /** Общественный дом из того же набора, что и жилые. */

@@ -1,4 +1,4 @@
-import { Geom, mixc, tint } from '../engine/geom.js';
+import { Geom, icosphere, mixc, tint } from '../engine/geom.js';
 import { RNG } from '../core/rng.js';
 import { TAU, lerp } from '../core/math.js';
 
@@ -45,6 +45,22 @@ function crown(g, balls, det, low, high, rng, sway = 90, jit = 0.09) {
     g.blob(b[0], b[1], b[2], r, ry, r, det, jit, rng, { aoFn: (Y) => 0.5 + 0.5 * Math.min(1, Math.max(0, (Y * 0.5 + 0.5) * 0.6 + k * 0.62)) });
   }
 }
+
+/** Листва великанов: клубы L [x, y, z, rx, ry, k0, k1, подробность], смятые волнами. В складках между клубами темно, нормали тянутся от середины кроны yc. */
+function foliage(g, L, lo, hi, r, yc, cut = 0) {
+  L.forEach(([x, y, z, rx, ry, k0, k1, det], c) => {
+    const I = icosphere(Math.max(0, det - cut)), n = I.v.length / 3, P = new Float32Array(n * 3), N = new Float32Array(n * 3), q0 = new RNG(c * 131 + 7), W = [2.0, 3.6, 6.2].map((f, i) => [q0.range(-1, 1) * f, q0.range(-1, 1) * f, q0.range(-1, 1) * f, q0.next() * 6, [0.13, 0.1, 0.075][i]]);
+    for (let i = 0; i < n; i++) { const X = I.v[i * 3], Y = I.v[i * 3 + 1], Z = I.v[i * 3 + 2]; let k = 1; for (const w of W) k += w[4] * Math.sin(w[0] * X + w[1] * Y + w[2] * Z + w[3]); P[i * 3] = x + X * rx * k; P[i * 3 + 1] = y + Y * ry * k * (Y < 0 ? 0.72 : 1); P[i * 3 + 2] = z + Z * rx * k; }
+    for (let i = 0; i < I.f.length; i += 3) { const a = I.f[i] * 3, b = I.f[i + 1] * 3, e = I.f[i + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[e] - P[a], vy = P[e + 1] - P[a + 1], vz = P[e + 2] - P[a + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; for (const q of [a, b, e]) { N[q] += nx; N[q + 1] += ny; N[q + 2] += nz; } }
+    const s = g.n, rnd = Math.floor(q0.next() * 255), tone = q0.range(-0.16, 0.16); for (let i = 0; i < n; i++) {
+      const q = i * 3, px = P[q], py = P[q + 1], pz = P[q + 2], t = Math.min(1, Math.max(0, I.v[q + 1] * 0.5 + 0.5)); let ao = 0.5 + 0.5 * Math.min(1, t * 0.7 + lerp(k0, k1, 0.5) * 0.45); L.forEach((o, e) => { if (e === c) return; const d = Math.hypot((px - o[0]) / o[3], (py - o[1]) / o[4], (pz - o[2]) / o[3]) - 1, f = 1 - (d + 0.06) / 0.34; if (f > 0) ao *= 1 - 0.55 * Math.min(1, f); });
+      let l = Math.hypot(N[q], N[q + 1], N[q + 2]) || 1, nx = N[q] / l, ny = N[q + 1] / l, nz = N[q + 2] / l; l = Math.hypot(px, (py - yc) * 1.2, pz) || 1; nx += px / l * 0.55; ny += (py - yc) * 1.2 / l * 0.55; nz += pz / l * 0.55; leaf(g, mixc(lo, hi, Math.min(1, Math.max(0, lerp(k0, k1, t) + tone))), 68, rnd); g.vert(px, py, pz, nx, ny, nz, px + pz * 0.5, py + pz * 0.6, Math.max(0.2, ao));
+    }
+    for (let i = 0; i < I.f.length; i += 3) g.tri3(s + I.f[i], s + I.f[i + 1], s + I.f[i + 2]);
+  }); void r;
+}
+/** Венок клубов: n штук по кругу R на высоте y. */
+const wreath = (L, r, n, R, y, rx, ry, dy, k0, k1, ph, det = 2, w = 0.2) => { for (let i = 0; i < n; i++) { const a = (i + ph) / n * TAU + r.range(-w, w), d = R * r.range(0.88, 1.1), q = r.range(0.84, 1.18); L.push([Math.sin(a) * d, y + r.range(-dy, dy), Math.cos(a) * d, rx * q, ry * q, k0, k1, det]); } };
 
 export const SPECIES = {
   oak: { variants: 2, trunk: 0.38, h: 8.5, build(g, lod, v) {
@@ -272,6 +288,19 @@ SPECIES.vine = { variants: 2, trunk: 0, h: 1.6, build(g, lod, v) { // куст �
   const B = []; for (let i = 0; i < (lod === 2 ? 2 : 5); i++) B.push([lod === 2 ? (i - 0.5) * 0.7 : (i - 2) * 0.32, 1.08 + r.range(-0.16, 0.22), r.range(-0.08, 0.08), r.range(0.26, 0.36) * (lod === 2 ? 1.25 : 1), 0.34]); crown(g, B, [1, 0, 0][lod], '#54742c', '#9ab44c', r, 90, 0.18); if (lod < 2) for (let i = 0; i < (lod ? 5 : 11); i++) { const x = r.range(-0.62, 0.62), y = r.range(0.66, 0.98), z = r.sign() * r.range(0.12, 0.24); bloom(g, v ? '#c2cf62' : i % 3 ? '#4b2c56' : '#63406e', 80); g.blob(x, y, z, 0.055, 0.1, 0.055, 0, 0, r); }
 } };
 
+// ---------- великаны Тирнвальда: только крона, стволы строит город ----------
+SPECIES.giant = { variants: 3, trunk: 0, h: 38, build(g, lod, v) {
+  const r = new RNG(2100 + v), lo = ['#34521f', '#3c5c24', '#314e26'][v], hi = ['#86a03f', '#98a844', '#7d9848'][v], y0 = 18.6, L = [];
+  if (lod === 2) { wreath(L, r, 7, 8.4, 22.4, 5.4, 4.2, 0.9, 0.02, 0.6, 0, 1); wreath(L, r, 5, 6.2, 28.4, 5.2, 4.4, 0.8, 0.25, 0.85, 0.4, 1); wreath(L, r, 2, 2.4, 33.4, 4.6, 3.9, 0.4, 0.55, 1, 0.1, 1); foliage(g, L, lo, hi, r, 25); return; }
+  wreath(L, r, 9, 9.2, y0 + 3.0, 3.9, 2.9, 1.2, 0, 0.5, 0); wreath(L, r, 8, 8.0, y0 + 7.4, 4.1, 3.3, 1.2, 0.15, 0.7, 0.5); wreath(L, r, 6, 5.6, y0 + 11.8, 4.0, 3.4, 1, 0.35, 0.9, 0.2); wreath(L, r, 3, 2.6, y0 + 15.6, 3.5, 3.1, 0.6, 0.6, 1, 0.6); L.push([0, y0 + 6.4, 0, 6, 5.4, 0, 0.3, 1]);
+  wreath(L, r, 13, 12.4, y0 + 3.0, 2.1, 1.6, 2.4, 0.05, 0.6, 0.3, 1); wreath(L, r, 9, 10.6, y0 + 9.4, 1.9, 1.5, 1.6, 0.25, 0.85, 0.1, 1); wreath(L, r, 5, 6.6, y0 + 14.6, 1.7, 1.4, 1, 0.5, 1, 0.4, 1); foliage(g, L, lo, hi, r, y0 + 6, lod);
+} };
+SPECIES.kingoak = { variants: 1, trunk: 0, h: 62, build(g, lod) {
+  const r = new RNG(2200), lo = '#304d1d', hi = '#8da33c', L = [];
+  if (lod === 2) { wreath(L, r, 11, 23, 34, 7.6, 5, 1.5, 0, 0.5, 0, 1); wreath(L, r, 9, 17.4, 41.4, 7.4, 5.6, 1.2, 0.2, 0.75, 0.4, 1); wreath(L, r, 6, 10, 48, 7.2, 5.6, 1, 0.45, 0.95, 0.2, 1); L.push([0, 53, 0, 6, 4.8, 0.7, 1, 1]); foliage(g, L, lo, hi, r, 38); return; }
+  wreath(L, r, 16, 24.6, 33, 5.8, 3.9, 1.8, 0, 0.45, 0, 2, 0.12); wreath(L, r, 9, 13.6, 34.4, 7, 4.6, 1, 0, 0.3, 0.5); wreath(L, r, 14, 21.6, 38.8, 5.8, 4.2, 1.6, 0.15, 0.6, 0.5, 2, 0.12); wreath(L, r, 11, 16.6, 44.4, 5.8, 4.6, 1.5, 0.3, 0.8, 0.2); wreath(L, r, 8, 10.6, 49.4, 5.6, 4.5, 1.1, 0.5, 0.92, 0.5); wreath(L, r, 4, 4.4, 53.4, 5, 4, 0.8, 0.65, 1, 0.3); L.push([0, 45, 0, 12, 8, 0.1, 0.5, 1]);
+  wreath(L, r, 24, 30, 33.4, 3, 2.1, 2.6, 0.05, 0.6, 0.2, 1, 0.1); wreath(L, r, 16, 25.4, 41.6, 2.7, 2.1, 2.2, 0.25, 0.8, 0.5, 1, 0.12); wreath(L, r, 10, 16.4, 49.6, 2.5, 2, 1.6, 0.5, 1, 0.1, 1); foliage(g, L, lo, hi, r, 36, lod);
+} };
 export function buildSpecies(name, lod, v) {
   const g = new Geom(lod ? 256 : 1024);
   SPECIES[name].build(g, lod, v);

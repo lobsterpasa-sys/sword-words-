@@ -13,6 +13,7 @@ const NAMES = Object.keys(SPECIES);
 const SID = Object.fromEntries(NAMES.map((n, i) => [n, i]));
 // мелочь видно только рядом
 const SMALL = { fern: .35, mushroom: .16, reeds: .6, lily: .5, cabbage: .5, flower0: .3, flower1: .3, flower2: .3, flower3: .3, lupin: .35, stump: .4, log: .55, bush: .8, rock: .9, cactus: 1, agave: .5, vine: .62, oleander: .85 };
+const BIG = new Set(['giant', 'kingoak']); // великаны Тирнвальда: видны всегда, детализация — по своим расстояниям
 const DECID = new Set(['oak', 'birch', 'poplar', 'linden', 'apple', 'willow', 'bush', 'vine']), SUMMER = new Set(['flower0', 'flower1', 'flower2', 'flower3', 'lupin', 'cabbage', 'mushroom', 'lily']);
 
 const PLANT_V = /* glsl */`
@@ -52,9 +53,11 @@ void main(){
     uv *= 0.72; gx *= 0.72; gy *= 0.72;
   }
   vec4 t = textureGrad(uTex, vec3(uv, vMat.x), gx, gy);
+  bool big = isLeaf && abs(vMat.z - 68.0) < 0.5; vec4 t2 = t; float farK = 0.0; // великаны: второй, крупный узор листвы виден издалека
+  if (big) { t2 = textureGrad(uTex, vec3(uv * 0.21, vMat.x), gx * 0.21, gy * 0.21); farK = smoothstep(22.0, 80.0, dist); if (dist < 480.0) { float e = abs(dot(S, V)); if (e < 0.5 && mix(t.a, t2.a, farK) < 0.62 - e * 1.15) discard; } }
   #ifdef NMAP
     // рваный край кроны из листьев вместо гладкого силуэта
-    if (isLeaf && dist < 90.0 && vMat.z > 65.0) { float e = abs(dot(S, V)); if (e < 0.42 && t.a < mix(0.1, 0.66, smoothstep(3.0, 13.0, dist)) - e * 1.1) discard; /* вблизи край ровнее: без висящих в воздухе лоскутков */ }
+    if (isLeaf && !big && dist < 90.0 && vMat.z > 65.0) { float e = abs(dot(S, V)); if (e < 0.42 && t.a < mix(0.1, 0.66, smoothstep(3.0, 13.0, dist)) - e * 1.1) discard; /* вблизи край ровнее: без висящих в воздухе лоскутков */ }
   #endif
   vec3 N = normalize(mix(S, F, isLeaf ? 0.3 : kind < 0.5 ? 0.5 : 0.7));
   vec3 alb = toLin(vCol.rgb);
@@ -70,6 +73,7 @@ void main(){
       alb = mix(alb, vec3(0.6, 0.65, 0.74) * (0.5 + t.b * 0.9) * (0.45 + 0.55 * vCol.a) * (0.92 + 0.16 * vInf.y), uSnow * (0.84 + 0.12 * vInf.y)); // зимой кроны в инее
       if (vInf.w > 1.5) alb = mix(alb, vec3(0.86, 0.66, 0.7) * (0.5 + t.b), uSpring * smoothstep(0.35, 0.6, t.a + r * 0.3));
     }
+    if (big) alb *= mix(0.62, 1.42, smoothstep(0.12, 0.8, t2.b)) * mix(1.0, 0.8 + 0.35 * t2.a, farK);
     s.trans = 0.42; s.ao = mix(1.0, vCol.a, 0.85) * mix(1.0, 0.72 + 0.28 * t.a, near);
   }
   float sn = uSnow * smoothstep(0.1, 0.6, N.y + (t.a - 0.5) * 0.4) * (kind > 1.5 ? 0.0 : 1.0);
@@ -169,7 +173,7 @@ export class Flora {
     this.geo = geo; this.city = city; this.scene = scene;
     this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; scene.add(this.group);
     this.chunks = new Map(); this.gchunks = new Map(); this.queue = []; this.gqueue = [];
-    this.extra = new Map(); // деревья, посаженные городом: ключ куска → [{s,x,y,z,scale,yaw}]
+    this.big = []; this.extra = new Map(); // деревья, посаженные городом: ключ куска → [{s,x,y,z,scale,yaw}]
     this.spring = { value: 0 };
     const uni = { uLeafMin: { value: 0 }, uSpring: this.spring };
     this.mat = worldMaterial({ name: 'plant', vert: PLANT_V, frag: PLANT_F, uniforms: uni, shadowSide: THREE.DoubleSide });
@@ -201,6 +205,7 @@ export class Flora {
     return p;
   }
   addTree(name, x, y, z, scale, yaw = 0, variant = 0) {
+    if (BIG.has(name)) { this.big.push({ s: SID[name], v: variant, d: 0, a: new Float32Array([x, y, z, scale, yaw, hash01(x * 11 | 0, z * 11 | 0), hash01(x * 7 | 0, z * 7 | 0, 5), 1]) }); return; }
     const k = Math.floor(x / TC) + ':' + Math.floor(z / TC);
     let l = this.extra.get(k); if (!l) this.extra.set(k, l = []);
     l.push({ name, x, y, z, scale, yaw, variant });
@@ -394,7 +399,7 @@ export class Flora {
   collect(cam, x, z, yaw, py) {
     this.lx = x; this.lz = z; this.lyaw = yaw; this.lp = py; this.dirty = this.gdirty = false;
     // расширенная пирамида видимости: с запасом на поворот до следующей пересборки
-    const c = this.cc; c.fov = Math.min(150, cam.fov * 1.25 + 14); c.aspect = cam.aspect * 1.15; c.near = 0.1; c.far = this.R + 200; c.updateProjectionMatrix();
+    const c = this.cc; c.fov = Math.min(150, cam.fov * 1.25 + 14); c.aspect = cam.aspect * 1.15; c.near = 0.1; c.far = this.big.length ? 2600 : this.R + 200; c.updateProjectionMatrix();
     c.position.copy(cam.position); c.quaternion.copy(cam.quaternion); c.updateMatrixWorld();
     this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
     for (const p of this.pools.values()) p.begin();
@@ -424,6 +429,10 @@ export class Flora {
         if (lo > R1) { if (hi < R) this.pool(l.s, l.v, 2).block(l.a, 0, l.n); else { const p = this.pool(l.s, l.v, 2); for (let i = 0; i < l.n; i++) if (Math.hypot(l.a[i * ST] - x, l.a[i * ST + 2] - z) < R) p.one(l.a, i); } } else if (lo > R0 && hi < R1) this.pool(l.s, l.v, 1).block(l.a, 0, l.n);
         else for (let i = 0; i < l.n; i++) { const dd = Math.hypot(l.a[i * ST] - x, l.a[i * ST + 2] - z); this.pool(l.s, l.v, dd < R0 ? 0 : dd < R1 ? 1 : 2).one(l.a, i); }
       }
+    }
+    if (this.big.length) { // великаны: сначала ближние, они отбрасывают тень
+      for (const b of this.big) b.d = Math.hypot(b.a[0] - x, b.a[2] - z); this.big.sort((a, b) => a.d - b.d); const Q0 = R0 * 2.3, Q1 = R0 * 7;
+      for (const b of this.big) { const h = SPECIES[NAMES[b.s]].h * b.a[3]; if (b.d > 2400) break; s.center.set(b.a[0], b.a[1] + h * 0.62, b.a[2]); s.radius = h * 0.66; if (b.d > h && !this.fr.intersectsSphere(s)) continue; const p = this.pool(b.s, b.v, b.d < Q0 ? 0 : b.d < Q1 ? 1 : 2); p.one(b.a, 0); if (b.d < 92) p.s0 = p.n; if (b.d < 185) p.s1 = p.n; }
     }
     for (const p of this.pools.values()) p.end();
     const near = this.GR * 0.42;

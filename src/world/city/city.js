@@ -35,7 +35,7 @@ export class City {
     yield [0.02, 'Мостим улицы'];
     yield* this.paintGround();
     let n = 0; const H = plan.houses;
-    for (const h of H) { buildHouse(h, plan, this.sinks(h.rect.x, h.rect.z), env); this.addHouse(h); if (++n % 6 === 0) yield [0.1 + 0.4 * n / H.length, 'Ставим дома']; }
+    for (const h of H) { buildHouse(h, plan, this.sinks(h.rect.x, h.rect.z), h.gy ? { ...env, gy: h.gy } : env); this.addHouse(h); if (++n % 6 === 0) yield [0.1 + 0.4 * n / H.length, 'Ставим дома']; }
     yield* this.realm.build(env);
     yield [0.86, 'Зажигаем фонари'];
     this.bakeLight(); yield [0.9, 'Наводим красоту'];
@@ -66,7 +66,7 @@ export class City {
     if (plan.graveyard) { const R = plan.graveyard, r = 15; put(R.x - r, R.z - r, R.x + r, R.z + r, (x, z, k) => { const u = R.lx(x, z), v = R.lz(x, z); if (Math.abs(u) < 0.9 && v > -R.hz + 3.8 && v < R.hz + 3) mx(k, 1, 0.8); if (Math.abs(u) < 1.9 && Math.abs(v + R.hz - 2.3) < 1.7) occ[k] = 1; }); }
     yield [0.07, 'Мостим улицы'];
     for (const s of plan.ways) {
-      const p = s.p.p, ch = { dirt: 1, flag: 2 }[s.kind] || 0; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], R = s.hw + 1.6; put(Math.min(a[0], b[0]) - R, Math.min(a[1], b[1]) - R, Math.max(a[0], b[0]) + R, Math.max(a[1], b[1]) + R, (x, z, k) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = sat(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) - s.hw; mx(k, ch, 0.5 - d * 0.75); if (d > -0.4) mx(k, 1, 0.8 - Math.max(0, d) * 0.55); }); }
+      const p = s.p.p, ch = { dirt: 1, flag: 2 }[s.kind] || 0; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], R = s.hw + 1.6; put(Math.min(a[0], b[0]) - R, Math.min(a[1], b[1]) - R, Math.max(a[0], b[0]) + R, Math.max(a[1], b[1]) + R, (x, z, k) => { if (s.gap?.(x, z)) return; const dx = b[0] - a[0], dz = b[1] - a[1], t = sat(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) - s.hw; mx(k, ch, 0.5 - d * 0.75); if (d > -0.4) mx(k, 1, 0.8 - Math.max(0, d) * 0.55); }); }
     }
     // просёлки за стенами
     for (const rd of geo.roads) { const q = rd.pts; for (let i = 1; i < q.length; i++) { const ax = q[i - 1][0] - this.ox, az = q[i - 1][1] - this.oz, bx = q[i][0] - this.ox, bz = q[i][1] - this.oz, hw = rd.w - 0.4, R = hw + 2; if (Math.min(ax, bx) > HALF || Math.max(ax, bx) < -HALF || Math.min(az, bz) > HALF || Math.max(az, bz) < -HALF) continue; put(Math.min(ax, bx) - R, Math.min(az, bz) - R, Math.max(ax, bx) + R, Math.max(az, bz) + R, (x, z, k) => { const dx = bx - ax, dz = bz - az, t = sat(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)), d = Math.hypot(x - ax - dx * t, z - az - dz * t) - hw; const e = HALF - Math.max(Math.abs(x), Math.abs(z)); mx(k, 1, (0.86 - Math.max(0, d + 0.5) * 0.42) * sat(e / 6)); }); } }
@@ -92,7 +92,7 @@ export class City {
     const N = LM, px = 2 * HALF / N, F = [new Float32Array(N * N), new Float32Array(N * N), new Float32Array(N * N)];
     const splat = (c, x, z, r, k) => { const i0 = Math.max(0, Math.floor((x - r + HALF) / px)), i1 = Math.min(N - 1, Math.ceil((x + r + HALF) / px)), j0 = Math.max(0, Math.floor((z - r + HALF) / px)), j1 = Math.min(N - 1, Math.ceil((z + r + HALF) / px)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot((i + 0.5) * px - HALF - x, (j + 0.5) * px - HALF - z) / r; if (d < 1) { const v = 1 - d * d; F[c][j * N + i] += k * v * v / (1 + d * d * 5); } } };
     for (const l of this.plan.lamps) splat(0, l.x + Math.sin(l.yaw) * (l.square ? 0 : 0.46), l.z + Math.cos(l.yaw) * (l.square ? 0 : 0.46), l.square ? 13 : 11, 0.62);
-    for (const l of this.lights) { if (l.win) { const h = l.y - this.plan.gy(l.x, l.z); splat(1, l.x + l.nx * 1.3, l.z + l.nz * 1.3, 4.6, 0.3 * l.k * (h > 3.4 ? 0.45 : 1)); } else if (l.fire) splat(2, l.x, l.z, l.r || 9, l.k || 0.6); }
+    for (const l of this.lights) { if (l.win) { const h = l.y - this.plan.gy(l.x, l.z); splat(1, l.x + l.nx * 1.3, l.z + l.nz * 1.3, 4.6, 0.3 * l.k * (h > 7.5 ? 0 : h > 3.4 ? 0.45 : 1)); } else if (l.fire) { const h = l.y - this.plan.gy(l.x, l.z); if (h < 7.5) splat(2, l.x, l.z, l.r || 9, l.k || 0.6); } }
     const D = new Uint8Array(N * N * 4); for (let i = 0; i < N * N; i++) for (let c = 0; c < 3; c++) D[i * 4 + c] = Math.round(255 * Math.sqrt(Math.min(1, F[c][i])));
     const t = new THREE.DataTexture(D, N, N, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; U.uCityLight.value = t;
   }

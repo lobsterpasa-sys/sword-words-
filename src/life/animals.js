@@ -6,7 +6,7 @@ import { beasts, birds, PARTS, QN, QPAR, SPEC, BPIV, PAL, EXTRA } from './beasts
 // Поведение домашней живности: пасутся, гуляют, спят, следят за прохожим, разлетаются от бегущего.
 
 const mats = Array.from({ length: QN }, () => M.id()), ID = M.id();
-const BIRD = { hen: 1, duck: 1, pigeon: 1 }, LIE = { cow: 1, sheep: 1, pig: 1, dog: 1, cat: 1, camel: 1 };
+const BIRD = { hen: 1, duck: 1, pigeon: 1 }, LIE = { cow: 1, sheep: 1, pig: 1, dog: 1, cat: 1, camel: 1, deer: 1 };
 /** Порядок ног: шагом — зад и перёд одной стороны друг за другом, рысцой — крест-накрест. */
 const GAIT = [[0, 0.5, 0.5, 0], [0.25, 0.75, 0, 0.5]];
 export class Animals {
@@ -65,7 +65,7 @@ export class Animals {
       const p = S.piv[b], m = mats[b]; if (b) M.copy(m, mats[QPAR[b]]); M.move(m, p[0], p[1], p[2]);
       if (b === 0) { M.move(m, 0, Math.abs(Math.sin(a.ph * (run ? 2 : 1))) * 0.018 * go * p[1] + br * p[1] * (1 - sit * 0.7) - low, 0); if (sit) M.rx(m, -Q.p * sit); if (lie) { M.rz(m, lie * (a.k % 2 < 1 ? 0.05 : -0.05)); if (soft) M.rx(m, lie * -0.1); } }
       else if (b === 1) { M.ry(m, a.look * 0.5); M.rx(m, S.graze * a.neck + (sit ? Q.neck * sit : 0) + lie * (soft ? 0.45 : 0.2) + Math.sin(a.ph * 2) * 0.035 * go); }
-      else if (b === 2) { M.ry(m, a.look * 0.5); M.rx(m, (a.kind === 'horse' || a.kind === 'cow' ? -0.12 : a.kind === 'camel' ? -0.5 : 0.3) * a.neck + (sit ? Q.head * sit : 0) + Math.sin(t * (a.neck > 0.5 ? 5 : 0.7) + a.k) * 0.05); }
+      else if (b === 2) { M.ry(m, a.look * 0.5); M.rx(m, (a.kind === 'horse' || a.kind === 'cow' ? -0.12 : a.kind === 'camel' ? -0.5 : a.kind === 'deer' ? -0.95 : 0.3) * a.neck + (sit ? Q.head * sit : 0) + Math.sin(t * (a.neck > 0.5 ? 5 : 0.7) + a.k) * 0.05); }
       else if (b === 11) {
         // сидя: хвост ложится на землю и огибает лапы
         if (sit) { const e = a.k % 2 < 1 ? 1 : -1; M.rx(m, Q.p * sit); M.ry(m, -e * 1.3 * sit); M.rx(m, -0.17 * sit); M.rz(m, -e * Math.PI / 2 * sit); }

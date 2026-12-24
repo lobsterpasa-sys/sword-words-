@@ -73,7 +73,7 @@ export class RealmPlan extends PlanBase {
   /** Дворы позади домов. */
   makeYards(rng, kinds = [['garden', 4], ['orchard', 2.4], ['work', 2], ['flowers', 1.5]], deps = [8, 6, 4.5]) {
     for (const h of this.houses) {
-      if (h.special) continue; const r = rng.fork(h.i + 500), R = h.rect; for (const dep of deps) { const w = h.w - 0.4, yard = new Rect(R.wx(0, -R.hz - 0.35 - dep / 2), R.wz(0, -R.hz - 0.35 - dep / 2), w / 2, dep / 2, R.r); if (!this.fits(yard, 0.1, 0.8, 3)) continue; const l = this.level(yard); if (l.hi - l.lo > 1.1) continue; this.yards.push({ rect: yard, h, kind: r.weighted(kinds), seed: r.s }); this.taken.push(yard); h.yard = this.yards.length - 1; break; }
+      if (h.special || h.perch || h.burrow) continue; const r = rng.fork(h.i + 500), R = h.rect; for (const dep of deps) { const w = h.w - 0.4, yard = new Rect(R.wx(0, -R.hz - 0.35 - dep / 2), R.wz(0, -R.hz - 0.35 - dep / 2), w / 2, dep / 2, R.r); if (!this.fits(yard, 0.1, 0.8, 3)) continue; const l = this.level(yard); if (l.hi - l.lo > 1.1) continue; this.yards.push({ rect: yard, h, kind: r.weighted(kinds), seed: r.s }); this.taken.push(yard); h.yard = this.yards.length - 1; break; }
       if (h.yard === undefined) h.backDoor = false;
     }
   }

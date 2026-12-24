@@ -30,7 +30,7 @@ export function houseLayout(h, plan) {
   const chx = -S * (hx - T);
   L.hearth = { x: chx, z: clamp(h.chimZ, -hz + 1.4, hz - 2.2), w: 1.5, d: 0.62, face: S };
   // соседи: глухая сторона без окон
-  const blocked = (lx, lz) => { const x = h.rect.wx(lx, lz), z = h.rect.wz(lx, lz); for (const o of plan.houses) if (o !== h && Math.abs(o.rect.x - x) < 14 && Math.abs(o.rect.z - z) < 14 && o.rect.contains(x, z, 0.1)) return true; return false; };
+  const blocked = (lx, lz) => { const x = h.rect.wx(lx, lz), z = h.rect.wz(lx, lz); for (const o of plan.houses) if (o !== h && Math.abs((o.y ?? 0) - (h.y ?? 0)) < 6 && Math.abs(o.rect.x - x) < 14 && Math.abs(o.rect.z - z) < 14 && o.rect.contains(x, z, 0.1)) return true; return false; };
   L.sideFree = { '-1': !blocked(-hx - 1.1, 0) && !blocked(-hx - 1.1, hz * 0.7) && !blocked(-hx - 1.1, -hz * 0.7), 1: !blocked(hx + 1.1, 0) && !blocked(hx + 1.1, hz * 0.7) && !blocked(hx + 1.1, -hz * 0.7) };
   L.backFree = !blocked(0, -hz - 1.2);
   // двери
@@ -101,7 +101,7 @@ export function buildHouse(h, plan, out, env) {
   // цоколь
   base.mat('rubble', tint(h.stone, 0.9)); base.ao(0.9);
   const ph = kinds[0] === 'stone' ? 0.02 : 0.38, o = 0.055;
-  if (kinds[0] === 'stone') base.box(-hx - o, -depth, -hz - o, hx + o, 0.02, hz + o, 'yY'); else {
+  if (h.foot) h.foot(K, h, L, env); else if (kinds[0] === 'stone') base.box(-hx - o, -depth, -hz - o, hx + o, 0.02, hz + o, 'yY'); else {
     const X = hx + o, Z = hz + o, side = (s, D) => { // передняя и задняя полосы с разрывом под дверь
       const z0 = s > 0 ? hz - 0.1 : -Z, z1 = s > 0 ? Z : 0.1 - hz, k = s > 0 ? 'z' : 'Z'; if (!D) { base.box(-X, 0.02, z0, X, ph, z1, 'yxX' + k); return; }
       const w = D.w / 2 + 0.1; base.box(-X, 0.02, z0, D.x - w, ph, z1, 'yx' + k); base.box(D.x + w, 0.02, z0, X, ph, z1, 'yX' + k);
@@ -175,7 +175,7 @@ function entry(K, h, L, kinds, frame, r, env) {
 /** Плоская или шатровая крыша: дома Сахрима и Лорентии. */
 function otherRoof(K, h, L, zf, r, frame, env) {
   const { hx, hz } = L, { base, near } = K.out, kinds = L.floors.map((f) => (f.k === 0 ? h.low : h.high));
-  if (h.roofKind === 'flat') h.ridge = h.y + flatRoof(K, h, -hx, hx, -hz, zf, L.top, { ph: h.parapet, steps: h.steps, horns: h.horns }); else h.ridge = h.y + hipRoof(K, -hx, hx, -hz, zf, L.top, h.pitch, { layer: h.roof, color: h.roofCol, over: h.eave ?? 0.5, verge: tint(h.beam, 1.1), brackets: true });
+  if (h.roofKind === 'own') { h.ridge = h.y + h.roofFn(K, h, L, zf, r, env); entry(K, h, L, kinds, frame, r, env); return; } if (h.roofKind === 'flat') h.ridge = h.y + flatRoof(K, h, -hx, hx, -hz, zf, L.top, { ph: h.parapet, steps: h.steps, horns: h.horns }); else h.ridge = h.y + hipRoof(K, -hx, hx, -hz, zf, L.top, h.pitch, { layer: h.roof, color: h.roofCol, over: h.eave ?? 0.5, verge: tint(h.beam, 1.1), brackets: true });
   // труба: у шатровой крыши — кирпичная, у плоской — глиняный дымник за парапетом
   const cx = -L.S * (hx - T - 0.3), cz = L.hearth.z, top = h.roofKind === 'flat' ? L.top + 1.15 : Math.max(L.top + 1.2, h.ridge - h.y - 0.1), yb = L.top + 0.02; if (h.roofKind === 'flat') { base.mat('adobe', tint(h.plaster, 0.95)); base.boxc(cx, yb, cz, 0.6, top - yb, 0.6, 'yY'); base.boxc(cx, top, cz, 0.74, 0.12, 0.74); near.mat('plain', '#2a221c'); near.boxc(cx, top + 0.12, cz, 0.36, 0.012, 0.36, 'y'); } else { base.mat('plaster', tint(h.plaster, 0.96)); base.boxc(cx, yb, cz, 0.6, top - yb, 0.72, 'yY'); base.mat('tile', h.roofCol); base.boxc(cx, top, cz, 0.8, 0.1, 0.92); near.mat('metal', '#2a2623', { ao: 0.4 }); near.boxc(cx, top + 0.1, cz, 0.36, 0.012, 0.46, 'y'); }
   K.solid(cx - 0.32, cz - 0.38, cx + 0.32, cz + 0.38, yb, top + 0.1); if (env.smoke) env.smoke.push({ x: h.rect.wx(cx, cz), y: h.y + top + 0.25, z: h.rect.wz(cx, cz), h, rate: r.range(0.4, 0.8) });
@@ -183,7 +183,7 @@ function otherRoof(K, h, L, zf, r, frame, env) {
 }
 
 /** Фахверк: стойки, обвязка, подкосы. Лицевые плоскости — в общей сетке, толщина — вблизи. */
-function timberFrame(base, near0, W, holes, f, color, r, side, h) {
+export function timberFrame(base, near0, W, holes, f, color, r, side, h) {
   const near = near0.fine || near0;
   const { P, L } = W, d = 0.045, y0 = f.y0, y1 = f.y1;
   const slab = (u0, v0, u1, v1) => {
@@ -217,7 +217,7 @@ function timberFrame(base, near0, W, holes, f, color, r, side, h) {
 }
 
 /** Угловые камни. */
-function quoins(base, W, f, h, side) {
+export function quoins(base, W, f, h, side) {
   const { P, L } = W, e = 0.02; base.mat('ashlar', tint(h.stone, 1.13)); void side;
   let i = 0; for (let v = f.y0; v < f.y1 - 0.12; v += 0.36, i++) { const w = i % 2 ? 0.42 : 0.26, t = Math.min(v + 0.33, f.y1); for (const [a, b] of [[-e, w], [L - w, L + e]]) base.quad(P(a, v, e), P(b, v, e), P(b, t, e), P(a, t, e)); }
 }
@@ -268,7 +268,7 @@ function doorway(K, h, L, D, z, s, kind, frame, env) {
   // козырёк на богатых и окраинных домах
   if (h.trim?.door) h.trim.door(K, h, L, D, P, s, env); else if (s > 0 && !h.jetty && h.seed % 3 !== 0) { base.mat(h.roof === 'thatch' ? 'planks' : h.roof, h.roof === 'thatch' ? '#7a5c40' : h.roofCol); const y = D.h + 0.34; base.quad(P(-0.42, y - 0.02, 0.82), P(D.w + 0.42, y - 0.02, 0.82), P(D.w + 0.42, y + 0.44, 0), P(-0.42, y + 0.44, 0)); base.mat('planks', '#5a432f', { ao: 0.55 }); base.quad(P(D.w + 0.42, y - 0.07, 0.82), P(-0.42, y - 0.07, 0.82), P(-0.42, y + 0.38, 0), P(D.w + 0.42, y + 0.38, 0)); near.mat('beam', frame); for (const u of [-0.42, D.w + 0.42]) near.quad2(P(u, y - 0.07, 0.82), P(u, y - 0.02, 0.82), P(u, y + 0.44, 0), P(u, y + 0.38, 0)); boxOn(near, P, -0.44, y - 0.09, D.w + 0.44, y + 0.0, 0.78, 0.86, ''); for (const u of [-0.3, D.w + 0.3]) near.beam(P(u, y - 0.55, 0.03), P(u, y - 0.05, 0.72), 0.08, 0.08, [1, 0, 0]); }
   // ступени: столько, сколько нужно, чтобы от земли до порога можно было дойти
-  base.mat('ashlar', h.sill || '#a69d8e'); const lo = h.lo - h.y - 0.25, G = (o) => env.gy ? Math.min(...[-1, 0, 1].map((q) => env.gy(h.rect.wx(D.x + q, z + o * s), h.rect.wz(D.x + q, z + o * s)))) - h.y : lo; let top = 0, z0 = 0, wide = 0.18;
+  base.mat(h.sillLayer || 'ashlar', h.sill || '#a69d8e'); const lo = h.lo - h.y - 0.25, G = (o) => env.gy ? Math.min(...[-1, 0, 1].map((q) => env.gy(h.rect.wx(D.x + q, z + o * s), h.rect.wz(D.x + q, z + o * s)))) - h.y : lo; let top = 0, z0 = 0, wide = 0.18;
   for (let i = 0; i < 7; i++) { const dep = i ? 0.34 : 0.42, a = z + z0 * s, b = z + (z0 + dep) * s, l = Math.min(lo, G(z0 + dep) - 0.3); base.box(x0 - wide, l, Math.min(a, b), x1 + wide, top, Math.max(a, b), s > 0 ? 'yz' : 'yZ'); K.solid(x0 - wide, Math.min(a, b), x1 + wide, Math.max(a, b), l, top, { floor: true }); z0 += dep; if (top - G(z0 + 0.12) < 0.24) break; top -= 0.17; wide += 0.09; }
   const color = s > 0 ? h.accent : tint(h.beam, 1.3); far.mat('planks', color, { rot: 1 }); far.quad(P(0, 0, -0.08), P(D.w, 0, -0.08), P(D.w, D.h, -0.08), P(0, D.h, -0.08));
   if (env.doors) { const hx = D.x - (D.w / 2) * s; env.doors.push({ x: h.rect.wx(hx, z - 0.13 * s), z: h.rect.wz(hx, z - 0.13 * s), y: h.y, yaw: h.rect.r + (s > 0 ? 0 : Math.PI), w: D.w, h: D.h, color, style: h.rich > 0.6 ? 1 : 0, house: h, back: s < 0, cx: h.rect.wx(D.x, z), cz: h.rect.wz(D.x, z), sw: 1 }); }

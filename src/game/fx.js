@@ -72,14 +72,14 @@ void main(){ float L = length(aV) + 1e-4; vec3 d = aV / L, V = normalize(uCam - 
 /** Светлячки летними ночами: в садах, парке и у реки. */
 export class Fireflies {
   constructor(scene, city) {
-    const N = 160, g = new THREE.InstancedBufferGeometry(), r = new RNG('светлячки'); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const a = new Float32Array(N * 4), b = new Float32Array(N), P = city.plan, spots = [P.park, P.graveyard, ...P.yards.filter((y) => y.kind !== 'work').map((y) => y.rect)].filter(Boolean); let n = 0;
-    if (P.glow) spots.push(...P.glow); for (let i = 0; i < N && spots.length; i++) { const q = i % 4 === 0 && P.park ? P.park : r.pick(spots), x = q.wx(r.range(-q.hx, q.hx), 0), z = q.wz(0, r.range(-q.hz, q.hz)); a.set([x + city.ox, P.gy(x, z) + r.range(0.4, 2.0), z + city.oz, r.next() * 100], i * 4); b[i] = r.next(); n++; }
-    g.setAttribute('aP', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('aS', new THREE.InstancedBufferAttribute(b, 1)); g.instanceCount = n; this.k = { value: 0 };
+    const N = city.plan.flies || 160, g = new THREE.InstancedBufferGeometry(), r = new RNG('светлячки'); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const a = new Float32Array(N * 4), b = new Float32Array(N), P = city.plan, spots = [P.park, P.graveyard, ...P.yards.filter((y) => y.kind !== 'work').map((y) => y.rect)].filter(Boolean); let n = 0;
+    if (P.glow) spots.push(...P.glow); for (let i = 0; i < N && spots.length; i++) { const q = i % 4 === 0 && P.park ? P.park : r.pick(spots), x = q.wx(r.range(-q.hx, q.hx), 0), z = q.wz(0, r.range(-q.hz, q.hz)); a.set([x + city.ox, (q.y ?? P.gy(x, z)) + r.range(0.4, 2.0), z + city.oz, r.next() * 100], i * 4); b[i] = r.next(); n++; }
+    g.setAttribute('aP', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('aS', new THREE.InstancedBufferAttribute(b, 1)); g.instanceCount = n; this.k = { value: 0 }; this.long = !!P.flies; // в лесной стране светлячки живут с весны до осени
     const m = this.mesh = new THREE.Mesh(g, worldMaterial({ name: 'firefly', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uK: this.k }, vert: /* glsl */`
 in vec4 aP; in float aS; uniform float uK; out vec2 vU; out float vA;
 void main(){ float t = uTime * (0.35 + aS * 0.3) + aP.w; vec3 c = aP.xyz + vec3(sin(t) + sin(t * 2.3 + aS) * 0.5, sin(t * 1.7) * 0.4, cos(t * 1.2) + sin(t * 0.7) * 0.6); vec3 V = uCam - c; float L = length(V); V /= L; vec3 r = normalize(cross(vec3(0.0, 1.0, 0.0), V)), u = cross(V, r); vU = position.xy; vA = uK * smoothstep(0.1, 0.6, sin(uTime * (0.8 + aS) + aP.w * 3.0)) * smoothstep(60.0, 30.0, L); gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (c + (r * position.x + u * position.y) * 0.075 - uCam), 1.0); }`, frag: `in vec2 vU; in float vA; void main(){ float d = length(vU); float a = smoothstep(1.0, 0.0, d); outColor = vec4(vec3(0.75, 1.0, 0.28) * (a * a * 0.7 + smoothstep(0.3, 0.1, d) * 2.2) * vA, 1.0); }` })); m.frustumCulled = false; m.renderOrder = 31; m.matrixAutoUpdate = false; scene.add(m);
   }
-  update(clock) { const s = clock.year, k = U.uNight.value * (s < 0.27 || s > 0.9 ? 1 : 0) * (1 - clock.w.rain); this.k.value = k; this.mesh.visible = k > 0.02; }
+  update(clock) { const s = clock.year, k = U.uNight.value * (this.long ? s < 0.5 || s > 0.75 : s < 0.27 || s > 0.9) * (1 - clock.w.rain); this.k.value = k; this.mesh.visible = k > 0.02; }
 }
 
 /** Луч маяка: два полотна света медленно обходят море, ночью и в тумане ярче. */

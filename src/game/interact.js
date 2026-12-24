@@ -4,7 +4,7 @@ import { label } from './items.js';
 
 // Что можно сделать прямо сейчас: ищет лучшую цель перед глазами и выполняет действие.
 
-const PET = { dog: ['Пёс', 'Погладить'], cat: ['Кошка', 'Погладить'], horse: ['Лошадь', 'Погладить'], camel: ['Верблюд', 'Погладить'], cow: ['Корова', 'Погладить'], sheep: ['Овца', 'Погладить'], pig: ['Свинья', 'Почесать за ухом'] };
+const PET = { dog: ['Пёс', 'Погладить'], cat: ['Кошка', 'Погладить'], horse: ['Лошадь', 'Погладить'], camel: ['Верблюд', 'Погладить'], deer: ['Олень', 'Погладить'], cow: ['Корова', 'Погладить'], sheep: ['Овца', 'Погладить'], pig: ['Свинья', 'Почесать за ухом'] };
 
 export class Interact {
   constructor(game) { this.g = game; this.t = 0; this.cur = null; this.fx = 0; this.fy = 0; this.fz = 1; }
@@ -23,7 +23,7 @@ export class Interact {
     }
     c.actsNear(x, z, (a) => { if (Math.abs(a.y - P.y) > 2.6) return; const sit = a.type === 'sit', s = this.score(a.x, a.y + (sit ? 0.05 : 0.1), a.z, a.type === 'view' ? 3.2 : a.R || 2.3, sit ? 0.6 : 0.62, sit ? 0.28 : 0.05); if (s === null || s >= bs) return; if (sit && this.taken(a)) return; if (!this.sees(a.x + (x - a.x) * 0.25, Math.max(a.y + 0.5, P.y + 0.7), a.z + (z - a.z) * 0.25)) return; put(s, { kind: 'act', o: a, key: 'a' + a.x + a.z + a.type }); });
     for (const q of g.people.shown) { if (q.d > 3) continue; const y = q.y + (q.act === 'sleep' ? 0.6 : 1.25 * q.s), s = this.score(q.x, y, q.z, 2.9, 0.42, -0.12); if (s !== null && s < bs && this.sees(q.x, y, q.z)) put(s, { kind: 'man', o: q, key: 'p' + q.i }); }
-    if (g.animals) for (const a of g.animals.list) { if (!PET[a.kind] || Math.abs(a.x - x) > 2.4 || Math.abs(a.z - z) > 2.4) continue; const tall = a.kind === 'horse' ? 1.35 : a.kind === 'camel' ? 1.55 - 0.7 * (a.lie || 0) : a.kind === 'cow' ? 1.05 : 0, s = this.score(a.x, a.y + (tall || 0.35), a.z, tall ? 2.6 : 2.1, 0.55, 0); if (s !== null && s < bs && this.sees(a.x, a.y + 0.6, a.z)) put(s, { kind: 'pet', o: a, key: 'z' + a.id }); }
+    if (g.animals) for (const a of g.animals.list) { if (!PET[a.kind] || Math.abs(a.x - x) > 2.4 || Math.abs(a.z - z) > 2.4) continue; const tall = a.kind === 'horse' ? 1.35 : a.kind === 'camel' ? 1.55 - 0.7 * (a.lie || 0) : a.kind === 'cow' ? 1.05 : a.kind === 'deer' ? 1.1 - 0.4 * (a.lie || 0) : 0, s = this.score(a.x, a.y + (tall || 0.35), a.z, tall ? 2.6 : 2.1, 0.55, 0); if (s !== null && s < bs && this.sees(a.x, a.y + 0.6, a.z)) put(s, { kind: 'pet', o: a, key: 'z' + a.id }); }
     for (const o of g.drops.list) { if (Math.abs(o.x - x) > 2.6 || Math.abs(o.z - z) > 2.6) continue; const s = this.score(o.x, o.y + 0.06, o.z, 2.7, 0.3, -0.05); if (s !== null && s < bs && this.sees(o.x + (x - o.x) * 0.1, o.y + 0.16, o.z + (z - o.z) * 0.1)) put(s, { kind: 'drop', o, key: 'l' + o.id + o.s.n }); }
     for (const G of c.gates) { if (G.a > 0.6 || G.hold > 0 || Math.abs(G.y - P.y) > 3 || Math.hypot(G.x - x, G.z - z) > 10) continue; const s = this.score(G.x, G.y + 1.6, G.z, 9, 0.85, 1.2); put(s, { kind: 'gate', o: G, key: 'g' + G.id }); }
     return best && this.describe(best);

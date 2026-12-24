@@ -193,9 +193,18 @@ export const TIR = {
   stream: [[196, -226], [150, -168], [112, -116], [90, -62], [80, -8], [54, 44], [6, 78], [-46, 98], [-96, 132], [-150, 186], [-206, 236]],
   // великаны: x, z, размер
   giants: [[-47, -36, 1.05], [-70, 8, 0.96], [-42, 47, 1.0], [38, -62, 1.02], [2, -84, 0.98], [52, 6, 0.92], [-96, -52, 1.0], [-104, 48, 0.94], [92, -106, 1.0], [118, -34, 1.05], [104, 40, 0.98], [58, 92, 1.0], [8, 122, 1.02], [-58, -108, 0.95]],
+  // норные дома в склоне холма: угол, ширина, глубина; пол вырезан вровень с порогом
+  spa: [130.4, 22, 5.2], burrows: [[288, 6.4, 6.0], [306, 6.0, 5.8], [324, 6.6, 6.2], [342, 6.0, 5.8], [2, 6.4, 6.0], [58, 6.2, 5.8], [82, 6.4, 6.0], [168, 6.0, 5.8], [196, 6.4, 6.0], [214, 6.2, 5.8], [232, 6.6, 6.2], [250, 6.0, 5.8]],
 };
+/** Земля Листенхольма без вырезов под норные дома. */
+function forestGround(geo, S, x, z) {
+  const n = geo.nMisc.n((x + S.x) * 0.017, (z + S.z) * 0.017), m = geo.nMisc.n((x + S.x) * 0.05 + 7, (z + S.z) * 0.05), r = Math.hypot(x, z), H = TIR.hill; let h = S.base + 1.1 * n + 0.3 * m + 1.4 * smooth(120, 220, r);
+  h = lerp(S.base + H[4] + 0.12 * m, h, smooth(H[2], H[3], r + 2.4 * m)); h = carve(S, x, z, h);
+  const e = streamEdge(S.stream, x, z); if (e < 34) h = Math.min(h, e < 0 ? Math.max(-1.7, e * 0.55) - 0.05 : e * (0.46 + e * 0.02)); const T = TIR.spa, d = Math.hypot(x - T[0], z - T[1]); if (d < T[2] + 3) h = d < T[2] + 0.2 ? lerp(S.base - 1.76, S.base - 0.3, smooth(T[2] - 1.7, T[2] + 0.2, d)) : lerp(S.base - 0.3, h, smooth(T[2] + 0.2, T[2] + 3, d)); return h;
+}
+const cuts = (geo, S) => TIR.burrows.map(([a, w, d]) => { const t = a * Math.PI / 180, s = Math.sin(t), c = -Math.cos(t), r = 45.6 - d / 2; return { x: s * r, z: c * r, s, c, hx: w / 2 + 1.1, hz: d / 2 + 1.1, y: forestGround(geo, S, s * 46.6, c * 46.6) - 0.04 }; });
 const tirnwald = {
-  bare: (s, u, v, r) => Math.hypot(u, v) < 154 + r || streamEdge(s.stream, u, v) < 1 + r,
+  bare: (s, u, v, r) => Math.hypot(u, v) < 157 + r || streamEdge(s.stream, u, v) < 1 + r,
   site(geo, rng) {
     const [ax, az] = geo.anchors[2]; let best = null;
     for (let i = 0; i < 260; i++) {
@@ -213,9 +222,7 @@ const tirnwald = {
     S.exit = [[-152, 4], [-186, 6], [-250, 10]];
   },
   ground(geo, S, x, z) {
-    const n = geo.nMisc.n((x + S.x) * 0.017, (z + S.z) * 0.017), m = geo.nMisc.n((x + S.x) * 0.05 + 7, (z + S.z) * 0.05), r = Math.hypot(x, z), H = TIR.hill; let h = S.base + 1.1 * n + 0.3 * m + 1.4 * smooth(120, 220, r);
-    h = lerp(S.base + H[4] + 0.12 * m, h, smooth(H[2], H[3], r + 2.4 * m)); h = carve(S, x, z, h);
-    const e = streamEdge(S.stream, x, z); if (e < 34) h = Math.min(h, e < 0 ? Math.max(-1.7, e * 0.55) - 0.05 : e * (0.46 + e * 0.02)); return h;
+    let h = forestGround(geo, S, x, z); const r2 = x * x + z * z; if (r2 > 1150 && r2 < 2500) for (const c of (S.cuts ||= cuts(geo, S))) { const u = Math.abs((x - c.x) * c.c - (z - c.z) * c.s) - c.hx, v = Math.abs((x - c.x) * c.s + (z - c.z) * c.c) - c.hz; if (u > 2.4 || v > 2.4) continue; const d = Math.hypot(Math.max(0, u), Math.max(0, v)); if (d < 2.4) h = lerp(c.y, h, smooth(0.1, 2.4, d)); } return h;
   },
 };
 

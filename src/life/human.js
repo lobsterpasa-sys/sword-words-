@@ -74,6 +74,11 @@ const brace = (p, w = 0.2) => { p.ty = -0.04; leg(p, 1, w, HIP - ANK - 0.04, 0.0
 export function strike(p, t, w) { p.set(B.C, 0.3 - w * 0.22, 0, 0.12 - w * 0.2); p.set(B.H, 0.2 - w * 0.1); p.set(B.AR, 0.75 + w * 1.35, 0.12); p.set(B.FR, 0.55 + w * 0.95); p.set(B.AL, 0.75, 0.1); p.set(B.FL, 0.8); brace(p); }
 /** Мотыга: правая рука ближе к лезвию, левая держит конец древка. */
 export function hoe(p, t, w) { brace(p, 0.24); p.set(B.P, 0.06); p.set(B.C, 0.36 - w * 0.3, 0, 0.16 - w * 0.12); p.set(B.H, 0.12 + w * 0.05); p.set(B.AR, 0.78 + w * 0.62, 0.02); p.set(B.FR, 0.28 + w * 0.95); p.tilt[0] = -0.56 - w * 1.8; p.grip = 0.34; }
+/** Лучник: стоит левым боком к мишени; c — секунды цикла: стрела из колчана, натяг, выстрел (3 с), покой. */
+export function archer(p, t, k, c) {
+  idle(p, t, k); p.set(B.TL, 0.02, 0.13); p.set(B.TR, -0.02, 0.13); p.set(B.H, 0.02, 0, c > 4.4 && Math.sin(t * 0.4 + k) > 0.6 ? 0.3 : 1.3); p.set(B.C, 0, 0, 0.12);
+  if (c < 0.8) { p.set(B.AL, 0.35, 0.35); p.set(B.FL, 0.45); p.set(B.AR, 2.35, 0.25); p.set(B.FR, 2.2, -0.1); } else if (c < 1.6) { p.set(B.AL, 0.6, 0.5); p.set(B.FL, 0.55); p.set(B.AR, 0.62, 0.02); p.set(B.FR, 1.35, -0.55); } else if (c < 3) { p.set(B.AL, 0.02, 1.5); p.set(B.FL, 0.05); p.set(B.AR, 0, 1.45, -0.12); p.set(B.FR, 2.36); } else if (c < 3.7) { p.set(B.AL, 0.02, 1.46); p.set(B.FL, 0.06); p.set(B.AR, 0, 1.4, -0.3); p.set(B.FR, 1.75); } else { p.set(B.AL, 0.12, 0.24); p.set(B.FL, 0.3); p.set(B.AR, 0.05, 0.08); p.set(B.FR, 0.3); }
+}
 /** Метла: широкие взмахи от себя. */
 export function sweep(p, t, k) { const s = Math.sin(t * 2.4 + k), c = Math.cos(t * 2.4 + k); brace(p, 0.14); p.set(B.P, 0.03, 0, s * 0.08); p.set(B.C, 0.2, 0, s * 0.26); p.set(B.H, 0.24, 0, -s * 0.1); p.set(B.AR, 0.62 + c * 0.06, -0.04); p.set(B.FR, 0.62 + c * 0.08, -0.12); p.tilt[0] = -0.42 + c * 0.08; p.grip = 0.36; }
 /** Беседа: руки помогают словам. */

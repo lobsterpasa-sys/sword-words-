@@ -39,7 +39,7 @@ function flank(q, r, e, k, { y0, y1, Z, line, main, a }) {
   mosaicPanel(g, N, r, xm, yp - 1.25, z0 + 0.01, 0.5, 0.42, main ? (a < 0 ? 0 : 2) : 1); wallLamp(q, xm - e * 0.62, yp - 2.35, z0 + 0.32); iron(N); N.beam([xm - e * 0.62, yp - 1.9, z0], [xm - e * 0.62, yp - 1.9, z0 + 0.34], 0.04, 0.04);
   // верхняя половина: стена с балюстрадой
   const zt = -Z - 0.3, l2 = Math.min(line(z1), y0 + 2) - 1.5; rub(g, 1); { const x = e > 0 ? HW : -HW, s = 6; for (let i = 0; i < s; i++) { const c = lerp(z1, zt, i / s), d = lerp(z1, zt, (i + 1) / s), A = [x, line(c) - 0.4, c], B = [x, line(Math.max(d, -Z)) - 0.4, d], C = [x, yp - 0.12, d], D = [x, yp - 0.12, c]; g.poly(e > 0 ? [B, A, D, C].reverse().reverse() : [A, B, C, D]); } }
-  ash(g, 1.1); g.box(xa - 0.04, yp - 0.12, zt, xb + 0.3, yp, z1, 'yZ'); if (e < 0) g.box(xa - 0.3, yp - 0.12, zt, xa, yp, z1, 'yZX'); q.box(xa, zt, xb, z1, l2, yp, { floor: true }); void inner;
+  ash(g, 1.1); g.box(xa - 0.04, yp - 0.12, zt, xb + 0.3, yp + 0.012, z1, 'yZ'); if (e < 0) g.box(xa - 0.3, yp - 0.12, zt, xa, yp + 0.012, z1, 'yZX'); q.box(xa, zt, xb, z1, l2, yp, { floor: true }); void inner;
   { const c = Math.cos(q.ry), n = Math.sin(q.ry); void c; void n; const L = z1 - zt; for (const G of q.all) G.push().move(e * (HW + 0.15), 0, (z1 + zt) / 2).rotY(Math.PI / 2); balustrade({ ...q, box: () => 0 }, -L / 2, L / 2 - 0.4, yp, 0, {}); for (const G of q.all) G.pop(); q.box(e > 0 ? HW : -HW - 0.32, zt, e > 0 ? HW + 0.32 : -HW, z1, yp - 0.05, yp + 0.98); }
   post(q, e * (HW + 0.16), yp, zt + 0.2, 'urn', { r });
 }

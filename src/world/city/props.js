@@ -145,7 +145,7 @@ export function fence(g, a, b, ya, yb, r, kind = 0) {
 }
 /** Грядка. */
 export function bed(g, w, d, r, kind) {
-  g.mat('dirt', '#6d5138'); g.box(-w / 2, -0.1, -d / 2, w / 2, 0.16, d / 2, 'y'); g.mat('planks', '#7a6248'); for (const s of [-1, 1]) { g.box(-w / 2 - 0.03, -0.1, s * d / 2 - 0.03, w / 2 + 0.03, 0.2, s * d / 2 + 0.03, 'y'); g.box(s * w / 2 - 0.03, -0.1, -d / 2, s * w / 2 + 0.03, 0.2, d / 2, 'y'); }
+  g.mat('dirt', '#6d5138'); g.box(-w / 2, -0.1, -d / 2, w / 2, 0.16, d / 2, 'xXyzZ'); g.mat('planks', '#7a6248'); for (const s of [-1, 1]) { g.box(-w / 2 - 0.03, -0.1, s * d / 2 - 0.03, w / 2 + 0.03, 0.2, s * d / 2 + 0.03, 'y'); g.box(s * w / 2 - 0.03, -0.1, -d / 2, s * w / 2 + 0.03, 0.2, d / 2, 'yzZ'); }
   let k = 0; for (let x = -w / 2 + 0.25; x < w / 2 - 0.1; x += 0.36) for (let z = -d / 2 + 0.22; z < d / 2 - 0.1; z += 0.36) {
     const px = x + r.range(-0.05, 0.05), pz = z + r.range(-0.05, 0.05), c = r.pick(['#d8443a', '#f0e6d8', '#d95f8c', '#e8b23a', '#8a6bc0']), cb = r.pick(['#7da563', '#8fb070']);
     const plant = (G) => { if (kind === 0) { G.mat('leaf', cb); G.octa(px, 0.26, pz, 0.17, 0.13); } else if (kind === 1) { G.mat('leaf', '#5f8a36'); for (let q = 0; q < 4; q++) { const a = q * 1.6 + x * 9, X = Math.cos(a), Z = Math.sin(a); G.poly([[px, 0.16, pz], [px + X * 0.05 + 0.02, 0.32, pz + Z * 0.05], [px + X * 0.13, 0.42, pz + Z * 0.13]]); G.poly([[px + X * 0.13, 0.42, pz + Z * 0.13], [px + X * 0.05 + 0.02, 0.32, pz + Z * 0.05], [px, 0.16, pz]]); } } else { G.mat('leaf', '#557d33'); G.octa(px, 0.3, pz, 0.12, 0.17); G.mat('plain', c); G.octa(px, 0.47, pz, 0.065, 0.05); } };

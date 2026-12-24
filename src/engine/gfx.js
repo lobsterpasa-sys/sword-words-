@@ -6,7 +6,7 @@ import { clamp } from '../core/math.js';
 
 export const PRESETS = {
   min: { ratio: 0.9, out: 1.5, samples: 0, sh: 1024, shR: 22, casc: 1, taps: 1, nmap: 0, lights: 2, bloom: 0, ao: 0, rays: 0, view: 1000, terrK: 1.0, grass: 0.25, grassR: 17, tree: 180, treeNear: 10, detail: 25, fine: 7, shNear: 8, props: 27, shadowEvery: 4, tex: 128, people: 12 },
-  low: { ratio: 1.2, out: 2.0, samples: 0, sh: 1024, shR: 26, casc: 1, taps: 1, nmap: 0, lights: 3, bloom: 0, ao: 0, rays: 0, view: 1500, terrK: 1.25, grass: 0.5, grassR: 24, tree: 260, treeNear: 16, detail: 40, fine: 11, shNear: 12, props: 40, shadowEvery: 3, tex: 128, people: 18 },
+  low: { ratio: 1.2, out: 2.0, samples: 0, sh: 1024, shR: 26, casc: 2, taps: 2, nmap: 0, lights: 3, bloom: 0, ao: 0, rays: 0, view: 1500, terrK: 1.25, grass: 0.5, grassR: 24, tree: 260, treeNear: 16, detail: 40, fine: 11, shNear: 12, props: 40, shadowEvery: 3, tex: 128, people: 18 },
   medium: { ratio: 1.5, out: 2.2, samples: 4, sh: 1536, shR: 32, casc: 2, taps: 3, nmap: 1, lights: 4, bloom: 1, ao: 0, rays: 0, view: 3000, terrK: 1.75, grass: 1.0, grassR: 34, tree: 460, treeNear: 28, detail: 62, fine: 20, shNear: 20, props: 60, shadowEvery: 2, tex: 256, people: 32 },
   high: { ratio: 1.8, out: 2.6, samples: 4, sh: 2048, shR: 38, casc: 2, taps: 5, nmap: 1, lights: 6, bloom: 1, ao: 1, rays: 1, view: 5500, terrK: 2.1, grass: 2.0, grassR: 48, tree: 800, treeNear: 44, detail: 105, fine: 40, shNear: 30, props: 95, shadowEvery: 1, tex: 256, people: 48 },
   ultra: { ratio: 2.4, out: 3.0, samples: 4, sh: 4096, shR: 52, casc: 2, taps: 8, nmap: 1, lights: 10, bloom: 1, ao: 1, rays: 1, view: 8500, terrK: 2.6, grass: 2.8, grassR: 66, tree: 1300, treeNear: 80, detail: 190, fine: 80, shNear: 44, props: 160, shadowEvery: 1, tex: 512, people: 64 },
@@ -272,21 +272,28 @@ export class Gfx {
   }
 
   /** Положение каскадов теней вокруг камеры; координаты привязаны к сетке текселей, чтобы тени не дрожали. */
+  /**
+   * Карты теней. Солнце для них движется маленькими шагами: пока шаг тот же, края теней стоят намертво, а не дрожат.
+   * Ближняя карта — перед героем: обновляется раз в несколько кадров и сразу при быстром повороте.
+   * Дальняя — вокруг героя: только когда он отошёл или солнце сдвинулось, поэтому она почти ничего не стоит.
+   */
   updateSun(dir, cam) {
-    const f = this._f || (this._f = new THREE.Vector3()), X = this._x || (this._x = new THREE.Vector3()), Y = this._y || (this._y = new THREE.Vector3()), C = this._c || (this._c = new THREE.Vector3());
+    const V = () => new THREE.Vector3(), k = this._k || (this._k = { f: V(), X: V(), Y: V(), C: V(), D: V() }), { f, X, Y, C, D } = k, every = this.p.shadowEvery, weak = every > 2;
     cam.getWorldDirection(f); f.y *= 0.3; f.normalize();
-    X.set(dir.z, 0, -dir.x); if (X.lengthSq() < 1e-6) X.set(1, 0, 0); X.normalize();
-    Y.crossVectors(dir, X).normalize();
-    const every = this.p.shadowEvery;
+    if (D.dot(dir) < 0.9999978) D.copy(dir); // шаг солнца — около 0,12°
     this.sun.forEach((l, i) => {
       if (!l.castShadow) return;
-      const r = l.userData.r, tx = (r * 2) / l.shadow.mapSize.x;
-      const upd = i === 0 ? this.frame % every === 0 : this.frame % (every * 6) === 3 || !l.shadow.map;
-      if (!upd && l.shadow.map) return;
-      C.copy(cam.position).addScaledVector(f, r * 0.62);
-      const a = C.dot(X), b = C.dot(Y), c = C.dot(dir);
-      C.set(0, 0, 0).addScaledVector(X, Math.round(a / tx) * tx).addScaledVector(Y, Math.round(b / tx) * tx).addScaledVector(dir, Math.round(c));
-      l.target.position.copy(C); l.position.copy(C).addScaledVector(dir, 260);
+      const u = l.userData, r = u.r, n = this.frame, first = !u.d, tx = (r * 2) / l.shadow.mapSize.x;
+      C.copy(cam.position).addScaledVector(f, r * (i ? 0.25 : 0.62));
+      if (first) { u.f = V(); u.c = V(); u.d = V(); } else if (l.shadow.map && C.distanceToSquared(u.c) < r * r) {
+        const turn = f.dot(u.f);
+        if (i === 0 ? n % every !== 0 && turn > 0.985 : n - u.at < every * 6 || (C.distanceToSquared(u.c) < (r * 0.12) ** 2 && u.d.dot(D) > (weak ? 0.99985 : 0.99997) && n - u.at < 300)) return;
+      }
+      u.at = n; u.f.copy(f); u.c.copy(C); u.d.copy(D);
+      X.set(D.z, 0, -D.x); if (X.lengthSq() < 1e-6) X.set(1, 0, 0); X.normalize(); Y.crossVectors(D, X).normalize();
+      const a = C.dot(X), b = C.dot(Y), c = C.dot(D);
+      C.set(0, 0, 0).addScaledVector(X, Math.round(a / tx) * tx).addScaledVector(Y, Math.round(b / tx) * tx).addScaledVector(D, Math.round(c));
+      l.target.position.copy(C); l.position.copy(C).addScaledVector(D, 260);
       l.shadow.camera.up.copy(Y);
       l.updateMatrixWorld(); l.target.updateMatrixWorld();
       l.shadow.needsUpdate = true;

@@ -51,6 +51,11 @@ uniform sampler2DArray uTex;
 uniform sampler2D uNoise, uCityMap, uCityLight, uCityH;
 uniform sampler2DShadow uSh0, uSh1;
 uniform mat4 uShM0, uShM1;
+#ifdef DEPTH
+  #define uEye cameraPosition // тень рисуется глазами солнца, а не героя
+#else
+  #define uEye uCam
+#endif
 uniform vec4 uPL[${MAX_LIGHTS}];
 uniform vec4 uPC[${MAX_LIGHTS}];
 uniform vec3 uGround[5], uRock[2];
@@ -64,21 +69,29 @@ export const GLSL_LIGHT = /* glsl */`
 /** Нормаль грани; P — относительно камеры, иначе далеко от начала мира не хватает точности. */
 vec3 faceN(vec3 P, vec3 alt){ vec3 c = cross(dFdx(P), dFdy(P)); float l = dot(c, c); return l > 1e-20 ? c * inversesqrt(l) : alt; }
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
-float tapSh(sampler2DShadow m, vec3 c, float tx, float a){
+vec3 shPx = vec3(0.0), shPy = vec3(0.0); // насколько точка сдвигается за один пиксель экрана вправо и вверх
+/** Пробы расходятся по площади пикселя: тонкая тень (столб, забор) вдали не рвётся на чёрточки. */
+float tapSh(sampler2DShadow m, vec3 c, mat3 M, float tx, float a){
   #if SHTAPS <= 1
     return texture(m, c);
   #else
-    float s = 0.0;
-    for (int i = 0; i < SHTAPS; i++) {
-      float r = sqrt((float(i) + 0.5) / float(SHTAPS)) * 1.75 * tx, th = float(i) * 2.399963 + a;
-      s += texture(m, vec3(c.xy + vec2(cos(th), sin(th)) * r, c.z));
-    }
-    return s / float(SHTAPS);
+    vec3 dx = M * shPx, dy = M * shPy; float lim = 14.0 * tx;
+    dx *= min(1.0, lim / max(length(dx.xy), 1e-7)); dy *= min(1.0, lim / max(length(dy.xy), 1e-7));
+    #if SHTAPS == 2
+      vec3 o = dy * 0.3 + dx * 0.12; return (texture(m, c + o) + texture(m, c - o)) * 0.5;
+    #else
+      float s = 0.0, n = a * 0.159155;
+      for (int i = 0; i < SHTAPS; i++) {
+        float q = (float(i) + 0.5) / float(SHTAPS), r = sqrt(q) * 1.75 * tx, th = float(i) * 2.399963 + a;
+        s += texture(m, c + vec3(vec2(cos(th), sin(th)) * r, 0.0) + dy * (fract(q + n) - 0.5) * 0.95 + dx * (fract(q * 2.618 + n * 1.7) - 0.5) * 0.95);
+      }
+      return s / float(SHTAPS);
+    #endif
   #endif
 }
 vec3 shN = vec3(0.0); // настоящая нормаль грани, если освещение считается по сглаженной или рельефной
 /** Отступ от поверхности тем больше, чем сильнее солнце скользит вдоль грани: иначе грань затеняет сама себя полосками. */
-float shOff(vec3 N){ float c = clamp(dot(N, uSunDir), 0.0, 1.0); return 0.65 + (SHTAPS > 1 ? 2.35 : 1.3) * sqrt(1.0 - c * c); }
+float shOff(vec3 N){ float c = clamp(dot(N, uSunDir), 0.0, 1.0); return 0.65 + (SHTAPS > 2 ? 2.35 : 1.3) * sqrt(1.0 - c * c); }
 float shadowAt(vec3 P, vec3 N){
   if (uShOn < 0.5) return 1.0;
   if (dot(shN, shN) > 0.5) N = shN;
@@ -91,11 +104,11 @@ float shadowAt(vec3 P, vec3 N){
     if (m > 0.86) {
       vec3 f = (uShM1 * vec4(P + N * (uShI.w * so + 0.02), 1.0)).xyz;
       vec2 g = abs(f.xy - 0.5) * 2.0; float k = max(g.x, g.y);
-      if (k < 1.0 && f.z < 1.0) far = mix(tapSh(uSh1, f, uShI.y, a), 1.0, smoothstep(0.88, 1.0, k));
+      if (k < 1.0 && f.z < 1.0) far = mix(tapSh(uSh1, f, mat3(uShM1), uShI.y, a), 1.0, smoothstep(0.88, 1.0, k));
     }
   #endif
   if (m > 1.0 || c.z > 1.0) return far;
-  return mix(tapSh(uSh0, c, uShI.x, a), far, smoothstep(0.86, 1.0, m));
+  return mix(tapSh(uSh0, c, mat3(uShM0), uShI.x, a), far, smoothstep(0.86, 1.0, m));
 }
 /** Туман и воздушная перспектива: у земли гуще, к солнцу теплее. */
 vec3 fogged(vec3 c, vec3 P){
@@ -121,6 +134,7 @@ vec3 cityLight(vec3 P, vec3 N, out float gy){
 }
 struct Surf { vec3 alb; vec3 N; float ao; float gloss; float inside; float trans; vec3 emit; };
 vec3 shade(Surf s, vec3 P){
+  shPx = dFdx(P); shPy = dFdy(P);
   vec3 V = normalize(uCam - P);
   float ndl = dot(s.N, uSunDir);
   float sh = 0.0;
@@ -326,7 +340,7 @@ void main(){
   wp.xz += vec2(-w.y, w.x) * k * cos(ph * 1.27 - k * 6.0) * 0.12 * aMat.z / 64.0;
   wp.y += k * sin(ph * 0.9) * 0.03;
   vWP = wp.xyz; vRP = wp.xyz - uCam; vCol = aCol; vMat = aMat; vUv = aUv;
-  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (wp.xyz - uCam), 1.0);
+  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (wp.xyz - uEye), 1.0);
 }`;
 export function clothMaterial() {
   return worldMaterial({
@@ -382,7 +396,7 @@ void main(){
   float lean = position.y * position.y * (0.1 * sin(uTime * 5.0 + aInf.x) + 0.12 * uWind.z * (1.0 - aInf.y));
   vec3 p = c + rt * (position.x * s * aInf.z + lean * s) + vec3(0.0, position.y * s * 1.7 * fl, 0.0);
   vU = position.xy; vP = aInf.x; vOn = mix(uLampOn, 1.0, aInf.y);
-  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p - uCam), 1.0);
+  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p - uEye), 1.0);
 }`,
     frag: /* glsl */`
 in vec2 vU; in float vP; in float vOn;

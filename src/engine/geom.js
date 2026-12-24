@@ -227,7 +227,7 @@ export class Geom {
     }
     if (caps) {
       this.poly(pts.map((p) => [p[0], p[1], z1]));
-      this.poly(pts.map((p) => [p[0], p[1], z0]).reverse());
+      if (caps !== 'front') this.poly(pts.map((p) => [p[0], p[1], z0]).reverse()); // 'front' — спиной к стене, задняя грань не нужна
     }
     return this;
   }

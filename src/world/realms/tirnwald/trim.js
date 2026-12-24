@@ -14,13 +14,14 @@ const clear = (holes, u0, v0, u1, v1, m = 0.06) => !holes.some((q) => u0 < q.u +
 const ogive = (w, h, n = 5) => { const R = []; for (let i = 0; i <= n; i++) { const t = i / n; R.push([w / 2 * Math.cos(t * PI / 2) ** 0.85, h * Math.sin(t * PI / 2)]); } return [...R, ...R.slice(0, -1).reverse().map(([a, b]) => [-a, b])]; };
 
 export const TRIM = {
+  ownSill: true, // подоконник рисуется здесь, общий не нужен
   window(K, h, R, q, k, s) {
     const { near } = K.out, fine = near.fine || near, P = R.P, u0 = q.u, u1 = q.u + q.w, v0 = q.v, v1 = q.v + q.h, c = tint(h.beam, 1.7), cx = (u0 + u1) / 2; if (q.shop) { wood(near, c); boxOn(near, P, u0 - 0.14, v1, u1 + 0.14, v1 + 0.16, -0.01, 0.07, 'z'); return; }
     wood(near, c); if (q.arch) { // наличник по стрельчатой дуге, наверху листок
       const aV = v1 - q.w / 2, e = 0.12, A = ogive(q.w, q.w / 2, 4), B = ogive(q.w + e * 2, q.w / 2 + e * 1.5, 4), d = 0.05; for (let i = 0; i < A.length - 1; i++) { near.quad(P(cx + A[i][0], aV + A[i][1], d), P(cx + B[i][0], aV + B[i][1], d), P(cx + B[i + 1][0], aV + B[i + 1][1], d), P(cx + A[i + 1][0], aV + A[i + 1][1], d)); fine.like(near); fine.quad(P(cx + B[i][0], aV + B[i][1], d), P(cx + B[i][0], aV + B[i][1], 0), P(cx + B[i + 1][0], aV + B[i + 1][1], 0), P(cx + B[i + 1][0], aV + B[i + 1][1], d)); }
-      for (const [a, b] of [[u0 - e, u0], [u1, u1 + e]]) facing(near, fine, P, a, v0, b, aV, -0.01, d);
-    } else { facing(near, fine, P, u0 - 0.12, v0, u0, v1, -0.01, 0.05); facing(near, fine, P, u1, v0, u1 + 0.12, v1, -0.01, 0.05); facing(near, fine, P, u0 - 0.2, v1, u1 + 0.2, v1 + 0.13, -0.01, 0.07); if (s !== 'b') { wood(fine, tint(h.beam, 2)); const p = [[-0.24, 0], [0.24, 0], [0.12, 0.13], [0, 0.24], [-0.12, 0.13]]; fine.poly(p.map(([a, b]) => P(cx + a, v1 + 0.13 + b * 0.9, 0.03))); } }
-    boxOn(near, P, u0 - 0.17, v0 - 0.09, u1 + 0.17, v0, 0, 0.1, 'z');
+      for (const [a, b] of [[u0 - e, u0], [u1, u1 + e]]) facing(near, fine, P, a, v0, b, aV, 0, d);
+    } else { facing(near, fine, P, u0 - 0.12, v0, u0, v1, 0, 0.036); facing(near, fine, P, u1, v0, u1 + 0.12, v1, 0, 0.036); facing(near, fine, P, u0 - 0.2, v1, u1 + 0.2, v1 + 0.14, 0, 0.07); if (s !== 'b') { wood(fine, tint(h.beam, 2)); const p = [[-0.24, 0], [0.24, 0], [0.12, 0.13], [0, 0.24], [-0.12, 0.13]]; fine.poly(p.map(([a, b]) => P(cx + a, v1 + 0.13 + b * 0.9, 0.03))); } }
+    boxOn(near, P, u0 - 0.17, v0 - 0.09, u1 + 0.17, v0 + 0.006, 0, 0.1, 'z');
   },
 
   wall(K, h, L, f, R, holes, s, r) {

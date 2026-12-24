@@ -67,7 +67,7 @@ void main(){
   if (w > 0.002) { X = mix(X, bn(b, r), w); Y = mix(Y, bn(b + 1, r), w); Z = mix(Z, bn(b + 2, r), w); }
   vec4 q = vec4(position, 1.0); if (a == FACE_BONE) q.x *= 1.0 + (bn(${nb * 3 + 1}, r).w - 1.0) * (1.0 - smoothstep(1.55, 1.64, q.y)); vWP = vec3(dot(X, q), dot(Y, q), dot(Z, q)); vRP = vWP - uCam; vN = vec3(dot(X.xyz, aN), dot(Y.xyz, aN), dot(Z.xyz, aN));
   int s = int(aMat.w + 0.5); vCol = aCol; if (s > 0) vCol.rgb *= bn(${nb * 3} + s, r).rgb; vUv = aUv; vMat = aMat; vIn = I.z;
-  vec4 e = vec4(mat3(viewMatrix) * vRP, 1.0); if (aMat.y > 2.5) e.xyz *= 1.0 - 0.004 / max(0.1, length(e.xyz)); // рисунок на лице чуть ближе к глазу, чтобы не рябил
+  vec4 e = vec4(mat3(viewMatrix) * (vWP - uEye), 1.0); if (aMat.y > 2.5) e.xyz *= 1.0 - 0.004 / max(0.1, length(e.xyz)); // рисунок на лице чуть ближе к глазу, чтобы не рябил
   gl_Position = on == 0 ? vec4(3.0, 3.0, 3.0, 1.0) : projectionMatrix * e;
 }`;
 const FRAG = /* glsl */`

@@ -11,11 +11,12 @@ const clear = (holes, u0, v0, u1, v1, m = 0.08) => !holes.some((q) => u0 < q.u +
 export function lattice(g, P, u0, v0, u1, v1, d, s = 0.16, w = 0.026) { const n = Math.max(2, Math.round((u1 - u0) / s)), m = Math.max(2, Math.round((v1 - v0) / s)); for (let i = 1; i < n; i++) { const u = lerp(u0, u1, i / n); Q(g, P, u - w / 2, v0, u + w / 2, v1, d); } for (let j = 1; j < m; j++) { const v = lerp(v0, v1, j / m); Q(g, P, u0, v - w / 2, u1, v + w / 2, d + 0.004); } }
 
 export const TRIM = {
+  ownSill: true, // подоконник рисуется здесь, общий не нужен
   window(K, h, R, q, k, s) {
     const { near } = K.out, fine = near.fine || near, P = R.P, u0 = q.u, u1 = q.u + q.w, v0 = q.v, v1 = q.v + q.h, rich = h.rich > 0.55 && s !== 'b';
     if (q.shop) { beam(near, h.beam); boxOn(near, P, u0 - 0.14, v1, u1 + 0.14, v1 + 0.16, -0.01, 0.06, 'z'); return; }
     if (q.arch) { const r = q.w / 2, A = lift(arch('point', r, 8), u0 + r, v1 - r * 1.35), w = rich ? 0.13 : 0.1; if (rich) til(near, h.tile); else pla(near, 1.06, 1, h.plaster); rimOf(near, A, v0, w, 0.03, P, null, { side: false }); pla(near, 1.02, 1, h.plaster); boxOn(near, P, u0 - 0.2, v0 - 0.1, u1 + 0.2, v0, 0, 0.1, 'z'); if (rich) { til(fine, SAFF); star8(fine, u0 + r, v1 + 0.26, 0.09, 0.02, P); } return; }
-    beam(near, h.beam); boxOn(near, P, u0 - 0.16, v1, u1 + 0.16, v1 + 0.12, -0.01, 0.05, 'z'); pla(near, 1.05, 1, h.plaster); boxOn(near, P, u0 - 0.14, v0 - 0.09, u1 + 0.14, v0, 0, 0.08, 'z');
+    beam(near, h.beam); boxOn(near, P, u0 - 0.16, v1, u1 + 0.16, v1 + 0.12, 0, 0.05, 'z'); pla(near, 1.05, 1, h.plaster); boxOn(near, P, u0 - 0.14, v0 - 0.09, u1 + 0.14, v0, 0, 0.08, 'z');
   },
 
   wall(K, h, L, f, R, holes, s, r) {

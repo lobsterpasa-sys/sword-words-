@@ -114,7 +114,7 @@ export class Kit {
       bar(u0, v0, u0 + f, aV); bar(u1 - f, v0, u1, aV); bar(u0 + f, v0, u1 - f, v0 + f); if (!h.arch) bar(u0 + f, v1 - f, u1 - f, v1); else archRing(near, P, h, f, -0.15, -0.05, fine);
       const um = (u0 + u1) / 2; if (o.lattice) { const c = 5, e = Math.max(4, Math.round(h.h / 0.2)); for (let i = 1; i < c; i++) { const u = lerp0(u0, u1, i / c); bar(u - 0.013, v0 + f, u + 0.013, h.arch ? v1 - 0.06 - Math.abs(u - um) * 0.9 : v1 - f, -0.12, -0.06); } for (let i = 1; i < e; i++) { const v = lerp0(v0, aV, i / e); bar(u0 + f, v - 0.013, u1 - f, v + 0.013, -0.115, -0.065); } } else if (h.w > 0.62) bar(um - 0.022, v0 + f, um + 0.022, h.arch ? v1 - 0.05 : v1 - f, -0.15, -0.07);
       if (h.h > 0.95 && !o.lattice) { const vm = v0 + (aV - v0) * 0.6; bar(u0 + f, vm - 0.022, u1 - f, vm + 0.022, -0.15, -0.07); }
-      if (o.sill !== false) { (o.sillMat || ((g) => g.mat('ashlar', '#b9b0a0')))(near); near.poly([P(u0 - 0.07, v0, 0.09), P(u1 + 0.07, v0, 0.09), P(u1 + 0.07, v0, -0.02), P(u0 - 0.07, v0, -0.02)]); facing(near, fine, P, u0 - 0.07, v0 - 0.07, u1 + 0.07, v0, -0.02, 0.09); fine.mat('beam', frame); }
+      if (o.sill !== false) { (o.sillMat || ((g) => g.mat('ashlar', '#b9b0a0')))(near); near.poly([P(u0 - 0.07, v0, 0.09), P(u1 + 0.07, v0, 0.09), P(u1 + 0.07, v0, 0), P(u0 - 0.07, v0, 0)]); facing(near, fine, P, u0 - 0.07, v0 - 0.07, u1 + 0.07, v0, 0, 0.09, 'Y'); fine.mat('beam', frame); }
       if (o.shutters) {
         const s = o.shutters, w = h.w / 2 + 0.01;
         for (const k of [0, 1]) {
@@ -133,9 +133,9 @@ export class Kit {
     if (this.inn && o.inSill !== false) {
       const g = this.inn, t = o.t ?? 0.24, c = o.inFrame || '#7a5a3c', D = -0.15, f = 0.065, um = (u0 + u1) / 2, q = (a, b, e, d) => g.quad(P(e, b, D), P(a, b, D), P(a, d, D), P(e, d, D));
       g.mat('beam', c); q(u0, v0, u0 + f, aV); q(u1 - f, v0, u1, aV); q(u0 + f, v0, u1 - f, v0 + f); if (!h.arch) q(u0 + f, v1 - f, u1 - f, v1); if (h.w > 0.62) q(um - 0.022, v0 + f, um + 0.022, h.arch ? v1 - 0.05 : v1 - f); if (h.arch) archRing(g, (u, v, d) => P(u1 + u0 - u, v, -d), h, f, 0, -D, null); if (h.h > 0.95) { const vm = v0 + (aV - v0) * 0.6; q(u0 + f, vm - 0.022, u1 - f, vm + 0.022); }
-      g.mat('planks', c); boxOn(g, (u, v, d) => P(u1 + u0 - u, v, -t - d), u0 - 0.05, v0 - 0.05, u1 + 0.05, v0 + 0.004, -0.02, 0.09);
+      g.mat('planks', c); boxOn(g, (u, v, d) => P(u1 + u0 - u, v, -t - d), u0 - 0.05, v0 - 0.05, u1 + 0.05, v0 + 0.008, -0.02, 0.09);
       // наличник
-      if (o.casing !== false) { g.mat('beam', tint(c, 0.9)); const R = (u, v, d) => P(u1 + u0 - u, v, -t - d); const e = 0.004; boxOn(g, R, u0 - 0.09, v0, u0 + e, v1 + 0.09, 0, 0.03); boxOn(g, R, u1 - e, v0, u1 + 0.09, v1 + 0.09, 0, 0.03); boxOn(g, R, u0 + e, v1 - e, u1 - e, v1 + 0.09, 0, 0.03); }
+      if (o.casing !== false) { g.mat('beam', tint(c, 0.9)); const R = (u, v, d) => P(u1 + u0 - u, v, -t - d); const e = 0.008; boxOn(g, R, u0 - 0.09, v0, u0 + e, v1 + 0.09, 0, 0.03); boxOn(g, R, u1 - e, v0, u1 + 0.09, v1 + 0.09, 0, 0.03); boxOn(g, R, u0 + e, v1 - e, u1 - e, v1 + 0.09, 0, 0.03); }
     }
   }
 
@@ -214,7 +214,7 @@ export class Kit {
         g.quad2([x0, y - dy, zz], [x1, y - dy, zz], [x1, y - 0.05, zz], [x0, y - 0.05, zz]); // подступенок виден и снизу
       }
       g.mat('beam', tint(wd, 0.75));
-      for (const x of o.open === 0 ? [x0 + 0.03, x1 - 0.03] : [x0 + 0.03, x1 - 0.03]) g.beam([x, yA + 0.02, zA], [x, yB - 0.08, zB], 0.06, 0.24, [0, 1, 0]);
+      for (const x of [x0 + 0.025, x1 - 0.025]) g.beam([x, yA + 0.02, zA], [x, yB - 0.08, zB], 0.06, 0.24, [0, 1, 0]);
       if (o.rail) { const x = o.rail > 0 ? x1 - 0.03 : x0 + 0.03, d = Math.sign(dz) * 0.1; g.beam([x, yA + 0.98, zA + d], [x, yB + 0.95, zB - d], 0.06, 0.06); for (const t of [0.04, 0.5, 0.96]) { const z = zA + (zB - zA) * t, y = yA + (yB - yA) * t; g.beam([x, y, z], [x, y + 0.95, z], 0.06, 0.06, [0, 0, 1]); } }
     }
     if (this.col) {
@@ -275,10 +275,10 @@ export function boxOn(g, P, u0, v0, u1, v1, d0, d1, skip = 'z') {
   if (!skip.includes('z')) g.poly([f, e, i, h]);
 }
 /** Планка на стене: лицо видно издали, боковины — только вблизи. */
-export function facing(near, fine, P, u0, v0, u1, v1, d0, d1) { near.poly([P(u0, v0, d1), P(u1, v0, d1), P(u1, v1, d1), P(u0, v1, d1)]); if (fine !== near) fine.like(near); sidesOn(fine, P, u0, v0, u1, v1, d0, d1); }
+export function facing(near, fine, P, u0, v0, u1, v1, d0, d1, skip) { near.poly([P(u0, v0, d1), P(u1, v0, d1), P(u1, v1, d1), P(u0, v1, d1)]); if (fine !== near) fine.like(near); sidesOn(fine, P, u0, v0, u1, v1, d0, d1, skip); }
 /** Только боковины бруска: лицевая грань рисуется отдельно и видна издали. */
-export function sidesOn(g, P, u0, v0, u1, v1, d0, d1) {
-  const a = P(u0, v0, d1), b = P(u1, v0, d1), c = P(u1, v1, d1), d = P(u0, v1, d1), e = P(u0, v0, d0), f = P(u1, v0, d0), h = P(u1, v1, d0), i = P(u0, v1, d0); g.poly([b, f, h, c]); g.poly([e, a, d, i]); g.poly([d, c, h, i]); g.poly([e, f, b, a]);
+export function sidesOn(g, P, u0, v0, u1, v1, d0, d1, skip = '') {
+  const a = P(u0, v0, d1), b = P(u1, v0, d1), c = P(u1, v1, d1), d = P(u0, v1, d1), e = P(u0, v0, d0), f = P(u1, v0, d0), h = P(u1, v1, d0), i = P(u0, v1, d0); g.poly([b, f, h, c]); g.poly([e, a, d, i]); if (!skip.includes('Y')) g.poly([d, c, h, i]); g.poly([e, f, b, a]);
 }
 function archRing(g, P, h, w, d0, d1, fine = g) {
   const r = h.w / 2, c = h.u + r, vs = h.v + h.h - (h.arch === 'point' ? r * 1.35 : r), k = (r - w) / r;

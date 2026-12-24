@@ -119,8 +119,8 @@ export function buildHouse(h, plan, out, env) {
       for (const q of w.holes) {
         if (q.kind !== 'win') continue;
         const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]), room = q.u > q.w / 2 + 0.1 && q.u + q.w * 1.5 + 0.1 < len && !w.holes.some((p) => p !== q && p.u < q.u + q.w * 1.5 + 0.08 && p.u + p.w > q.u - q.w / 2 - 0.08);
-        K.window(R, q, { frame, lattice: h.lattice, shutters: shut && room && !q.shop && !q.arch ? shut : null, box: blooms && s === 'f' && k > 0 && !q.shop ? blooms : null, sillMat: h.reveal ? (g) => g.mat(h.reveal[0], h.reveal[1]) : kind === 'stone' ? undefined : (g) => g.mat('beam', frame) }); if (h.trim) h.trim.window?.(K, h, R, q, k, s);
-        if (kind === 'stone') { near.mat('ashlar', tint(h.stone, 1.14)); if (!q.arch) boxOn(near, R.P, q.u - 0.14, q.v + q.h, q.u + q.w + 0.14, q.v + q.h + 0.2, -0.02, 0.05); }
+        K.window(R, q, { frame, lattice: h.lattice, shutters: shut && room && !q.shop && !q.arch ? shut : null, box: blooms && s === 'f' && k > 0 && !q.shop ? blooms : null, sill: !!q.shop || !h.trim?.ownSill, sillMat: h.reveal ? (g) => g.mat(h.reveal[0], h.reveal[1]) : kind === 'stone' ? undefined : (g) => g.mat('beam', frame) }); if (h.trim) h.trim.window?.(K, h, R, q, k, s);
+        if (kind === 'stone' && !h.trim?.ownSill) { near.mat('ashlar', tint(h.stone, 1.14)); if (!q.arch) boxOn(near, R.P, q.u - 0.14, q.v + q.h, q.u + q.w + 0.14, q.v + q.h + 0.2, 0, 0.05); }
         if (q.shop) { shopFront(near, cloth, R, q, h, r); const c = R.P(q.u + q.w / 2, 0, 0.25); K.solidR(c[0], c[2], q.w / 2 + 0.06, 0.25, R.ry, q.v - 0.5, q.v + 0.14); }
       }
       if (h.trim) h.trim.wall?.(K, h, L, f, R, w.holes, s, r); else if (kind === 'timber') timberFrame(base, near, R, w.holes, f, beamC, r, s, h);
@@ -263,7 +263,7 @@ function doorway(K, h, L, D, z, s, kind, frame, env) {
   const { base, near, far } = K.out, x0 = D.x - D.w / 2, x1 = D.x + D.w / 2;
   const P = (u, v, d) => [D.x + (u - D.w / 2) * s, v, z + d * s];
   near.mat(kind === 'stone' ? 'ashlar' : 'beam', kind === 'stone' ? tint(h.stone, 1.16) : frame);
-  if (h.reveal) near.mat(h.reveal[0], h.reveal[1]); const f = kind === 'stone' ? 0.2 : 0.15; const e = 0.004; boxOn(near, P, -f, 0, e, D.h + f, -0.03, 0.075); boxOn(near, P, D.w - e, 0, D.w + f, D.h + f, -0.03, 0.075); boxOn(near, P, e, D.h - e, D.w - e, D.h + f, -0.03, 0.075); if (kind !== 'stone') boxOn(near, P, -f - 0.05, D.h + f, D.w + f + 0.05, D.h + f + 0.06, -0.02, 0.13);
+  if (h.reveal) near.mat(h.reveal[0], h.reveal[1]); const f = kind === 'stone' ? 0.2 : 0.15; const e = 0.009; boxOn(near, P, -f, 0, e, D.h + f, -0.03, 0.075); boxOn(near, P, D.w - e, 0, D.w + f, D.h + f, -0.03, 0.075); boxOn(near, P, e, D.h - e, D.w - e, D.h + f, -0.03, 0.075); if (kind !== 'stone') boxOn(near, P, -f - 0.05, D.h + f, D.w + f + 0.05, D.h + f + 0.06, -0.02, 0.13);
   boxOn(near, P, 0, -0.03, D.w, 0.014, -T, 0.004, ''); // порог
   // козырёк на богатых и окраинных домах
   if (h.trim?.door) h.trim.door(K, h, L, D, P, s, env); else if (s > 0 && !h.jetty && h.seed % 3 !== 0) { base.mat(h.roof === 'thatch' ? 'planks' : h.roof, h.roof === 'thatch' ? '#7a5c40' : h.roofCol); const y = D.h + 0.34; base.quad(P(-0.42, y - 0.02, 0.82), P(D.w + 0.42, y - 0.02, 0.82), P(D.w + 0.42, y + 0.44, 0), P(-0.42, y + 0.44, 0)); base.mat('planks', '#5a432f', { ao: 0.55 }); base.quad(P(D.w + 0.42, y - 0.07, 0.82), P(-0.42, y - 0.07, 0.82), P(-0.42, y + 0.38, 0), P(D.w + 0.42, y + 0.38, 0)); near.mat('beam', frame); for (const u of [-0.42, D.w + 0.42]) near.quad2(P(u, y - 0.07, 0.82), P(u, y - 0.02, 0.82), P(u, y + 0.44, 0), P(u, y + 0.38, 0)); boxOn(near, P, -0.44, y - 0.09, D.w + 0.44, y + 0.0, 0.78, 0.86, ''); for (const u of [-0.3, D.w + 0.3]) near.beam(P(u, y - 0.55, 0.03), P(u, y - 0.05, 0.72), 0.08, 0.08, [1, 0, 0]); }
@@ -276,7 +276,7 @@ function doorway(K, h, L, D, z, s, kind, frame, env) {
 
 /** Лавка: откидной прилавок, навес и товар. */
 function shopFront(near, cloth, W, q, h, r) {
-  const { P } = W, a = h.accent; near.mat('planks', '#8a6a48'); boxOn(near, P, q.u - 0.08, q.v - 0.07, q.u + q.w + 0.08, q.v - 0.01, -0.04, 0.52, ''); near.mat('beam', '#5b4230'); for (const u of [q.u + 0.05, q.u + q.w - 0.05]) near.beam(P(u, q.v - 0.55, 0.02), P(u, q.v - 0.09, 0.44), 0.06, 0.06, [1, 0, 0]);
+  const { P } = W, a = h.accent; near.mat('planks', '#8a6a48'); boxOn(near, P, q.u - 0.08, q.v - 0.08, q.u + q.w + 0.08, q.v - 0.01, -0.04, 0.52, ''); near.mat('beam', '#5b4230'); for (const u of [q.u + 0.05, q.u + q.w - 0.05]) near.beam(P(u, q.v - 0.55, 0.02), P(u, q.v - 0.09, 0.44), 0.06, 0.06, [1, 0, 0]);
   const y = q.v + q.h + 0.36, n = Math.max(4, Math.round((q.w + 0.5) / 0.3)), w = (q.w + 0.5) / n; // полосатый навес
   for (let i = 0; i < n; i++) { const u0 = q.u - 0.25 + w * i, u1 = u0 + w, c = i % 2 ? '#efe4cd' : a; cloth.mat('fabric', c, { em: 0, gloss: 0, rnd: 20 }); const k = (free) => { cloth.em = free; cloth.gl = 40; }; const s = cloth.n; k(0); const A = P(u0, y, 0.02), B = P(u1, y, 0.02), C = P(u1, y - 0.42, 0.95), D = P(u0, y - 0.42, 0.95), E = P(u1, y - 0.62, 0.96), F = P(u0, y - 0.62, 0.96); cloth.vert(...A, 0, 1, 0, u0, 0); cloth.vert(...B, 0, 1, 0, u1, 0); k(30); cloth.vert(...C, 0, 1, 0, u1, 1); cloth.vert(...D, 0, 1, 0, u0, 1); k(120); cloth.vert(...E, 0, 1, 0, u1, 1.2); cloth.vert(...F, 0, 1, 0, u0, 1.2); cloth.tri3(s, s + 3, s + 2); cloth.tri3(s, s + 2, s + 1); cloth.tri3(s + 3, s + 5, s + 4); cloth.tri3(s + 3, s + 4, s + 2); }
   near.mat('beam', '#5b4230'); for (const u of [q.u - 0.22, q.u + q.w + 0.22]) near.beam(P(u, y - 0.85, 0.03), P(u, y - 0.43, 0.93), 0.045, 0.045, [1, 0, 0]);

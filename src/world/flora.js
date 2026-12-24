@@ -33,7 +33,7 @@ void main(){
   wp.x += fl * sin(uTime * 2.3 + wp.x * 1.7 + wp.y * 1.3 + iInf.z * 9.0);
   wp.z += fl * cos(uTime * 2.0 + wp.z * 1.9 + wp.y * 1.1 + iInf.z * 7.0);
   vWP = wp; vRP = wp - uCam; vN = n; vCol = aCol; vUv = aUv; vMat = aMat; vInf = iInf;
-  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (wp - uCam), 1.0);
+  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (wp - uEye), 1.0);
 }`;
 const PLANT_F = /* glsl */`
 in vec3 vWP; in vec3 vRP; in vec3 vLP; in vec3 vN; in vec4 vCol; in vec2 vUv; flat in vec4 vMat; flat in vec4 vInf;
@@ -103,7 +103,7 @@ void main(){
   float near = (1.0 - smoothstep(0.25, 0.85, d)) * k; wp.xz += normalize(rel + 1e-3) * near * 0.22; wp.y -= near * 0.12 * tall;
   vWP = wp; vH = aCol.a;
   vC = iInf.yzw * (0.86 + 0.28 * aMat.y / 255.0);
-  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (wp - uCam), 1.0);
+  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (wp - uEye), 1.0);
 }`;
 const GRASS_F = /* glsl */`
 in vec3 vWP; in vec3 vC; in float vH;

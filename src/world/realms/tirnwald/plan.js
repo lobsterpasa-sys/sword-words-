@@ -71,7 +71,7 @@ export class ListenholmPlan extends RealmPlan {
     ];
     this.south.gap = this.east.gap = (x, z) => this.water(x, z) < 9.6; // над оврагом мостовой нет, там мост
     // тропа стражи вдоль ограды
-    const arc = (r, a0, a1) => { const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / 4)); return Array.from({ length: n + 1 }, (_, i) => pol(r, lerp(a0, a1, i / n))); }, foot = (r, a, b) => s('Тропа Стражи', arc(r, a, b), 1.2, D, { straight: true, foot: true });
+    const arc = (r, a0, a1) => { const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / 4)); return Array.from({ length: n + 1 }, (_, i) => pol(r, lerp(a0, a1, i / n))); }, foot = (r, a, b) => s('Тропа Стражи', arc(r, a, b).map(([x, z]) => { const L = Math.hypot(x, z), k = 1 + 2.6 / L * Math.exp(-((Math.hypot(x - 137.4, z - 23.2) / 9) ** 2)); return [x * k, z * k]; }), 1.2, D, { straight: true, foot: true }); /* у источника тропа отступает к ограде */
     this.foot = [foot(139.4, 271.8, 392), foot(139.4, 266, 224), foot(139.4, 60, 199)];
     this.aside();
   }

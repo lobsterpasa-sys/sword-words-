@@ -13,7 +13,7 @@ void main(){
   float a = iPos.w, ca = cos(a), sa = sin(a); vec3 p = position * vec3(iSz.x, iSz.y, 1.0);
   p.xz = vec2(p.x * ca + p.z * sa, p.z * ca - p.x * sa); vN = vec3(aN.x * ca + aN.z * sa, aN.y, aN.z * ca - aN.x * sa);
   vWP = (modelMatrix * vec4(p + iPos.xyz, 1.0)).xyz; vRP = vWP - uCam; vCol = aCol; if (aMat.w > 0.5) vCol.rgb *= iCol.rgb; vUv = aUv * vec2(1.0); vMat = aMat;
-  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vWP - uCam), 1.0);
+  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vWP - uEye), 1.0);
 }`;
 const F = /* glsl */`
 in vec3 vWP; in vec3 vRP; in vec3 vN; in vec4 vCol; in vec2 vUv; flat in vec4 vMat; uniform float uIn;

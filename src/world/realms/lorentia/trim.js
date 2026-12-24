@@ -46,7 +46,7 @@ export const TRIM = {
   door(K, h, L, D, P, s, env) {
     const { base, near } = K.out, fine = near.fine || near, w = D.w, y = D.h + 0.15, r = K.rng; if (s < 0) { col(base, h, 1); boxOn(base, P, -0.22, D.h + 0.15, w + 0.22, D.h + 0.27, -0.01, 0.14, 'z'); return; }
     if (h.rich > 0.5 || h.big) { // портал: пилястры и люнет с решёткой
-      col(base, h, 1.02); for (const u of [-0.4, w + 0.18]) { boxOn(base, P, u, 0, u + 0.22, y, -0.01, 0.1, 'zy'); col(base, h, 1.1); boxOn(base, P, u - 0.04, y - 0.14, u + 0.26, y, 0, 0.14, 'z'); boxOn(base, P, u - 0.04, 0, u + 0.26, 0.24, 0, 0.14, 'zy'); col(base, h, 1.02); } boxOn(base, P, -0.46, y, w + 0.46, y + 0.1, -0.01, 0.16, 'z');
+      col(base, h, 1.02); for (const u of [-0.4, w + 0.18]) { boxOn(base, P, u, 0, u + 0.22, y, -0.01, 0.1, 'zy'); col(base, h, 1.1); boxOn(base, P, u - 0.04, y - 0.14, u + 0.26, y, 0, 0.14, 'z'); boxOn(base, P, u - 0.04, 0, u + 0.26, 0.24, 0, 0.14, 'zy'); col(base, h, 1.02); } boxOn(base, P, -0.46, y - 0.006, w + 0.46, y + 0.1, -0.01, 0.16, 'z');
       const cv = y + 0.1, R = w / 2 + 0.04, ky = Math.min(0.86, (L.floors[0].y1 - 0.14 - cv) / (R + 0.2)); near.mat('plain', '#1d1a18', { ao: 0.5, gloss: 0.3 }); const p = []; for (let i = 0; i <= 8; i++) { const a = Math.PI * i / 8; p.push(P(w / 2 + Math.cos(a) * R, cv + Math.sin(a) * R * ky, 0.012)); } near.poly(p); ring(base, fine, P, h, w / 2, cv, R - 0.01, 0.15, 0.05, 9, ky); fine.mat('metal', '#3a3d42', { gloss: 0.3 }); for (let i = 1; i < 6; i++) { const a = Math.PI * i / 6; fine.beam(P(w / 2, cv, 0.03), P(w / 2 + Math.cos(a) * R, cv + Math.sin(a) * R * ky, 0.03), 0.022, 0.022); } void env; return;
     }
     if (h.seed % 5 < 2) { // полосатый навес на железных прутьях

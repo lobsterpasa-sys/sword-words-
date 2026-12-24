@@ -95,7 +95,7 @@ const wallMat = (h, kind, k) => (g) => {
 /** Наружный облик дома. */
 export function buildHouse(h, plan, out, env) {
   const L = houseLayout(h, plan), r = new RNG(h.seed ^ 0x51ab), { hx, hz } = L;
-  const K = new Kit({ rect: h.rect, y: h.y, out, col: env.col, rng: r, lights: env.lights });
+  const K = new Kit({ rect: h.rect, y: h.y, out, col: env.col, rng: r, lights: env.lights, acts: env.acts });
   const { base, near, far, cloth } = out, kinds = L.floors.map((f) => (f.k === 0 ? h.low : h.high)), beamC = h.beam;
   const depth = h.y - h.lo + 0.7;
   // цоколь

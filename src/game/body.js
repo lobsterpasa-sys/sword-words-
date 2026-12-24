@@ -57,7 +57,7 @@ export class Body {
 
   /** wx, wz — желаемая скорость; jump — оттолкнуться. Возвращает события кадра. */
   step(dt, wx, wz, jump) {
-    const ev = { jumped: false, landed: 0, splash: 0 }, wasGround = this.ground, sea = 0;
+    const ev = { jumped: false, landed: 0, splash: 0 }, wasGround = this.ground, L0 = this.city?.lake, sea = L0 && L0.in(this.x, this.z) ? L0.y : 0;
     this.h = this.crouch ? BODY.crouch : BODY.stand;
     // разгон: на земле быстрый, в воздухе слабый
     const k = this.swim ? 3.2 : this.ground ? 11 : 2.2, a = 1 - Math.exp(-k * dt); this.vx += (wx - this.vx) * a; this.vz += (wz - this.vz) * a;

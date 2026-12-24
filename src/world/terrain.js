@@ -13,7 +13,7 @@ const EDGE = 420;                                 // запас за краем 
 const hex = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const COL = {
   lush: hex('#51803a'), lush2: hex('#6f9548'), dry: hex('#a39757'), cold: hex('#718a5c'), wood: hex('#4f6331'),
-  sand: hex('#dcc391'), desert: hex('#dfb876'), desert2: hex('#c99a5a'), rock: hex('#8e877c'), rockCold: hex('#868d96'), rockRed: hex('#b98457'),
+  sand: hex('#dcc391'), desert: hex('#e0b27e'), desert2: hex('#cb945e'), rock: hex('#8e877c'), rockCold: hex('#868d96'), rockRed: hex('#b98457'),
   snow: hex('#d9e1ec'), mud: hex('#8a7550'), path: hex('#b29468'), arena: hex('#d2b583'), wheat: hex('#b9964a'), plow: hex('#80603f'), cabbage: hex('#7c7040'),
 };
 // хранение цвета в 8 битах: sRGB-подобный корень

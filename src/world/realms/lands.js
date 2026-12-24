@@ -176,7 +176,7 @@ const sahrim = {
   },
   prepare(S) {
     const p = SAH.pal; S.grades = [grade([[-40, 0, 0], [-46, 0, 0.1], [-57, 0, p[4]], [-64, 0, p[4]]], 5.4, { straight: true, sh: 1.4, steps: 'sand', name: 'Дворцовая лестница' })].map((g) => bake(g, 1.5));
-    S.exit = [[0, -150], [2, -186], [6, -250]];
+    S.exit = [[0, -150], [1.6, -178], [3, -206], [2, -234], [-12, -262]];
   },
   ground(geo, S, x, z) {
     const n = geo.nMisc.n((x + S.x) * 0.019, (z + S.z) * 0.019), r = Math.hypot(x, z), L = SAH.lake, p = SAH.pal; let h = S.base + 0.35 * n + 1.2 * smooth(40, 140, r);

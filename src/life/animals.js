@@ -21,7 +21,7 @@ export class Animals {
     // та самая пропавшая кошка с доски объявлений: сидит за усыпальницей
     const G = P.graveyard; if (G) this.countess = this.list[this.list.push(this.make({ kind: 'cat', x: G.wx(3.35, -G.hz + 1.45), z: G.wz(3.35, -G.hz + 1.45), yaw: G.r + 0.5, coat: 0, name: 'Графиня', still: true, sits: true })) - 1];
   }
-  make(p) { const r = this.r; return { id: this.ids = (this.ids || 0) + 1, kind: p.kind, x: p.x, z: p.z, y: p.y ?? this.city.plan.gy(p.x, p.z), hx: p.x, hz: p.z, yaw: p.yaw || 0, coat: p.coat || 0, pen: p.pen, pond: p.pond, still: p.still, saddle: p.saddle, load: p.load, down: p.down, cock: p.cock, lie: p.down ? 1 : 0, graze: p.graze, sits: p.sits, name: p.name, roam: p.roam || (BIRD[p.kind] ? 3.5 : 6), flock: p.flock, ph: r.next() * 6, k: r.next() * 100, t: r.next() * 4, mode: 0, v: 0, neck: 0, fly: 0, s: r.range(0.92, 1.08) * (p.scale || 1), fixY: p.y !== undefined }; }
+  make(p) { const r = this.r; return { id: this.ids = (this.ids || 0) + 1, kind: p.kind, x: p.x, z: p.z, y: p.y ?? this.city.plan.gy(p.x, p.z), hx: p.x, hz: p.z, yaw: p.yaw || 0, coat: p.coat || 0, pen: p.pen, pond: p.pond, still: p.still, saddle: p.saddle, load: p.load, down: p.down, cock: p.cock, lie: p.down ? 1 : 0, graze: p.graze, sits: p.sits, name: p.name, roam: p.roam || (BIRD[p.kind] ? 3.5 : 6), flock: p.flock, ph: r.next() * 6, k: r.next() * 100, t: r.next() * 4, mode: 0, v: 0, neck: 0, fly: 0, s: r.range(0.92, 1.08) * (p.scale || 1), fixY: p.y !== undefined, trek: p.trek, off: p.off || 0 }; }
 
   /** Поведение: стоит, щиплет, гуляет; птицы разлетаются от бегущего. */
   think(a, dt, px, pz, pv, night) {
@@ -30,6 +30,11 @@ export class Animals {
     if (a.fly) return; a.t -= dt; a.rest = a.down || (LIE[a.kind] && a.mode === 0 && !a.still && (night ? a.kind !== 'cat' : a.nap));
     if (d < 1.15 && !a.still && a.kind !== 'pigeon' && pv > 0.6) { const an = Math.atan2(a.x - px, a.z - pz); if (a.mode !== 2) { if (b && r.chance(0.5)) this.sound?.(a.kind, a.x, a.y, a.z); a.mode = 2; } a.t = 0.9; this.goal(a, a.x + Math.sin(an) * 1.6, a.z + Math.cos(an) * 1.6); }
     if (a.t <= 0) { if (night && a.kind !== 'cat') { a.mode = 0; a.t = 4 + r.next() * 6; a.nod = 0; } else { const q = r.next(); if (!a.still && q < (a.kind === 'dog' ? 0.55 : b ? 0.5 : 0.34)) { a.mode = 1; a.nap = false; a.t = r.range(1.5, 4.5); let x = a.hx + r.range(-1, 1) * a.roam, z = a.hz + r.range(-1, 1) * a.roam; const P = a.pond || a.pen; if (P) { x = P.wx(r.range(-0.8, 0.8) * P.hx, r.range(-0.8, 0.8) * P.hz); z = 0; const u = r.range(-0.8, 0.8) * P.hx, v = r.range(-0.8, 0.8) * P.hz; x = P.wx(u, v); z = P.wz(u, v); } this.goal(a, x, z); } else { a.mode = 0; a.t = r.range(1.5, 5); a.nod = q > 0.62 || b ? 1 : 0; a.nap = !a.nod && r.chance(a.kind === 'dog' || a.kind === 'cat' ? 0.4 : 0.22); a.perch = !a.nap && r.chance(0.7); if (a.nap) a.t += r.range(6, 22); else if (a.perch && SPEC[a.kind]?.sit) a.t += r.range(2, 9); if (r.chance(b ? 0.05 : 0.07) && d < 22) this.sound?.(a.cock && r.chance(0.5) ? 'crow' : a.kind, a.x, a.y, a.z); } } }
+  }
+  /** Караван идёт цепочкой по кругу; встаёт на ночь и если кто-то стоит на пути. */
+  trek(T, dt, px, pz, night) {
+    const L = T.p.len, M = T.list.length ? T.list : (T.list = this.list.filter((a) => a.trek === T)); let stop = night; for (const a of M) { const u = px - a.x, w = pz - a.z, s = Math.sin(a.yaw), k = Math.cos(a.yaw), f = u * s + w * k; if (f > 0 && f < 3.1 && Math.abs(u * k - w * s) < 1.25) stop = true; } T.v = damp(T.v, stop ? 0 : 1.12, 2.2, dt); T.s = (T.s + T.v * dt) % L;
+    for (const a of M) { const q = T.p.at((T.s - a.off + L) % L); a.x = q.x; a.z = q.z; a.yaw += angDiff(Math.atan2(q.dx, q.dz), a.yaw) * Math.min(1, dt * 2.5); a.y = this.city.plan.gy(a.x, a.z); a.v = T.v; a.mode = T.v > 0.1 ? 1 : 0; a.rest = false; a.ph += T.v * dt / SPEC.camel.step * TAU; }
   }
   goal(a, x, z) { if (a.pen && !a.pond) { const P = a.pen, u = clamp(P.lx(x, z), -P.hx * 0.86, P.hx * 0.86), v = clamp(P.lz(x, z), -P.hz * 0.86, P.hz * 0.86); x = P.wx(u, v); z = P.wz(u, v); } a.gx = x; a.gz = z; }
   move(a, dt) {
@@ -43,8 +48,9 @@ export class Animals {
 
   update(cam, dt, time, P, night) {
     const c = this.city, x = cam.position.x - c.ox, z = cam.position.z - c.oz, pv = P ? Math.hypot(P.body.vx, P.body.vz) : 0; this.beast.begin(); this.bird.begin(); this.shown = [];
+    for (const T of c.treks || []) this.trek(T, dt, x, z, night);
     for (const a of this.list) {
-      const d = Math.hypot(a.x - x, a.z - z); if (d > this.R + 25) continue; this.think(a, dt, x, z, pv, night); this.move(a, dt); if (d > this.R || (a.kind === 'pigeon' && night)) continue; if (BIRD[a.kind] && d > this.R * 0.62) continue; const lod = d > 13 ? 1 : 0; if (BIRD[a.kind]) this.poseBird(a, time, lod, dt); else this.poseBeast(a, time, lod, dt, d, x, z); this.shown.push(a);
+      const d = Math.hypot(a.x - x, a.z - z), far = a.trek ? 2.6 : 1; if (d > this.R * far + 25) continue; if (!a.trek) { this.think(a, dt, x, z, pv, night); this.move(a, dt); } if (d > this.R * far || (a.kind === 'pigeon' && night)) continue; if (BIRD[a.kind] && d > this.R * 0.62) continue; const lod = d > 13 ? 1 : 0; if (BIRD[a.kind]) this.poseBird(a, time, lod, dt); else this.poseBeast(a, time, lod, dt, d, x, z); this.shown.push(a);
     }
     this.beast.end(); this.bird.end();
   }

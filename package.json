@@ -1,6 +1,6 @@
 {
   "name": "pyat-koron",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "private": true,
   "description": "Пять Корон — средневековый открытый мир от первого лица",
   "type": "module",

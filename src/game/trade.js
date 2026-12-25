@@ -1,10 +1,10 @@
 import { hash01, hashStr } from '../core/rng.js';
 import { clamp } from '../core/math.js';
 import { ITEMS, KINDS, coins } from './items.js';
-import { cleanStack, make, put } from './bag.js';
+import { BELT, cleanStack, make, put } from './bag.js';
 import { TEXTS } from '../world/texts.js';
 import { SELL } from '../talk/lore.js';
-import { like } from '../world/names.js';
+import { like, openTo } from '../world/names.js';
 
 // Торговля. У каждого продавца свой товар на день, свой кошель и свои цены: по стране, спросу, нраву и отношению к герою.
 // Что в одной стране дёшево, в другой ценится — на этом живут купцы.
@@ -25,26 +25,47 @@ export class Trade {
   shop(p) {
     const g = this.g, d = g.clock.day, old = this.S[p.i]; if (old && old.d === d) return old; const W = g.talk.lore.wares(p) || [], h = (id, n) => hash01(p.key, d, hashStr(id) + n), L = []; for (const id of W) { const I = ITEMS[id]; if (!I) continue; if (id === 'book') { const n = TEXTS.book.length, k = Math.floor(h(id, 1) * n); for (let i = 0; i < 3; i++) { const q = TEXTS.book[(k + i * 7) % n]; L.push(make(id, 1, { t: q.t, b: q.b, c: (k + i) % 5 })); } continue; } const cheap = I.p <= 3 ? 5 : I.p <= 9 ? 3 : I.p <= 30 ? 1.6 : 1, n = Math.max(I.p > 60 ? 0 : 1, Math.round(cheap * (0.5 + h(id, 2) * 1.3) * (I.st > 1 ? 1.4 : 0.8))); if (n && L.length < ROWS - 1) L.push(make(id, Math.min(n, I.st))); }
     for (const s of old?.L || []) if (s?.own && L.length < ROWS - 2 && h(s.id, 9) > 0.4) L.push({ ...s, own: undefined }); // купленное у героя ещё лежит
-    const purse = Math.round((ANY.has(like(p.trade)) || ANY.has(p.trade) ? 130 : p.job === 'innkeeper' ? 90 : 45) * (0.7 + h('m', 3) * 0.7) * (0.75 + (p.rich ?? 0.4) * 0.8)); while (L.length < ROWS) L.push(null); L.length = ROWS; return (this.S[p.i] = { d, L, m: purse, b: {} });
+    const purse = Math.round((ANY.has(like(p.trade)) || ANY.has(p.trade) ? 130 : p.job === 'innkeeper' ? 90 : 45) * (0.7 + h('m', 3) * 0.7) * (0.75 + (p.rich ?? 0.4) * 0.8) * (this.fence() === p ? 1.9 : 1)); while (L.length < ROWS) L.push(null); L.length = ROWS; return (this.S[p.i] = { d, L, m: purse, b: {} });
   }
   /** Во что вещь ценится здесь. */
   worth(id) { const [cheap, dear] = LOCAL[this.g.realm.i] || LOCAL[0]; return ITEMS[id].p * (cheap.has(id) ? 0.72 : dear.has(id) ? 1.45 : 1); }
   /** Насколько продавец уступчив: друзьям дешевле, недругам дороже. */
   mood(p) { const q = this.g.minds.of(p), M = this.g.minds.man(p); return clamp(1.12 - q.r * 0.0025 + (M.tr.greed - 0.5) * 0.12 - (q.disc === this.g.clock.day ? 0.13 : 0), 0.82, 1.45); }
   buy(p, s) { return Math.max(1, Math.round(this.worth(s.id) * this.mood(p))); }
+  /** Скупщик краденого: самый прижимистый и наименее честный купец столицы. Один на город, всегда один и тот же. */
+  fence() {
+    const g = this.g, c = g.city, L = g.people?.list; if (!c || !L?.length) return null; if (c.fence !== undefined) return c.fence; const t = c.plan.marks?.tavern, tv = t?.rect || t; let b = null, bs = -1e9;
+    for (const p of L) { if (like(p.trade) !== 'merchant' || p.first === false || p.child || p.age < 25 || p.job !== 'shop' || /[ ,«]/.test(p.role || '') || p.fix || p.stall || !p.house || p.house.special) continue; const T = g.minds.man(p).tr, s = T.greed - T.honest * 1.4 - (tv ? Math.hypot(p.home.x - tv.x, p.home.z - tv.z) / 260 : 0); if (s > bs) { bs = s; b = p; } }
+    if (b) b.house.open = [8, 21]; return (c.fence = b);
+  }
+  /** На улице при страже скупщик краденого не возьмёт. */
+  watched(p) { return !p.room && this.g.people.shown.some((q) => (q.job === 'guard' || q.job === 'sergeant') && Math.hypot(q.x - p.x, q.z - p.z) < 9 && Math.abs(q.y - p.y) < 3); }
+  /** Берёт ли продавец такую вещь и за какую долю цены. 0 — не берёт. */
+  takes(p, s) {
+    const I = ITEMS[s.id]; if (!I || I.k === 'money') return 0; if (s.w) return this.fence() === p ? 0.35 : 0; if (s.id === 'letter' || (s.id === 'flask' && I.p > 0 && p.trade !== 'merchant')) return 0; const W = this.g.talk.lore.wares(p) || [], T = like(p.trade), own = W.includes(s.id) || SELL[T]?.split(' ').includes(s.id), kin = W.some((id) => ITEMS[id]?.k === I.k), any = ANY.has(p.trade) || ANY.has(T), food = p.job === 'innkeeper' && (I.k === 'food' || I.k === 'drink'), k = own ? 0.62 : food ? 0.56 : any ? 0.5 : kin ? 0.42 : 0; return k;
+  }
+  /** Цена за одну вещь, если таких сегодня уже продано sold штук. */
+  cost(p, s, sold) { const I = ITEMS[s.id], k = this.takes(p, s); if (!k) return 0; const v = (I.p ? this.worth(s.id) : 6) * k * (2 - this.mood(p)) * Math.pow(s.w ? 0.96 : 0.93, sold); return v < 0.5 ? (s.w ? 1 : I.p ? (sold > 6 ? 0 : 1) : 0) : Math.max(1, Math.floor(v + 0.25)); }
   /** Сколько дадут за вещь; 0 — не берут. */
-  sell(p, s) {
-    const I = ITEMS[s.id], S = this.shop(p); if (!I || I.k === 'money' || s.w || s.id === 'letter' || (s.id === 'flask' && I.p > 0 && p.trade !== 'merchant')) return 0; const W = this.g.talk.lore.wares(p) || [], T = like(p.trade), own = W.includes(s.id) || SELL[T]?.split(' ').includes(s.id), kin = W.some((id) => ITEMS[id]?.k === I.k), any = ANY.has(p.trade) || ANY.has(T), food = p.job === 'innkeeper' && (I.k === 'food' || I.k === 'drink'), k = own ? 0.62 : food ? 0.56 : any ? 0.5 : kin ? 0.42 : 0; if (!k) return 0;
-    const sold = S.b[s.id] || 0, v = this.worth(s.id) * k * (2 - this.mood(p)) * Math.pow(0.93, sold); return v < 0.5 ? (I.p ? (sold > 6 ? 0 : 1) : 0) : Math.max(1, Math.floor(v + 0.25));
+  sell(p, s) { return this.takes(p, s) ? this.cost(p, s, this.shop(p).b[s.id] || 0) : 0; }
+  /** Сбыть разом всё краденое из рюкзака; вещи на поясе остаются. go — продать, иначе только посчитать. */
+  bulk(p, go) {
+    const B = this.g.bag, S = this.shop(p), b = { ...S.b }; let m = S.m, sum = 0, n = 0, left = 0;
+    for (let i = BELT; i < B.slots.length; i++) { const s = B.slots[i]; if (!s?.w) continue; const N = s.n; let k = 0; while (k < N) { const v = this.cost(p, s, b[s.id] || 0); if (!v || v > m) break; m -= v; sum += v; b[s.id] = (b[s.id] || 0) + 1; k++; } n += k; left += N - k; if (go && k) B.takeAt(i, k); }
+    if (go && n) { S.m = m; S.b = b; B.gain(sum); this.deal(p, sum); } return { n, sum, left };
+  }
+  /** Ближайший, кто купит вещь; без id — тот, кто берёт всё. */
+  buyer(id, me) {
+    const g = this.g, P = g.player, L = g.talk.lore; let b = null, bd = 1e9; for (const p of g.people.list) { if (p === me || p.child || p.first === false && !p.stall || !L.wares(p)) continue; if (id ? !this.takes(p, { id, n: 1 }) : !(ANY.has(p.trade) || ANY.has(like(p.trade)))) continue; if (!p.stall && !p.fix && p.job !== 'innkeeper' && !openTo(p.trade)) continue; const at = p.stall || p.fix || p.home; if (!at) continue; const d = Math.hypot(at.x - P.x, at.z - P.z); if (d < bd) { bd = d; b = { p, x: at.x, z: at.z }; } } return b;
   }
   /** Открыть лавку. id — о какой вещи спрашивали. */
   open(p, o = {}) {
-    const g = this.g; if (g.minds.of(p).r <= -40) { g.ui.chat.start(p); g.ui.chat.note(`${p.name} не хочет с вами торговать.`); return; } p.met = true; const S = this.shop(p), ui = g.ui, no = (t) => { ui.toast(t, '', 2.6 + t.length * 0.03); g.audio.ui('tick'); }, shop = {
-      title: p.stall ? STALLS[p.stall.kind2] || 'Лавка' : (p.job === 'innkeeper' ? 'Трактир' : p.home?.title && p.home.o?.house?.trade ? p.home.title : 'Торг'), L: S.L, who: `${g.people.fullTitle(p)}`, get note() { return `В кошеле продавца: ${coins(S.m)}.${g.minds.of(p).disc === g.clock.day ? ' Вам сегодня уступают в цене.' : ''}`; }, buy: (s) => this.buy(p, s), sell: (s) => this.sell(p, s), first: o.id ? S.L.findIndex((s) => s?.id === o.id) : -1,
-      tell: (s, mine) => { const I = ITEMS[s.id], v = mine ? this.sell(p, s) : this.buy(p, s); return mine ? (s.w ? 'Краденое здесь не возьмут.' : v ? `Дадут ${coins(v)}${s.n > 1 ? ' за штуку' : ''}. ${this.rate(s.id)}` : `${p.name} такое не покупает.`) : `${coins(v)}${s.n > 1 ? ' за штуку' : ''}. ${this.use(I)}${this.rate(s.id)}`; },
+    const g = this.g; if (g.minds.of(p).r <= -40) { g.ui.chat.start(p); g.ui.chat.note(`${p.name} не хочет с вами торговать.`); return; } p.met = true; const S = this.shop(p), ui = g.ui, no = (t) => { ui.toast(t, '', 2.6 + t.length * 0.03); g.audio.ui('tick'); }, fence = () => this.fence() === p, shop = {
+      title: p.stall ? STALLS[p.stall.kind2] || 'Лавка' : (p.job === 'innkeeper' ? 'Трактир' : p.home?.title && p.home.o?.house?.trade ? p.home.title : 'Торг'), L: S.L, who: `${g.people.fullTitle(p)}`, get note() { const hot = g.bag.slots.some((s) => s?.w); return `В кошеле продавца: ${coins(S.m)}.${g.minds.of(p).disc === g.clock.day ? ' Вам сегодня уступают в цене.' : ''}${!hot ? '' : fence() ? ' Краденое (с красной точкой) здесь берут за треть цены.' : ' Краденое (с красной точкой) здесь не возьмут.'}`; }, buy: (s) => this.buy(p, s), sell: (s) => this.sell(p, s), first: o.id ? S.L.findIndex((s) => s?.id === o.id) : -1,
+      tell: (s, mine) => { const I = ITEMS[s.id], v = mine ? this.sell(p, s) : this.buy(p, s); return mine ? (s.w && !v ? 'Краденое здесь не возьмут. Спросите в трактире, кто его скупает.' : s.w ? `Дадут ${coins(v)}${s.n > 1 ? ' за штуку' : ''}. За краденое платят меньше.` : v ? `Дадут ${coins(v)}${s.n > 1 ? ' за штуку' : ''}. ${this.rate(s.id)}` : `${p.name} такое не покупает.`) : `${coins(v)}${s.n > 1 ? ' за штуку' : ''}. ${this.use(I)}${this.rate(s.id)}`; },
       doBuy: (s, n, i) => { n = Math.min(n, s.n); const v = this.buy(p, s); if (g.bag.coins < v) { no('Не хватает монет'); return; } n = Math.min(n, Math.floor(g.bag.coins / v)); const left = g.bag.add({ ...s, n, own: undefined }), k = n - left; if (!k) { no('Рюкзак полон'); return; } g.bag.pay(v * k); S.m += v * k; s.n -= k; if (s.n <= 0) S.L[i] = null; this.deal(p, v * k); if (left) no('Больше в рюкзак не влезло'); g.audio.ui('coin'); },
-      doSell: (s, n, i) => { let k = 0, sum = 0; n = Math.min(n, s.n); const q = { ...s, n: 1 }; while (k < n) { const v = this.sell(p, s); if (!v || S.m < v) break; S.m -= v; sum += v; S.b[s.id] = (S.b[s.id] || 0) + 1; k++; } if (!k) { no(this.sell(p, s) ? `${p.name}: «Мой кошель пуст. Приходите завтра»` : `${p.name}: «Это мне ни к чему»`); return; } g.bag.takeAt(i, k); put(S.L, { ...q, n: k, own: 1 }); g.bag.gain(sum); this.deal(p, sum); if (k < n) no(`${p.name}: «На остальное монет не хватит»`); g.audio.ui('coin'); },
-      extra: (refresh) => { const c = g.minds.of(p); return c.disc === g.clock.day || c.no === g.clock.day ? [] : [{ t: 'Поторговаться', f: () => { const r = g.talk.reply(p, 'Уступишь в цене?'); if (c.disc !== g.clock.day) c.no = g.clock.day; ui.toast(`${p.name}: «${r.text}»`, c.disc === g.clock.day ? 'good' : '', 3.5 + r.text.length * 0.04); g.audio.speak(p, r.text); refresh(); } }]; },
+      doSell: (s, n, i) => { if (s.w && fence() && this.watched(p)) { no(`${p.name}: «Не при страже! Отойдём или зайдите ко мне домой»`); return; } let k = 0, sum = 0; n = Math.min(n, s.n); const q = { ...s, n: 1 }; while (k < n) { const v = this.sell(p, s); if (!v || S.m < v) break; S.m -= v; sum += v; S.b[s.id] = (S.b[s.id] || 0) + 1; k++; } if (!k) { no(this.sell(p, s) ? `${p.name}: «Мой кошель пуст. Приходите завтра»` : `${p.name}: «Это мне ни к чему»`); return; } g.bag.takeAt(i, k); if (!s.w) put(S.L, { ...q, n: k, own: 1 }); g.bag.gain(sum); this.deal(p, sum); if (k < n) no(`${p.name}: «На остальное монет не хватит»`); g.audio.ui('coin'); },
+      extra: (refresh, done) => { const c = g.minds.of(p), D = fence() ? this.bulk(p) : null, X = D?.n ? [{ t: `Сбыть всё из рюкзака: ${coins(D.sum)}`, i: 'coin', main: true, f: () => { if (this.watched(p)) { no(`${p.name}: «Не при страже! Отойдём или зайдите ко мне домой»`); return; } const r = this.bulk(p, true); done?.(); ui.toast(`${p.name}: «${r.left ? `Беру на ${coins(r.sum)}. На остальное не хватит, приходите завтра` : `Беру всё разом, ${coins(r.sum)}. Откуда вещи, не спрашиваю`}»`, 'good', 5); g.audio.ui('coin'); refresh(); } }] : []; return c.disc === g.clock.day || c.no === g.clock.day ? X : [...X, { t: 'Поторговаться', f: () => { const r = g.talk.reply(p, 'Уступишь в цене?'); if (c.disc !== g.clock.day) c.no = g.clock.day; ui.toast(`${p.name}: «${r.text}»`, c.disc === g.clock.day ? 'good' : '', 3.5 + r.text.length * 0.04); g.audio.speak(p, r.text); refresh(); } }]; },
       onClose: (moved) => { if (moved) { g.save('auto'); g.ui.chat.idle = 0; } },
     }; ui.open('bag', { shop });
   }

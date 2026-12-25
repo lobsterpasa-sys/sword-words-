@@ -179,7 +179,7 @@ kbd { font: 700 .82em/1 var(--ui); color: #2a1a0b; background: linear-gradient(#
 .pic { position: absolute; inset: 4%; background-image: var(--icons); background-repeat: no-repeat; pointer-events: none; }
 .cell > * { pointer-events: none; } .cell small { position: absolute; left: 4px; top: 3px; font-size: .66rem; font-weight: 700; color: #e9cf8b99; } .touch .belt .cell small { display: none; }
 .cell .n, .ghost .n { position: absolute; right: 3px; bottom: 2px; font-size: .84rem; line-height: 1; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 5px #000; }
-.cell.pz .n { top: 3px; bottom: auto; }
+.cell.pz .n { top: 3px; bottom: auto; } .cell.pz:has(.w) .n { right: 13px; }
 .cell .w { position: absolute; right: 3px; top: 3px; width: 7px; height: 7px; border-radius: 50%; background: #ff6a4a; box-shadow: 0 0 4px #000; }
 .cell .fl { position: absolute; left: 12%; right: 12%; bottom: 3px; height: 3px; border-radius: 2px; background: #0009; overflow: hidden; } .cell .fl i { display: block; height: 100%; background: #6fc0ea; }
 .cell .pr { position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0 2px; font: 700 .74rem/1 var(--ui); text-align: center; color: #ffe08a; background: #120a06cc; border-radius: 0 0 5px 5px; }

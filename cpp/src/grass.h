@@ -13,6 +13,7 @@ public:
 	void town(const Town &t, bool on);
 	void update(double ex, double ez, double ox, double oz);
 	bool ready() const { return pending == 0 && !want; }
+	void set_view(float r, float k); // до какой дали растёт и насколько густо
 	/** Застроено ли место (полы, стены, лестницы) — там ничего не растёт. */
 	struct Mask { double x0 = 0, z0 = 0; int n = 0; std::vector<uint8_t> a; bool at(double x, double z) const { const int i = int(std::floor((x - x0) * 2)), j = int(std::floor((z - z0) * 2)); return i >= 0 && j >= 0 && i < n && j < n && a[size_t(j) * n + i]; } };
 	std::vector<std::shared_ptr<const Mask>> masks_at(double x0, double z0, double x1, double z1) const;

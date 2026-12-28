@@ -1,7 +1,11 @@
 #pragma once
+#include "player.h"
+#include "sound.h"
+#include "ui.h"
 #include "world.h"
+#include <godot_cpp/classes/input_event.hpp>
 
-// Игра: загрузка, кадр, снимки для проверки.
+// Игра: загрузка, кадр, управление, двери и предметы, сохранение, снимки для проверки.
 
 namespace five {
 
@@ -13,15 +17,21 @@ protected:
 public:
 	void _ready() override;
 	void _process(double dt) override;
+	void _input(const Ref<InputEvent> &e) override;
+	void _notification(int what);
 
 private:
-	World *world = nullptr;
-	Camera3D *cam = nullptr;
-	struct Shot { int at = 10000; String file; Vector3 pos; float yaw, pitch, fov, hour; int frames; };
-	std::vector<Shot> shots;
-	size_t cur = 0;
-	int wait = 0;
-	void aim(const Shot &s);
+	World *world = nullptr; Camera3D *cam = nullptr; Ui *ui = nullptr; Sound snd; Player me; Prefs prefs; PackedStringArray args; String data = "res://data", cap;
+	// ---------- ход игры
+	enum Phase { BOOT, SETUP, LOADING, TITLE, PLAY, SHOTS } phase = BOOT; int ticks = 0; struct Goal { double x = 0, z = 0; float y = -1e9f, yaw = 0, pitch = 0; int town = -1; bool title = false, exact = false; } goal; float busy_t = 0, save_t = 0, shown_k = 0; double title_t = 0; int place_was = -1; bool started = false;
+	void go(const Goal &g, const String &what); void arrive(); bool spawn_near(Town &t, Goal &g); void start_new(); void capture(bool on); void apply(bool first); void play(float dt); void save(); bool restore(Goal &g); void title_view(float dt);
+	// ---------- что под рукой
+	struct Aim { int kind = 0; Town *t = nullptr; Door *d = nullptr; const Act *a = nullptr; Gate *g = nullptr; String title, main; } aim; float aim_t = 0; Aim find(); void use(); bool can(const Act &a) const; void perform(Town &t, const Act &a); void hear(float dt); void look_around(); int hour_was = -1; float busy_act = 0; double dirt = -1e9;
+	// ---------- качество
+	double acc = 0; int frames = 0; float fps = 60, slow = 0; void quality(int q); void measure(float dt);
+	Wish wish; bool keys[8] = {}, hit_use = false, hit_jump = false, hit_crouch = false; Vector2 mouse;
+	// ---------- снимки
+	struct Shot { int at = 10000; String file; Vector3 pos; float yaw, pitch, fov, hour; int frames; }; std::vector<Shot> shots; size_t cur = 0; int wait = 0; void read_shots(const String &path); void aim_shot(const Shot &s); void shoot(); void bake(const String &out, const String &only); String walk; int walk_i = 0; float walk_t = 0; int snap = 0; void walk_test(float dt); void doors_test(bool rooms); // проверки: идти по списку приказов; войти в каждую дверь и выйти
 };
 
 } // namespace five

@@ -92,10 +92,7 @@ export class Kit {
     }
     if (this.col && o.solid !== false && (!this.inn || o.both || o.force)) {
       const seg = (u0, u1, v0, v1) => { if (u1 - u0 < 0.02 || v1 - v0 < 0.02) return; const m = (u0 + u1) / 2, q = P(m, 0, -t / 2); this.col.box(this.sub(q[0], q[2], (u1 - u0) / 2, t / 2, Math.atan2(-uz, ux)), this.y + v0, this.y + v1, o.tag ? { tag: o.tag } : undefined); };
-      const pass = holes.filter((h) => h.kind === 'door' || h.kind === 'open').sort((p, q) => p.u - q.u);
-      let u = 0;
-      for (const h of pass) { seg(u, h.u, y0, y1); seg(h.u, h.u + h.w, y0 + (h.v + h.h - y0), y1); if (h.v - y0 > 0.02) seg(h.u, h.u + h.w, y0, h.v); u = h.u + h.w; }
-      seg(u, L, y0, y1);
+      for (const [a, c, b, d] of splitWall(L, y0, y1, holes.filter((h) => h.kind === 'door' || h.kind === 'open'))) seg(a, b, c, d); // двери могут стоять одна над другой
     }
     return { P, L, ux, uz, nx, nz, ry: Math.atan2(-uz, ux) };
   }

@@ -64,5 +64,5 @@ void fragment() {
 		L.c = mix(L.c, rc, rk); nw = normalize(mix(nw, rn, rk)); L.r = mix(L.r, b.z, rk); L.ao = mix(L.ao, b.w, rk);
 	}
 	float edge = smoothstep(0.55, 0.05, wp.y); L.c *= mix(1.0, 0.5, edge); L.r = mix(L.r, 0.35, edge); // мокрая кромка
-	ALBEDO = clamp(L.c, 0.0, 0.9); ROUGHNESS = clamp(L.r, 0.3, 1.0); AO = L.ao; AO_LIGHT_AFFECT = 0.2; SPECULAR = 0.3; NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+	ALBEDO = clamp(L.c, 0.0, 0.9); ROUGHNESS = clamp(L.r, 0.3, 1.0); AO = L.ao; AO_LIGHT_AFFECT = 0.2; NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz); Amb am = around(wp, Nw); IRRADIANCE = vec4(ambient(am, nw) * (1.0 - 0.55 * smoothstep(0.2, 0.8, forest)), 1.0); SPECULAR = 0.3 * mix(0.15, 1.0, am.v.w);
 }

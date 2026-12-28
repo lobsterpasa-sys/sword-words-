@@ -8,7 +8,7 @@ namespace five {
 
 class Land {
 public:
-	static constexpr int R = 18, SIDE = R * 2, TILE = 512; // плиток на сторону, размер плитки, м
+	static constexpr int R = 20, SIDE = R * 2, TILE = 512; // плиток на сторону, размер плитки, м
 	static constexpr int N = 32, V1 = N + 1, LEVELS = 8;	// клеток в сетке, уровни 64 м … 8192 м
 	bool load(const String &dir, Jobs &jobs);
 	/** Высота узла двухметровой сетки. */

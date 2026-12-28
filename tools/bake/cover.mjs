@@ -1,7 +1,7 @@
 // Покров земли: оттенок и доли (камень, земля, снег, лес, поле) → плитки рядом с высотами.
 // node --import ./tools/bake/three.mjs tools/bake/cover.mjs <папка> <часть> <частей>
 import { mkdirSync, writeFileSync } from 'node:fs'; import { Out, zst } from './pack.mjs'; const { wildGeo } = await import('../../src/world/wild/build.js'), { groundColor } = await import('../../src/world/terrain.js');
-const D = process.argv[2], K = +process.argv[3] || 0, M = +process.argv[4] || 1, geo = wildGeo(process.argv[5] || 'Аренбург'), T = 512, R = 18; mkdirSync(D, { recursive: true }); const out = new Out(1 << 25), t0 = performance.now(); let n = 0; out.u32(0x31434b50).u32(0);
+const D = process.argv[2], K = +process.argv[3] || 0, M = +process.argv[4] || 1, geo = wildGeo(process.argv[5] || 'Аренбург'), T = 512, R = 20; mkdirSync(D, { recursive: true }); const out = new Out(1 << 25), t0 = performance.now(); let n = 0; out.u32(0x31434b50).u32(0);
 geo.roadEdge = () => 1e9; geo.fieldAt = () => null; geo.patches = []; geo.site = { x: 1e9, z: 1e9 }; // дороги, поля и дворы рисуются отдельно, с чёткими краями
 const cl = {}, o = new Float64Array(8), enc = (x) => Math.round(255 * Math.sqrt(Math.min(1, Math.max(0, x)))), q8 = (x) => Math.round(255 * Math.min(1, Math.max(0, x)));
 let k = 0; for (let j = -R; j < R; j++) for (let i = -R; i < R; i++) { const x0 = i * T, z0 = j * T; if (k++ % M !== K) continue; let mx = -99; for (let b = 0; b <= 8; b++) for (let a = 0; a <= 8; a++) mx = Math.max(mx, geo.height(x0 + a * 64, z0 + b * 64)); if (mx < -6) continue;

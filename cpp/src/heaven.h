@@ -37,10 +37,11 @@ public:
 	void set_time(int day, float hour) { clock.day = day; clock.min = hour * 60.; force = true; }
 	DirectionalLight3D *sun = nullptr, *moon = nullptr; Ref<ShaderMaterial> mat; Ref<Environment> env;
 	float inside = 0; // 1 — игрок в помещении: глаз привыкает к темноте
+	Vector3 a_up{ .1f, .2f, .4f }, a_to{ .2f, .25f, .3f }, a_away{ .1f, .15f, .25f }; // свет неба сверху, со стороны солнца и напротив
 	struct Force { float cover = -1, rain = -1, fog = -1, snow = -1; } fix; // для снимков
 private:
 	static constexpr int W = 96, H = 64; Jobs *jobs = nullptr; bool busy = false, force = true; Vector3 made{ 0, 0, 0 }; float haze_made = -1; Ref<ImageTexture> lut; float adapt = 1; bool first = true;
-	struct Air { Vector3 s; float haze; std::vector<float> px; Color sun, zen, hor; };
+	struct Air { Vector3 s; float haze; std::vector<float> px; Color sun, zen, hor; Vector3 up, to, away; };
 	static void scatter(Air &a); static Vector3 through(float y, float haze); static Vector3 light_from(const Vector3 &d, const Vector3 &s, float haze, Vector3 &ext, int n, int m);
 	void apply(const Air &a); Ref<ImageTexture3D> clouds();
 };

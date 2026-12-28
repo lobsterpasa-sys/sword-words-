@@ -1,5 +1,6 @@
 #pragma once
 #include "paint.h"
+#include "vis.h"
 #include <godot_cpp/classes/multi_mesh.hpp>
 #include <godot_cpp/classes/multi_mesh_instance3d.hpp>
 
@@ -26,24 +27,28 @@ public:
 	void town(Town &t, bool on);
 	void update(double ex, double ey, double ez, double ox, double oz, const Camera3D *cam);
 	bool ready() const { return pending == 0 && !want; }
+	void set_view(float k); // во сколько раз дальше или ближе видны подробности и лес
 	/** Стволы рядом (для столкновений): x, z, радиус, высота верха. */
 	void trunks(double x, double z, float r, std::vector<Vector4> &o) const;
+	/** Кроны в месте и вокруг него (для расчёта света). */
+	std::vector<Crown> crowns(const Town &t) const;
 	int find(const std::string &name) const { auto i = ids.find(name); return i == ids.end() ? -1 : i->second; }
 	int drawn = 0; Ref<ShaderMaterial> leaf, bark;
 
 private:
 	struct Chunk { double x0, z0; float size; int id = 0; bool far = false, small = false, live = false; std::vector<Plant> a; MultiMeshInstance3D *imp = nullptr; float lo = 0, hi = 0; };
-	struct Lot { MultiMeshInstance3D *node = nullptr; Ref<MultiMesh> mm; int cap = 0; std::vector<float> a; };
+	struct Lot { MultiMeshInstance3D *node = nullptr; Ref<MultiMesh> mm; int cap = 0; std::vector<float> a; Vector4 band; };
 	std::unordered_map<uint64_t, std::shared_ptr<Chunk>> chunks; std::unordered_map<int, std::shared_ptr<Chunk>> planted; std::unordered_map<std::string, int> ids;
 	std::vector<Lot> lots, shade; // модель × подробность
 	struct Bare { float x, z, r; }; std::vector<Bare> bare;
 	Node3D *parent = nullptr; Jobs *jobs = nullptr; const Land *land = nullptr; const Paint *paint = nullptr; const Climate *clim = nullptr;
 	Ref<ShaderMaterial> impm; Ref<ArrayMesh> quad;
-	int pending = 0; bool want = true; double lx = 1e18, lz = 1e18, sx = 1e18, sz = 1e18, lox = 1e18, loz = 1e18; Vector3 lf; bool dirty = true;
+	float vk = 1; int pending = 0; bool want = true; double lx = 1e18, lz = 1e18, sx = 1e18, sz = 1e18, lox = 1e18, loz = 1e18; Vector3 lf; bool dirty = true;
 	void grow(Chunk &c, float step, float mul) const;
 	void under(Chunk &c) const; // папоротник, грибы, пни, валежник, грядки
 	void orchards(Chunk &c) const;
 	void clean(double x, double z, float r, std::vector<Bare> &o) const;
+	void place(const Town &t, Chunk &c) const;
 	void impostors(Chunk &c, PackedFloat32Array &b) const;
 	void show(Chunk &c, const PackedFloat32Array &b);
 	void fill(Lot &l, const Ref<ArrayMesh> &mesh, bool shadow, const Vector4 &band);

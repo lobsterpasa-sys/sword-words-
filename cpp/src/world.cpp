@@ -1,4 +1,5 @@
 #include "world.h"
+#include "vis.h"
 #include <godot_cpp/classes/font_file.hpp>
 #include <godot_cpp/classes/font_variation.hpp>
 #include <godot_cpp/classes/json.hpp>
@@ -27,20 +28,27 @@ void World::setup(const String &d) {
 
 	env.instantiate(); env->set_tonemapper(Environment::TONE_MAPPER_AGX);
 	env->set_sdfgi_enabled(gi); env->set_sdfgi_use_occlusion(true); env->set_sdfgi_read_sky_light(true); env->set_sdfgi_cascades(5); env->set_sdfgi_min_cell_size(0.25f); env->set_sdfgi_bounce_feedback(0.45f); env->set_sdfgi_energy(1.35f);
-	env->set_ssao_enabled(true); env->set_ssao_radius(1.2f); env->set_ssao_intensity(1.5f); env->set_ssao_power(1.3f); env->set_ambient_light_energy(1.35f); env->set_glow_enabled(true); env->set_glow_intensity(0.35f); env->set_glow_bloom(0.02f);
+	env->set_ssao_enabled(true); env->set_ssao_radius(1.2f); env->set_ssao_intensity(1.15f); env->set_ssao_power(1.2f); env->set_glow_enabled(true); env->set_glow_intensity(0.35f); env->set_glow_bloom(0.02f);
 	env->set_fog_enabled(true); env->set_fog_sky_affect(0.f);
 	auto *we = memnew(WorldEnvironment); we->set_environment(env); add_child(we);
-	heaven.setup(this, &jobs, shader("sky"), env, low); heaven.clock.start("Аренбург"); heaven.frozen = true;
+	heaven.setup(this, &jobs, shader("sky"), env, low); heaven.clock.start("Аренбург"); heaven.frozen = true; glow.setup(this, [this](const char *n) { return shader(n); });
 }
 
 void World::rebase(double x, double z) { ox = std::round(x / 1024) * 1024; oz = std::round(z / 1024) * 1024; RenderingServer::get_singleton()->global_shader_parameter_set("g_origin", Vector2(float(ox), float(oz))); }
+
+/** Свет ближайшего места: пока далеко — общий, рядом — посчитанный заранее. */
+void World::light(double x, double z, float dt) {
+	Town *best = nullptr; double bd = 160; for (auto &t : towns.list) if (t->state == 2 && t->d && t->d->vis) { const double d = std::hypot(t->x - x, t->z - z) - t->r - (t->id == lit ? 25 : 0); if (d < bd) { bd = d; best = t.get(); } }
+	RenderingServer *rs = RenderingServer::get_singleton(); const int want = best ? best->id : -1; if (want != lit) { lit_k = dt > 0 ? std::max(0.f, lit_k - dt * 2.5f) : 0; if (lit_k <= 0 && best) { lit = want; const Vis &v = *best->d->vis; rs->global_shader_parameter_set("g_vis", v.tsky); rs->global_shader_parameter_set("g_lamp", v.tlamp); rs->global_shader_parameter_set("g_vsize", Vector4(1.f / (v.nx * v.cell), 1.f / (v.ny * v.cell), 1.f / (v.nz * v.cell), v.cell)); if (dt <= 0) lit_k = 1; } else if (lit_k <= 0) lit = -1; } else if (best) lit_k = std::min(1.f, lit_k + (dt > 0 ? dt * 1.2f : 1.f));
+	Vector4 b(0, 0, 0, 0); if (Town *t = lit >= 0 ? towns.by(lit) : nullptr) if (t->d && t->d->vis) { const Vis &v = *t->d->vis; b = Vector4(float(t->x - ox) + v.x0, v.y0, float(t->z - oz) + v.z0, lit_k); } rs->global_shader_parameter_set("g_vbox", b);
+}
 
 void World::update(const Vector3 &eye, double dt) {
 	RenderingServer::get_singleton()->global_shader_parameter_set("g_eye", eye); jobs.pump(3.0); const double x = eye.x + ox, z = eye.z + oz; { float W[7], n = 0; clim.at(x, z, W); for (int k = 0; k < 5; k++) n += share[k] = smooth(.06f, .94f, W[k + 2]); for (float &q : share) q = n > 1e-4f ? q / n : .2f; realm = int(std::max_element(share, share + 5) - share); } { // дороги и мостовые — местного цвета
 		static const Vector3 G[5][5] = { { { .40f, .30f, .19f }, { .33f, .30f, .26f }, { .47f, .43f, .37f }, { .44f, .42f, .37f }, { .55f, .52f, .45f } }, { { .3f, .245f, .175f }, { .19f, .195f, .205f }, { .3f, .305f, .31f }, { .33f, .33f, .325f }, { .45f, .445f, .43f } }, { { .235f, .175f, .105f }, { .2f, .135f, .078f }, { .36f, .26f, .155f }, { .215f, .235f, .165f }, { .33f, .345f, .27f } }, { { .5f, .355f, .21f }, { .33f, .185f, .115f }, { .4f, .25f, .16f }, { .62f, .48f, .31f }, { .54f, .4f, .25f } }, { { .42f, .35f, .25f }, { .36f, .32f, .26f }, { .5f, .45f, .37f }, { .6f, .52f, .38f }, { .5f, .45f, .36f } } };
 		static float was[5] = { -1, 0, 0, 0, 0 }; float ch = 0; for (int k = 0; k < 5; k++) ch += std::fabs(share[k] - was[k]); if (ch > .02f) { PackedVector3Array g; for (int c = 0; c < 5; c++) { Vector3 v; for (int k = 0; k < 5; k++) v += G[k][c] * share[k]; g.push_back(v); } land.set_param("ground_col", g); std::copy(share, share + 5, was); }
 	}
-	heaven.update(dt, share, eye, eye.y); towns.update(x, eye.y - 1.6, z, ox, oz, float(dt)); paint.update(x, z, jobs); land.update(x, z, ox, oz); flora.update(x, eye.y, z, ox, oz, cam); grass.update(x, z, ox, oz);
+	heaven.update(dt, share, eye, eye.y); towns.update(x, eye.y - 1.6, z, ox, oz, float(dt)); light(x, z, float(dt)); paint.update(x, z, jobs); land.update(x, z, ox, oz); flora.update(x, eye.y, z, ox, oz, cam); grass.update(x, z, ox, oz); heaven.inside = damp(heaven.inside, towns.inside ? 1.f : 0.f, dt > 0 ? 2.5f : 1e9f, dt > 0 ? float(dt) : 1.f); if (cam) glow.update(float(dt), *this, cam);
 }
 
 } // namespace five

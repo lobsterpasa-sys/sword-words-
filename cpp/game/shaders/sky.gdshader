@@ -28,7 +28,7 @@ void sky() {
 	vec3 d = EYEDIR;
 	if (AT_QUARTER_RES_PASS) { vec4 c = clouds(d, 26, fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))); COLOR = c.rgb; ALPHA = c.a; }
 	else {
-		vec3 c = breath(d) + vec3(0.0011, 0.0017, 0.0034) * weather.w * (1.0 - 0.6 * weather.y); vec4 k;
+		vec3 c = breath(d) + mix(vec3(0.0050, 0.0068, 0.0110), vec3(0.0022, 0.0034, 0.0070), smoothstep(0.0, 0.5, d.y)) * weather.w * (1.0 - 0.6 * weather.y); vec4 k;
 		if (AT_CUBEMAP_PASS) k = clouds(d, 7, 0.5);
 		else {
 			k = QUARTER_RES_COLOR; if (d.y > -0.02) { float x = acos(clamp(dot(d, sun), -1.0, 1.0)), disk = smoothstep(0.0056, 0.0048, x) * (0.55 + 0.45 * sqrt(max(0.0, 1.0 - x * x / 3.1e-5))); c += sun_col * disk * 26.0 + sun_col * 0.05 * exp(-x * 38.0);

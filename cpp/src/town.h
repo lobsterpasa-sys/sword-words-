@@ -61,14 +61,21 @@ struct Room { int id = 0; String key, title; RectR rect; float y0 = 0, y1 = 0, d
 struct RoomData { std::vector<Part> parts; std::vector<Solid> solids; std::vector<Lamp> lamps; std::vector<Fire> flames; std::vector<Act> acts; std::vector<Door> doors; };
 struct Spin { Vector3 p; float yaw = 0, a = 0, v = 0, wind = 0, speed = 0, arm = 0; int axis = 0; Node3D *n = nullptr; };
 
+/** Решётка ворот: днём поднята, ночью опущена. hold — сколько секунд её ещё держит стража. */
+struct Gate { String id; Vector3 p; float r = 0, w = 2.6f, h = 4.9f, a = 1, hold = 0; bool moving = false; int solid = -1; Node3D *n = nullptr; };
+
+struct Vis;
 struct TownData {
+	std::shared_ptr<Vis> vis;
 	String name, kind; int realm = 0; double ox = 0, oz = 0; float y = 0, yaw = 0; PackedVector3Array ground;
-	std::vector<Part> parts; std::vector<Solid> solids; std::vector<Door> doors; std::vector<Act> acts; std::vector<Lamp> lamps; std::vector<Fire> flames; std::vector<Room> rooms; std::vector<Mark> labels; std::vector<PlantAt> trees; std::vector<Stroke> paint; std::vector<SoundAt> sounds; std::vector<SmokeAt> smoke; std::vector<Spin> spins; std::vector<Lamp> windows;
+	std::vector<Part> parts; std::vector<Solid> solids; std::vector<Door> doors; std::vector<Act> acts; std::vector<Lamp> lamps; std::vector<Fire> flames; std::vector<Room> rooms; std::vector<Mark> labels; std::vector<PlantAt> trees; std::vector<Stroke> paint; std::vector<SoundAt> sounds; std::vector<SmokeAt> smoke; std::vector<Spin> spins; std::vector<Gate> gates; std::vector<Lamp> windows;
 	PackedByteArray map; // карта улиц столицы, 1024² по полметра
+	std::unordered_map<int32_t, float> pools; // уровень воды в прудах, рвах и фонтанах, клетка полметра
+	static int32_t pool_key(float x, float z) { return (int32_t(std::floor(x * 2)) << 16) ^ (int32_t(std::floor(z * 2)) & 0xffff); }
 };
 
 struct Town {
-	int id = 0, kind = 0, realm = 0; String name, what; double x = 0, z = 0; float y = 0, r = 0;
+	int id = 0, kind = 0, realm = 0; String name, what; double x = 0, z = 0; float y = 0, r = 0, span = 0; // span — докуда тянется всё, что можно тронуть: у столиц это и хутора за стеной
 	int state = 0; // 0 — далеко, 1 — грузится, 2 — стоит
 	size_t step = 0; Node3D *node = nullptr; std::shared_ptr<TownData> d; Solids col;
 	int file = -1;
@@ -81,6 +88,8 @@ public:
 	std::vector<std::unique_ptr<Town>> list; // всё, что есть на континенте
 	std::function<void(Town &, bool)> on_town;	// место встало (true) или убрано
 	std::function<void(Town &, Room &, bool)> on_room;
+	std::function<void(Town &, Gate &)> on_gate; // решётка тронулась
+	bool gates_open = true;
 	float reach = 1500.f, detail = 125.f, fine = 62.f;
 	bool open(const String &dir, Node3D *parent, Jobs *jobs, const Looks &looks);
 	/** ex, ez — где игрок в мире; ey — высота ног. */
@@ -90,13 +99,14 @@ public:
 	Town *by(int id);
 	/** Комната, в которой стоит игрок. */
 	Room *inside = nullptr; Town *here = nullptr;
-	void swing(Door &d, bool open);
+	void swing(Town &t, Door &d, bool open);
+	/** Прочесть место; raw — ещё и сырые поверхности (для расчёта света). */
+	void read_town(int id, TownData &d, std::vector<Surf> *raw = nullptr) const;
 
 private:
 	struct Piece { int file; uint32_t off, size; };
 	std::unordered_map<uint64_t, Piece> index; std::vector<String> files; Node3D *parent = nullptr; Jobs *jobs = nullptr; Looks looks; int busy = 0; bool more = false; double ox = 1e18, oz = 1e18; float tick = 0;
 	PackedByteArray fetch(int id, int sub) const;
-	void read_town(int id, TownData &d) const;
 	void read_room(int id, int sub, RoomData &d) const;
 	void build_step(Town &t); void drop(Town &t); void rooms(Town &t, float x, float y, float z); void open_room(Town &t, int i); void close_room(Town &t, int i);
 	MeshInstance3D *piece(const Part &p, Node3D *to); void hang(Door &d, Node3D *to, Town &t, int room);

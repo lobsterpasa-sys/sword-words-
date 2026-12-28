@@ -215,7 +215,7 @@ export class CityPlan extends PlanBase {
         const q = s.p.at(t);
         for (const k of [side, -side]) {
           const x = q.x - q.dz * k * (s.hw + 0.12), z = q.z + q.dx * k * (s.hw + 0.12);
-          if (this.wallDist(x, z) > 4 && ok(x, z)) { L.push({ x, z, y: this.gy(x, z), yaw: Math.atan2(q.dz * k, -q.dx * k) }); break; }
+          if (this.wallDist(x, z) > 4 && ok(x, z) && !this.byDoor(x, z)) { L.push({ x, z, y: this.gy(x, z), yaw: Math.atan2(q.dz * k, -q.dx * k) }); break; }
         }
         side = -side;
       }

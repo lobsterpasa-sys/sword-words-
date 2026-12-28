@@ -1,6 +1,7 @@
 #pragma once
 #include "flora.h"
 #include "grass.h"
+#include "glow.h"
 #include "heaven.h"
 #include "land.h"
 #include "paint.h"
@@ -18,6 +19,7 @@ protected:
 	static void _bind_methods() {}
 
 public:
+	~World() { jobs.halt(); }
 	Jobs jobs;
 	Land land;
 	Towns towns;
@@ -26,6 +28,8 @@ public:
 	Flora flora;
 	Grass grass;
 	Heaven heaven;
+	Glow glow;
+	void set_room(const Vector3 &c) { inner->set_shader_parameter("room_light", c); }
 	float share[5] = { 1, 0, 0, 0, 0 }; // доли стран под ногами
 	Camera3D *cam = nullptr;
 	double ox = 0, oz = 0; // где в мире находится начало координат сцены
@@ -46,6 +50,8 @@ private:
 	std::vector<PackedVector3Array> soils;
 	Ref<ShaderMaterial> solid, inner, door, glass, cloth, pool;
 	Ref<Shader> shader(const char *name);
+	int lit = -1; float lit_k = 0; // чьим светом сейчас освещено
+	void light(double x, double z, float dt);
 };
 
 } // namespace five

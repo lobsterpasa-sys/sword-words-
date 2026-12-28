@@ -12,3 +12,27 @@ float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx +
 vec2 hash22(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y); }
 float fbm(vec2 p) { return vnoise(p) * 0.5 + vnoise(p * 2.03 + 17.1) * 0.27 + vnoise(p * 4.1 + 5.3) * 0.15 + vnoise(p * 8.3 + 9.7) * 0.08; }
+
+// ---------- рассеянный свет: сколько неба видно отсюда и достают ли фонари ----------
+global uniform sampler3D g_vis : filter_linear, repeat_disable;
+global uniform sampler3D g_lamp : filter_linear, repeat_disable;
+global uniform vec4 g_vbox;  // угол сетки в сцене; сила
+global uniform vec4 g_vsize; // 1/размер; клетка
+global uniform vec3 g_sky0; global uniform vec3 g_sky1; global uniform vec3 g_sky2; // свет неба: в среднем, к зениту, к солнцу
+global uniform vec4 g_sunh;  // куда солнце (x, z), его высота, сила
+global uniform vec3 g_bounce; // отсвет земли и стен
+struct Amb { vec4 v; vec4 l; };
+Amb around(vec3 wp, vec3 ng) {
+	Amb o; o.v = vec4(0.5, 1.0, 0.5, 1.0); o.l = vec4(0.5, 0.8, 0.5, 0.0);
+	if (g_vbox.w > 0.001) {
+		vec3 q = (wp + ng * g_vsize.w * 0.72 - g_vbox.xyz) * g_vsize.xyz; vec2 e = min(q.xz, 1.0 - q.xz); float k = g_vbox.w * smoothstep(0.0, 0.03, min(e.x, e.y)) * smoothstep(1.02, 0.94, q.y);
+		if (k > 0.0) { vec3 c = vec3(q.x, q.z, clamp(q.y, 0.0, 1.0)); o.v = mix(o.v, textureLod(g_vis, c, 0.0), k); if (g_night > 0.01) { o.l = textureLod(g_lamp, c, 0.0); o.l.a *= k; } }
+	}
+	return o;
+}
+vec3 ambient(Amb a, vec3 n) {
+	vec3 b = a.v.xyz - 0.5; float ex = clamp(a.v.w * 0.5 + dot(b, n), 0.0, 1.0); vec3 d = normalize(n * 0.6 + b * 1.4 + vec3(0.0, 1e-3, 0.0));
+	vec3 c = max(g_sky0 + g_sky1 * max(d.y, 0.0) + g_sky2 * dot(d.xz, g_sunh.xy), vec3(0.0)) * ex + g_bounce * (1.0 - ex) * a.v.w * (1.0 - 0.35 * dot(n.xz, g_sunh.xy) * step(0.0, g_sunh.z));
+	if (a.l.a > 0.002) { vec3 w = a.l.xyz * 2.0 - 1.0; c += vec3(1.0, 0.50, 0.185) * a.l.a * a.l.a * 1.6 * max(0.0, 0.22 + 0.9 * dot(w, n)) * g_night * 1.7; }
+	return c;
+}

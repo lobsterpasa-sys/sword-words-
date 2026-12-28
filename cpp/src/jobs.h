@@ -40,7 +40,9 @@ public:
 	}
 	/** Дождаться всего (загрузочный экран, съёмка). */
 	void flush() { for (;;) { pump(1e9); std::unique_lock<std::mutex> l(m); if (wait.empty() && ready.empty() && !busy) return; idle.wait_for(l, std::chrono::milliseconds(20), [this] { return !ready.empty() || (wait.empty() && !busy); }); } }
-	~Jobs() { { std::lock_guard<std::mutex> l(m); stop = true; wait.clear(); } cv.notify_all(); for (auto &t : crew) t.join(); }
+	/** Остановить помощников: зовётся раньше, чем исчезнет то, чем они пользуются. */
+	void halt() { { std::lock_guard<std::mutex> l(m); stop = true; wait.clear(); } cv.notify_all(); for (auto &t : crew) t.join(); crew.clear(); ready.clear(); }
+	~Jobs() { halt(); }
 };
 
 } // namespace five

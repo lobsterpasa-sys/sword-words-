@@ -33,6 +33,8 @@ export class PlanBase {
     if (this.wallDist(rect.x, rect.z) < wall) return false;
     return true;
   }
+  /** Стоит ли точка прямо перед дверью дома: там не ставят ни фонарей, ни бочек. */
+  byDoor(x, z, R = 1.2) { return this.houses.some((h) => { const q = h.rect; if (Math.abs(q.x - x) + Math.abs(q.z - z) > q.hx + q.hz + 4) return false; const at = (u, v) => Math.hypot(q.wx(u, v) - x, q.wz(u, v) - z) < R; return at(clamp(h.doorX || 0, -q.hx + 1.15, q.hx - 1.15), q.hz + 0.5) || (h.backDoor && at(-(h.stairSide || 1) * q.hx * 0.3, -q.hz - 0.5)); }); }
 }
 
 /** План одной из новых столиц: наборы действий, из которых собирается любой город. */
@@ -88,7 +90,7 @@ export class RealmPlan extends PlanBase {
   /** Фонари вдоль улиц. */
   makeLamps(rng, list, o = {}) {
     const L = this.lamps, ok = (x, z) => { for (const q of this.taken) if (!this.free.includes(q) && q.dist(x, z) < 0.35) return false; return !L.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 80) && !this.ways.some((s) => s.p.dist(x, z).d < s.hw - 0.3); };
-    for (const s of list) { let side = rng.sign(); const step = o.step || (s.hw > 3 ? 15 : 20); for (let t = step * 0.5; t < s.p.len - 2; t += step) { const q = s.p.at(t); for (const k of [side, -side]) { const x = q.x - q.dz * k * (s.hw + 0.12), z = q.z + q.dx * k * (s.hw + 0.12); if (this.wallDist(x, z) > 3 && ok(x, z)) { this.lamp(x, z, Math.atan2(q.dz * k, -q.dx * k)); break; } } side = -side; } }
+    for (const s of list) { let side = rng.sign(); const step = o.step || (s.hw > 3 ? 15 : 20); for (let t = step * 0.5; t < s.p.len - 2; t += step) { const q = s.p.at(t); for (const k of [side, -side]) { const x = q.x - q.dz * k * (s.hw + 0.12), z = q.z + q.dx * k * (s.hw + 0.12); if (this.wallDist(x, z) > 3 && ok(x, z) && !this.byDoor(x, z)) { this.lamp(x, z, Math.atan2(q.dz * k, -q.dx * k)); break; } } side = -side; } }
   }
   lamp(x, z, yaw = 0, o = {}) { this.lamps.push({ x, z, y: this.gy(x, z), yaw, ...o }); }
   /** Хозяева домов: ремесло, семья, имена этой страны. */

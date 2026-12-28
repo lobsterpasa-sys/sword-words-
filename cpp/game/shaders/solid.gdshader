@@ -18,7 +18,7 @@ void fragment() {
 	vec4 a = texture(tex_a, vec3(uv, float(l))), b = texture(tex_b, vec3(uv, float(l)));
 	vec3 base = lin(COLOR.rgb); if (door > 0.5 && mt.w > 0.5) base *= tint.rgb; vec3 t = mix(vec3(1.0), a.rgb * 2.0, f.w);
 	base = mix(vec3(dot(base, vec3(0.2126, 0.7152, 0.0722))), base, 0.84); // краски прошлых веков не бывают кричащими
-	if (l == 8) { t = pow(t, vec3(1.35)); base *= vec3(0.80, 0.76, 0.72); } // старая солома сереет
+	if (l == 8) { float w = fbm(vec2(UV.x * 3.1 + wp.y * 0.4, UV.y * 0.55)); t = pow(t, vec3(1.7)) * mix(0.72, 1.16, w); base = mix(vec3(dot(base, vec3(0.3, 0.6, 0.1))), base, 0.62) * mix(vec3(0.50, 0.48, 0.46), vec3(0.72, 0.66, 0.58), smoothstep(0.35, 0.7, w)); } // старая солома сереет и темнеет полосами
 	if (l == 6 || l == 7 || l == 19) { vec2 q = floor(vec2(UV.x, UV.y) * f.x * vec2(8.0, 6.0)); t *= 0.86 + 0.28 * hash12(q); }
 	// крупные пятна: стена не бывает одного тона
 	float big = fbm((wp.xz + g_origin + wp.y * vec2(0.7, 0.3)) * 0.23);

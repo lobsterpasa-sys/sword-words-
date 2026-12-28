@@ -1,6 +1,7 @@
 #pragma once
 #include "flora.h"
 #include "grass.h"
+#include "heaven.h"
 #include "land.h"
 #include "paint.h"
 #include "town.h"
@@ -24,19 +25,20 @@ public:
 	Climate clim;
 	Flora flora;
 	Grass grass;
+	Heaven heaven;
+	float share[5] = { 1, 0, 0, 0, 0 }; // доли стран под ногами
 	Camera3D *cam = nullptr;
 	double ox = 0, oz = 0; // где в мире находится начало координат сцены
-	float hour = 10.f;
+	bool low = false; // упрощённая картинка
 	bool gi = false; // медленный честный свет от движка
 	void setup(const String &data);
 	/** Перенести начало координат сцены поближе к игроку. */
 	void rebase(double x, double z);
 	bool ready() { return land.ready() && towns.ready() && paint.ready() && flora.ready() && grass.ready(); }
 	int realm = -1; // чья земля под ногами
-	void set_hour(float h);
+	void set_hour(float h) { heaven.set_time(heaven.clock.day, h); }
 	void update(const Vector3 &eye, double dt);
 	Ref<Environment> env;
-	DirectionalLight3D *sun = nullptr;
 
 private:
 	String data;

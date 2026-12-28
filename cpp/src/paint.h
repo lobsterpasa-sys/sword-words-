@@ -13,7 +13,7 @@ public:
 	static constexpr int N = 1024, L = 3;
 	struct Road { std::vector<Vector2> p; float w; bool way; std::vector<float> s; };
 	std::vector<Road> roads; std::vector<Field> fields;
-	std::function<void(int level, const Ref<Image> &im, double x0, double z0, float size)> on_level;
+	std::function<void(int level, const Ref<Image> &im, const Ref<Image> &crop, double x0, double z0, float size)> on_level;
 	void load(const Dictionary &world);
 	void add(int id, double ox, double oz, const std::shared_ptr<TownData> &d);
 	void remove(int id);
@@ -35,6 +35,8 @@ private:
 	std::vector<Area> areas; std::unordered_map<int64_t, std::vector<std::pair<int, int>>> segs; std::unordered_map<int64_t, std::vector<int>> fgrid;
 	static int64_t key(int i, int j) { return (int64_t(i) << 32) ^ uint32_t(j); }
 	void draw(int k, double x0, double z0, const std::vector<Area> &areas, std::vector<uint8_t> &a) const;
+	/** Цвет посевов: чем засеяно поле, видно издалека. */
+	void sow(int k, double x0, double z0, std::vector<uint8_t> &a) const;
 };
 
 } // namespace five

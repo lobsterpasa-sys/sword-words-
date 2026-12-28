@@ -9,6 +9,7 @@ uniform sampler2DArray tex_b : hint_default_white, filter_linear_mipmap_anisotro
 uniform sampler2D paint0 : filter_linear_mipmap, repeat_disable, hint_default_black;
 uniform sampler2D paint1 : filter_linear_mipmap, repeat_disable, hint_default_black;
 uniform sampler2D paint2 : filter_linear_mipmap, repeat_disable, hint_default_black;
+uniform sampler2D crop1 : source_color, filter_linear_mipmap, repeat_disable, hint_default_black; uniform sampler2D crop2 : source_color, filter_linear_mipmap, repeat_disable, hint_default_black;
 uniform vec3 prect0; uniform vec3 prect1; uniform vec3 prect2;
 uniform vec3 soil_col = vec3(0.105, 0.066, 0.036);
 uniform vec3 ground_col[5];
@@ -30,6 +31,7 @@ Layer mixl(Layer a, Layer b, float k) { // стык по высоте: камн�
 	Layer o; o.c = mix(a.c, b.c, t); o.h = mix(a.h, b.h, t); o.n = mix(a.n, b.n, t); o.r = mix(a.r, b.r, t); o.ao = mix(a.ao, b.ao, t); return o;
 }
 float rim(vec2 u) { vec2 e = min(u, 1.0 - u); return smoothstep(0.004, 0.05, min(e.x, e.y)); }
+vec4 crop(vec2 p) { vec2 a = (p - prect2.xy) * prect2.z, b = (p - prect1.xy) * prect1.z; vec4 m = texture(crop2, a) * rim(a) * step(1e-6, prect2.z); return mix(m, texture(crop1, b), rim(b) * step(1e-6, prect1.z)); }
 vec4 paint(vec2 p) {
 	vec2 a = (p - prect2.xy) * prect2.z, b = (p - prect1.xy) * prect1.z, c = (p - prect0.xy) * prect0.z; vec4 m = texture(paint2, a) * rim(a) * step(1e-6, prect2.z);
 	float kb = rim(b) * step(1e-6, prect1.z), kc = rim(c) * step(1e-6, prect0.z); m = mix(m, texture(paint1, b), kb); return mix(m, texture(paint0, c), kc);
@@ -46,7 +48,7 @@ void fragment() {
 	if (m.r + m.g + m.b + m.a > 0.01) {
 		float j = (n2 - 0.5) * 0.7, st = smoothstep(0.5, 0.74, Nw.y);
 		float wa = smoothstep(0.28, 0.55, m.a) * st, wd = smoothstep(0.36, 0.62, m.g + j * m.g * (1.0 - m.g) * 4.0) * st, wc = smoothstep(0.40, 0.60, m.r + j * m.r * (1.0 - m.r) * 3.0) * st, wf = smoothstep(0.42, 0.58, m.b + j * m.b * (1.0 - m.b) * 1.5) * st;
-		if (wa > 0.0) { Layer g = smp(6, p, dist); g.c *= soil_col * (0.75 + 0.5 * m.a); L = mixl(L, g, wa); }
+		if (wa > 0.0) { Layer g = smp(6, p, dist); g.c *= soil_col * (0.75 + 0.5 * m.a); L = mixl(L, g, wa); vec4 cr = crop(p); float ck = cr.a * smoothstep(60.0, 125.0, dist) * smoothstep(0.1, 0.4, m.a) * (1.0 - snow); if (ck > 0.005) { L.c = mix(L.c, cr.rgb * (0.78 + 0.44 * n2) * mix(0.85, 1.12, L.h), ck); L.n = mix(L.n, vec3(0.0, 0.0, 1.0), ck); L.r = mix(L.r, 0.95, ck); L.ao = mix(L.ao, 1.0, ck); } }
 		if (wd > 0.0) { Layer g = smp(5, p, dist), q = smp(4, p, dist); g = mixl(q, g, smoothstep(0.35, 0.7, n1)); g.c *= ground_col[0]; L = mixl(L, g, wd); }
 		if (wc > 0.0) { Layer g = smp(13, p, dist); g.c *= mix(ground_col[1], ground_col[2], n1); L = mixl(L, g, wc); }
 		if (wf > 0.0) { Layer g = smp(14, p, dist); g.c *= mix(ground_col[3], ground_col[4], n1); L = mixl(L, g, wf); }

@@ -15,8 +15,8 @@ void vertex() {
 	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz; NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
 }
 void fragment() {
-	vec4 a = texture(tex_a, vec3(UV, layer)), b = texture(tex_b, vec3(UV, layer)); ALPHA = a.a; ALPHA_SCISSOR_THRESHOLD = 0.34; ALPHA_ANTIALIASING_EDGE = 0.2; ALPHA_TEXTURE_COORDINATE = UV * vec2(1024.0);
-	float y = UV2.y, lf = b.w; bool gr = kind < 7.5; vec3 c = a.rgb; if (gr) { c = mix(c, vec3(dot(c, vec3(0.33))), 0.2) * 4.3 * tint.rgb * mix(0.85, 1.2, y); } else if (kind < 23.5) c = mix(c, c * (0.35 + tint.rgb * 5.0), lf * 0.7);
+	vec4 a = texture(tex_a, vec3(UV, layer)), b = texture(tex_b, vec3(UV, layer)); float y = UV2.y; float al = a.a; if (kind < 23.5) al *= smoothstep(-0.02, 0.24, y + (vnoise(UV * 90.0 + rnd * 37.0) - 0.5) * 0.26); ALPHA = al; ALPHA_SCISSOR_THRESHOLD = 0.34; ALPHA_ANTIALIASING_EDGE = 0.2; ALPHA_TEXTURE_COORDINATE = UV * vec2(1024.0);
+	float lf = b.w; bool gr = kind < 7.5; vec3 c = a.rgb; if (gr) { c = mix(c, vec3(dot(c, vec3(0.33))), 0.2) * 4.3 * tint.rgb * mix(0.85, 1.2, y); } else if (kind < 23.5) c = mix(c, c * (0.35 + tint.rgb * 5.0), lf * 0.7); else if (kind > 31.5) c *= vec3(0.50, 0.66, 0.42);
 	vec3 s = side * (FRONT_FACING ? 1.0 : -1.0); vec3 n = normalize(up * 1.15 + s * 0.35 + (s * 0.0 + cross(up, side)) * (b.x * 2.0 - 1.0) * 0.25); float ao = mix(gr || kind < 23.5 ? 0.42 : 0.22, 1.0, smoothstep(0.0, 0.62, y)) * mix(1.0, b.z, 0.5);
 	float sn = g_snow * smoothstep(0.35, 0.95, y); c = mix(c, vec3(0.82, 0.86, 0.92), sn * 0.8); ALBEDO = c * mix(0.42, 1.0, smoothstep(0.0, 0.55, y)); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); AO = ao; AO_LIGHT_AFFECT = 0.35; ROUGHNESS = 0.8; SPECULAR = 0.08; BACKLIGHT = c * vec3(1.0, 1.08, 0.5) * mix(0.05, 0.32, y) * (lf * 0.7 + 0.3);
 }

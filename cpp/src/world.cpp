@@ -2,8 +2,6 @@
 #include <godot_cpp/classes/font_file.hpp>
 #include <godot_cpp/classes/font_variation.hpp>
 #include <godot_cpp/classes/json.hpp>
-#include <godot_cpp/classes/sky.hpp>
-#include <godot_cpp/classes/physical_sky_material.hpp>
 #include <godot_cpp/classes/camera_attributes_practical.hpp>
 
 namespace five {
@@ -24,30 +22,25 @@ void World::setup(const String &d) {
 	towns.open(data, this, &jobs, looks); { const Dictionary w = JSON::parse_string(FileAccess::get_file_as_string(data + S("/world.json"))); paint.load(w); }
 	clim.load(data + S("/climate.bin")); flora.open(data, this, &jobs, &land, &paint, &clim, towns, [this](const char *n) { return shader(n); });
 	{ Ref<ShaderMaterial> m; m.instantiate(); m->set_shader(shader("grass")); if (flora.leaf.is_valid()) { m->set_shader_parameter("tex_a", flora.leaf->get_shader_parameter("tex_a")); m->set_shader_parameter("tex_b", flora.leaf->get_shader_parameter("tex_b")); } grass.setup(this, &jobs, &land, &paint, &clim, m); }
-	towns.on_town = [this](Town &t, bool on) { flora.town(t, on); grass.town(t, on); if (on) { paint.add(t.id, t.x, t.z, t.d); if (t.id >= 10000 && !t.d->ground.is_empty()) land.set_param("ground_col", t.d->ground); } else paint.remove(t.id); };
-	paint.on_level = [this](int k, const Ref<Image> &im, double x0, double z0, float size) { static const char *T[3] = { "paint0", "paint1", "paint2" }, *R[3] = { "prect0", "prect1", "prect2" }; land.set_param(T[k], ImageTexture::create_from_image(im)); land.set_param(R[k], Vector3(float(x0), float(z0), 1.f / size)); };
+	towns.on_town = [this](Town &t, bool on) { flora.town(t, on); grass.town(t, on); if (on) { paint.add(t.id, t.x, t.z, t.d); } else paint.remove(t.id); };
+	paint.on_level = [this](int k, const Ref<Image> &im, const Ref<Image> &crop, double x0, double z0, float size) { static const char *T[3] = { "paint0", "paint1", "paint2" }, *R[3] = { "prect0", "prect1", "prect2" }; land.set_param(T[k], ImageTexture::create_from_image(im)); land.set_param(R[k], Vector3(float(x0), float(z0), 1.f / size)); if (k) land.set_param(k == 1 ? "crop1" : "crop2", ImageTexture::create_from_image(crop)); };
 
-	env.instantiate(); Ref<Sky> sky; sky.instantiate(); Ref<ShaderMaterial> sm; sm.instantiate(); sm->set_shader(shader("sky")); sky->set_material(sm); sky->set_radiance_size(Sky::RADIANCE_SIZE_256); sky->set_process_mode(Sky::PROCESS_MODE_REALTIME);
-	env->set_background(Environment::BG_SKY); env->set_sky(sky); env->set_ambient_source(Environment::AMBIENT_SOURCE_SKY); env->set_tonemapper(Environment::TONE_MAPPER_AGX);
+	env.instantiate(); env->set_tonemapper(Environment::TONE_MAPPER_AGX);
 	env->set_sdfgi_enabled(gi); env->set_sdfgi_use_occlusion(true); env->set_sdfgi_read_sky_light(true); env->set_sdfgi_cascades(5); env->set_sdfgi_min_cell_size(0.25f); env->set_sdfgi_bounce_feedback(0.45f); env->set_sdfgi_energy(1.35f);
-	env->set_ssao_enabled(true); env->set_ssao_radius(1.2f); env->set_ssao_intensity(2.2f); env->set_glow_enabled(true); env->set_glow_intensity(0.35f); env->set_glow_bloom(0.02f);
-	env->set_fog_enabled(true); env->set_fog_density(0.00012f); env->set_fog_aerial_perspective(0.85f); env->set_fog_sky_affect(0.f); env->set_fog_sun_scatter(0.12f);
+	env->set_ssao_enabled(true); env->set_ssao_radius(1.2f); env->set_ssao_intensity(1.5f); env->set_ssao_power(1.3f); env->set_ambient_light_energy(1.35f); env->set_glow_enabled(true); env->set_glow_intensity(0.35f); env->set_glow_bloom(0.02f);
+	env->set_fog_enabled(true); env->set_fog_sky_affect(0.f);
 	auto *we = memnew(WorldEnvironment); we->set_environment(env); add_child(we);
-	sun = memnew(DirectionalLight3D); sun->set_shadow(true); sun->set_param(Light3D::PARAM_SHADOW_MAX_DISTANCE, 420.f); sun->set_shadow_mode(DirectionalLight3D::SHADOW_PARALLEL_4_SPLITS); sun->set_blend_splits(true); sun->set_param(Light3D::PARAM_SIZE, 0.53f); sun->set_param(Light3D::PARAM_SHADOW_SPLIT_1_OFFSET, 0.045f); sun->set_param(Light3D::PARAM_SHADOW_SPLIT_2_OFFSET, 0.13f); sun->set_param(Light3D::PARAM_SHADOW_SPLIT_3_OFFSET, 0.38f); add_child(sun);
-	set_hour(hour);
-}
-
-void World::set_hour(float h) {
-	hour = h; const float a = (h - 12.f) / 24.f * TAU_F, lat = 0.8f, dec = 0.32f; // широта и летнее склонение
-	const Vector3 d = Vector3(-std::cos(dec) * std::sin(a), std::sin(lat) * std::sin(dec) + std::cos(lat) * std::cos(dec) * std::cos(a), std::cos(lat) * std::sin(dec) * -1.f + std::sin(lat) * std::cos(dec) * std::cos(a)).normalized();
-	sun->look_at_from_position(d * 100.f, Vector3(), Vector3(0, 1, 0)); const float k = smooth(-0.05f, 0.25f, d.y);
-	sun->set_color(Color(1.f, lerpf(0.55f, 0.95f, k), lerpf(0.28f, 0.87f, k))); sun->set_param(Light3D::PARAM_ENERGY, 2.5f * smooth(-0.03f, 0.12f, d.y));
+	heaven.setup(this, &jobs, shader("sky"), env, low); heaven.clock.start("Аренбург"); heaven.frozen = true;
 }
 
 void World::rebase(double x, double z) { ox = std::round(x / 1024) * 1024; oz = std::round(z / 1024) * 1024; RenderingServer::get_singleton()->global_shader_parameter_set("g_origin", Vector2(float(ox), float(oz))); }
 
 void World::update(const Vector3 &eye, double dt) {
-	RenderingServer::get_singleton()->global_shader_parameter_set("g_eye", eye); jobs.pump(3.0); const double x = eye.x + ox, z = eye.z + oz; towns.update(x, eye.y - 1.6, z, ox, oz, float(dt)); paint.update(x, z, jobs); land.update(x, z, ox, oz); flora.update(x, eye.y, z, ox, oz, cam); grass.update(x, z, ox, oz);
+	RenderingServer::get_singleton()->global_shader_parameter_set("g_eye", eye); jobs.pump(3.0); const double x = eye.x + ox, z = eye.z + oz; { float W[7], n = 0; clim.at(x, z, W); for (int k = 0; k < 5; k++) n += share[k] = smooth(.06f, .94f, W[k + 2]); for (float &q : share) q = n > 1e-4f ? q / n : .2f; realm = int(std::max_element(share, share + 5) - share); } { // дороги и мостовые — местного цвета
+		static const Vector3 G[5][5] = { { { .40f, .30f, .19f }, { .33f, .30f, .26f }, { .47f, .43f, .37f }, { .44f, .42f, .37f }, { .55f, .52f, .45f } }, { { .3f, .245f, .175f }, { .19f, .195f, .205f }, { .3f, .305f, .31f }, { .33f, .33f, .325f }, { .45f, .445f, .43f } }, { { .235f, .175f, .105f }, { .2f, .135f, .078f }, { .36f, .26f, .155f }, { .215f, .235f, .165f }, { .33f, .345f, .27f } }, { { .5f, .355f, .21f }, { .33f, .185f, .115f }, { .4f, .25f, .16f }, { .62f, .48f, .31f }, { .54f, .4f, .25f } }, { { .42f, .35f, .25f }, { .36f, .32f, .26f }, { .5f, .45f, .37f }, { .6f, .52f, .38f }, { .5f, .45f, .36f } } };
+		static float was[5] = { -1, 0, 0, 0, 0 }; float ch = 0; for (int k = 0; k < 5; k++) ch += std::fabs(share[k] - was[k]); if (ch > .02f) { PackedVector3Array g; for (int c = 0; c < 5; c++) { Vector3 v; for (int k = 0; k < 5; k++) v += G[k][c] * share[k]; g.push_back(v); } land.set_param("ground_col", g); std::copy(share, share + 5, was); }
+	}
+	heaven.update(dt, share, eye, eye.y); towns.update(x, eye.y - 1.6, z, ox, oz, float(dt)); paint.update(x, z, jobs); land.update(x, z, ox, oz); flora.update(x, eye.y, z, ox, oz, cam); grass.update(x, z, ox, oz);
 }
 
 } // namespace five

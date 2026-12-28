@@ -1,0 +1,31 @@
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx, cull_back;
+#include "common.gdshaderinc"
+// Стены, крыши, мебель — всё из камня, дерева, глины и железа. Рисунок и рельеф — настоящие сканы, оттенок — от строителя мира.
+uniform sampler2DArray tex_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray tex_b : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec4 info[24]; // во сколько раз чаще повторять, шероховатость, металл, сила рисунка
+varying flat vec4 mt;
+varying flat float season;
+varying vec3 wp;
+void vertex() { mt = floor(CUSTOM0 * 255.0 + 0.5); wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	int l = int(mt.x + 0.5); vec4 f = info[l]; vec2 uv = vec2(UV.x, -UV.y) * f.x; float em = mt.y, gloss = mt.z / 255.0;
+	vec4 a = texture(tex_a, vec3(uv, float(l))), b = texture(tex_b, vec3(uv, float(l)));
+	vec3 base = lin(COLOR.rgb), t = mix(vec3(1.0), a.rgb * 2.0, f.w);
+	base = mix(vec3(dot(base, vec3(0.2126, 0.7152, 0.0722))), base, 0.84); // краски прошлых веков не бывают кричащими
+	if (l == 8) { t = pow(t, vec3(1.35)); base *= vec3(0.80, 0.76, 0.72); } // старая солома сереет
+	if (l == 6 || l == 7 || l == 19) { vec2 q = floor(vec2(UV.x, UV.y) * f.x * vec2(8.0, 6.0)); t *= 0.86 + 0.28 * hash12(q); }
+	// крупные пятна: стена не бывает одного тона
+	float big = fbm((wp.xz + g_origin + wp.y * vec2(0.7, 0.3)) * 0.23);
+	vec3 alb = base * t * (0.80 + 0.38 * big);
+	float ro = clamp(b.z * f.y - gloss * 0.55, 0.08, 1.0), met = f.z;
+	NORMAL_MAP = vec3(b.xy, 1.0); NORMAL_MAP_DEPTH = 1.0;
+	float ao = COLOR.a * mix(0.55, 1.0, b.w); AO = ao; AO_LIGHT_AFFECT = 0.25;
+	EMISSION = vec3(0.0);
+	if (em > 2.5 && em < 3.5) { EMISSION = vec3(1.0, 0.22, 0.03) * 5.0 * a.a; }
+	else if (em > 4.5 && em < 5.5) { EMISSION = base * 4.0; }
+	else if (em > 1.5 && em < 2.5) { EMISSION = vec3(1.0, 0.55, 0.2) * 6.0 * g_night; }
+	else if (em > 5.5 && em < 6.5) { EMISSION = vec3(0.55, 0.72, 1.0) * 1.6 * (1.0 - g_night); }
+	ALBEDO = clamp(alb, 0.0, 0.92); ROUGHNESS = ro; METALLIC = met; SPECULAR = 0.42;
+}

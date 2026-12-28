@@ -1,0 +1,56 @@
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx, cull_back;
+#include "common.gdshaderinc"
+// Земля: трава, лес, тропы, песок, снег и скалы из сканов; оттенок — от климата страны.
+uniform vec2 morph;
+uniform sampler2DArray tex_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray tex_b : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D city_map : filter_linear_mipmap, repeat_disable;
+uniform vec3 city_rect;
+uniform vec3 ground_col[5];
+varying vec3 wp; varying vec3 tint; varying vec4 mx; varying float des; varying float skirt;
+const float SZ[16] = { 2.048, 2.048, 1.28, 1.28, 2.048, 2.048, 2.048, 1.6, 8.0, 2.048, 4.0, 2.56, 2.0, 2.048, 2.048, 2.048 };
+const vec3 MEAN[16] = { vec3(0.292,0.2486,0.1198), vec3(0.3199,0.236,0.1062), vec3(0.1388,0.0996,0.0376), vec3(0.1981,0.1183,0.0459), vec3(0.4735,0.264,0.129), vec3(0.299,0.2238,0.1513), vec3(0.0986,0.0514,0.0217), vec3(0.3818,0.3063,0.1623), vec3(0.2276,0.174,0.1098), vec3(0.3789,0.3784,0.3885), vec3(0.2326,0.1455,0.0839), vec3(0.2129,0.0918,0.0341), vec3(0.3816,0.2559,0.1476), vec3(0.3021,0.2753,0.2313), vec3(0.1993,0.1972,0.172), vec3(0.4255,0.3041,0.2019) };
+struct Layer { vec3 c; float h; vec3 n; float r; float ao; };
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float d = distance(wp.xz, g_eye.xz), m = smoothstep(morph.x, morph.y, d); float h = mix(VERTEX.y, UV.x, m); skirt = UV.y; float cell = morph.x;
+	VERTEX.y = h - (skirt > 0.5 ? cell * 0.02 + 1.0 : 0.0); wp.y = h; tint = COLOR.rgb * COLOR.rgb; des = COLOR.a; mx = CUSTOM0;
+}
+// один скан в двух масштабах: повтор рисунка не бросается в глаза
+Layer smp(int l, vec2 p, float far) {
+	Layer o; vec2 u = p / SZ[l]; vec4 a = texture(tex_a, vec3(u, float(l))), b = texture(tex_b, vec3(u, float(l))); vec2 q = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) / (SZ[l] * 3.7); vec4 c = texture(tex_a, vec3(q, float(l)));
+	o.c = a.rgb * 2.0 * mix(vec3(1.0), c.rgb * 2.0, 0.55); o.h = a.a * 0.7 + c.a * 0.3; o.n = vec3(b.xy * 2.0 - 1.0, 1.0); o.r = b.z; o.ao = b.w; return o;
+}
+Layer mixl(Layer a, Layer b, float k) { // стык по высоте: камни торчат из земли, земля лежит в щелях
+	float e = 0.22, ha = a.h + (1.0 - k) * 1.4, hb = b.h + k * 1.4, m = max(ha, hb) - e, x = max(ha - m, 0.0), y = max(hb - m, 0.0), t = y / (x + y + 1e-5); t = k < 0.002 ? 0.0 : k > 0.998 ? 1.0 : t;
+	Layer o; o.c = mix(a.c, b.c, t); o.h = mix(a.h, b.h, t); o.n = mix(a.n, b.n, t); o.r = mix(a.r, b.r, t); o.ao = mix(a.ao, b.ao, t); return o;
+}
+void fragment() {
+	vec3 Nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); vec2 p = wp.xz + g_origin; float dist = distance(wp, g_eye), n1 = fbm(p * 0.07), n2 = fbm(p * 0.31 + 3.7);
+	float dirt = mx.y, snow = mx.z, forest = mx.w;
+	Layer L = smp(0, p, dist); L.c *= tint * 1.05;
+	float dry = smoothstep(0.52, 0.72, n1) * 0.8; if (dry > 0.01) { Layer g = smp(1, p, dist); g.c *= tint * vec3(1.18, 1.05, 0.8); L = mixl(L, g, dry); }
+	float wood = smoothstep(0.25, 0.75, forest + (n2 - 0.5) * 0.7); if (wood > 0.01) { Layer g = smp(2, p, dist); g.c *= mix(MEAN[2], tint, 0.45) * 1.1; L = mixl(L, g, wood * 0.9); }
+	float sand = max(des, smoothstep(0.4, 0.8, dirt)); if (sand > 0.01) { Layer g = smp(7, p, dist); g.c *= tint; L = mixl(L, g, sand); }
+	// город: булыжник, утоптанная земля, плиты
+	vec2 cu = (wp.xz - city_rect.xy) * city_rect.z;
+	if (min(cu.x, cu.y) > 0.002 && max(cu.x, cu.y) < 0.998) {
+		vec4 m = texture(city_map, cu); float j = (n2 - 0.5) * 0.7, st = smoothstep(0.5, 0.74, Nw.y);
+		float wd = smoothstep(0.36, 0.62, m.g + j * m.g * (1.0 - m.g) * 4.0) * st, wc = smoothstep(0.40, 0.60, m.r + j * m.r * (1.0 - m.r) * 3.0) * st, wf = smoothstep(0.42, 0.58, m.b + j * m.b * (1.0 - m.b) * 1.5) * st;
+		if (wd > 0.0) { Layer g = smp(5, p, dist), q = smp(4, p, dist); g = mixl(q, g, smoothstep(0.35, 0.7, n1)); g.c *= ground_col[0]; L = mixl(L, g, wd); }
+		if (wc > 0.0) { Layer g = smp(13, p, dist); g.c *= mix(ground_col[1], ground_col[2], n1); L = mixl(L, g, wc); }
+		if (wf > 0.0) { Layer g = smp(14, p, dist); g.c *= mix(ground_col[3], ground_col[4], n1); L = mixl(L, g, wf); }
+	}
+	if (snow > 0.01) { Layer g = smp(9, p, dist); g.c *= vec3(0.86, 0.89, 0.94); L = mixl(L, g, snow); }
+	vec3 nw = Nw; float rk = smoothstep(0.80, 0.70, Nw.y + (n2 - 0.5) * 0.12);
+	nw = normalize(vec3(Nw.x + L.n.x * 0.9, Nw.y, Nw.z - L.n.y * 0.9));
+	if (rk > 0.0) { // отвес: рисунок ложится с двух сторон
+		vec3 w = pow(abs(Nw), vec3(4.0)); w /= w.x + w.y + w.z; float s = 4.0; vec3 q = vec3(p.x, wp.y, p.y) / s;
+		vec4 ax = texture(tex_a, vec3(q.z, -q.y, 10.0)), az = texture(tex_a, vec3(q.x, -q.y, 10.0)), ay = texture(tex_a, vec3(q.xz, 10.0)), bx = texture(tex_b, vec3(q.z, -q.y, 10.0)), bz = texture(tex_b, vec3(q.x, -q.y, 10.0)), by = texture(tex_b, vec3(q.xz, 10.0));
+		vec4 a = ax * w.x + az * w.z + ay * w.y, b = bx * w.x + bz * w.z + by * w.y; vec3 far = texture(tex_a, vec3(q.xz * 0.13 + q.y * 0.07, 10.0)).rgb * 2.0;
+		vec3 rc = mix(vec3(0.24, 0.215, 0.185), tint, 0.35) * a.rgb * 2.0 * mix(vec3(1.0), far, 0.6); vec3 rn = normalize(Nw + vec3(0.0, 0.0, 1.0) * (bx.x * 2.0 - 1.0) * w.x + vec3(1.0, 0.0, 0.0) * (bz.x * 2.0 - 1.0) * w.z + vec3(0.0, 1.0, 0.0) * ((bx.y * w.x + bz.y * w.z) * 2.0 - w.x - w.z) + vec3(by.x * 2.0 - 1.0, 0.0, 1.0 - by.y * 2.0) * w.y);
+		L.c = mix(L.c, rc, rk); nw = normalize(mix(nw, rn, rk)); L.r = mix(L.r, b.z, rk); L.ao = mix(L.ao, b.w, rk);
+	}
+	float edge = smoothstep(0.55, 0.05, wp.y); L.c *= mix(1.0, 0.5, edge); L.r = mix(L.r, 0.35, edge); // мокрая кромка
+	ALBEDO = clamp(L.c, 0.0, 0.9); ROUGHNESS = clamp(L.r, 0.3, 1.0); AO = L.ao; AO_LIGHT_AFFECT = 0.2; SPECULAR = 0.3; NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+}

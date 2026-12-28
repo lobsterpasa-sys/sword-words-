@@ -2,6 +2,7 @@ import { Noise2 } from '../core/noise.js';
 import { RNG, hashInt, hash01 } from '../core/rng.js';
 import { sat, smooth, lerp, clamp, segDist2, spline, Path, TAU } from '../core/math.js';
 import { planLands, shapeLand, route } from './realms/lands.js';
+import { planWild, levelWild, wildAt } from './wild/plan.js';
 
 // География континента. Всё считается из seed: высота, климат, реки, дороги, место столицы.
 // Высота моря — y = 0. Север — минус Z, восток — плюс X.
@@ -23,7 +24,8 @@ const W = new Float64Array(5);    // рабочие веса королевст�
 const D = new Float64Array(5);
 
 export class Geo {
-  constructor(seedStr) {
+  constructor(seedStr, opt = {}) {
+    this.opt = opt;
     this.seedStr = String(seedStr);
     const rng = new RNG('мир:' + this.seedStr);
     this.seed = rng.s;
@@ -198,7 +200,7 @@ export class Geo {
     const h = this.home; h.places = this.places; h.roads = this.roads.slice(); h.fields = this.fields.slice();
     const L = planLands(this, rng); this.kX.fill(0x7fffffff); this.cX.fill(0x7fffffff); this.sites = [h, ...L]; // залив изменил берег: кэш высот больше не годится
     this.holes = L.flatMap((s) => (s.holes || []).map(([x0, z0, x1, z1, y]) => ({ x0: s.x + x0, z0: s.z + z0, x1: s.x + x1, z1: s.z + z1, y: s.base + y }))); // проходы в скалах: там рельеф вырезан
-    this.planWays(rng.fork('дороги'));
+    this.planWays(rng.fork('дороги')); if (this.opt.wild) planWild(this, rng.fork('глушь'));
   }
   /** Длина большой дороги к столице i, м. */
   wayLen(i) { const P = this.sites[i].way.pts; let l = 0; for (let k = 1; k < P.length; k++) l += Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]); return l; }
@@ -564,6 +566,7 @@ let len = 0; const S = L.map((l) => (len += l)); for (let i = 0; i < n; i++) { c
       const dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz, R = p.r * 1.9;
       if (d2 < R * R) h = lerp(p.y, h, smooth(p.r * 0.8, R, Math.sqrt(d2)));
     }
+    if (this.wildGrid) h = levelWild(this, x, z, h);
     if (far < 260 || Math.hypot(x - this.lake.x, z - this.lake.z) < this.lake.r + 90) {
       const e = this.riverEdge(x, z);
       if (e < 60) {
@@ -628,7 +631,7 @@ let len = 0; const S = L.map((l) => (len += l)); for (let i = 0; i < n; i++) { c
   }
   placeAt(x, z, pad = 0) {
     for (const p of this.places) if (Math.hypot(x - p.x, z - p.z) < p.r + pad) return p;
-    return null;
+    return wildAt(this, x, z, pad);
   }
 
   /** Плотность леса 0..1 (без учёта города, дорог, воды). */

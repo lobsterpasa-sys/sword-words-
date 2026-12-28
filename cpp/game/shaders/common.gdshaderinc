@@ -27,13 +27,14 @@ Amb around(vec3 wp, vec3 ng) {
 	Amb o; o.v = vec4(0.5, 1.0, 0.5, 1.0); o.l = vec4(0.5, 0.8, 0.5, 0.0);
 	if (g_vbox.w > 0.001) {
 		vec3 q = (wp + ng * g_vsize.w * 0.72 - g_vbox.xyz) * g_vsize.xyz; vec2 e = min(q.xz, 1.0 - q.xz); float k = g_vbox.w * smoothstep(0.0, 0.03, min(e.x, e.y)) * smoothstep(1.02, 0.94, q.y);
-		if (k > 0.0) { vec3 c = vec3(q.x, q.z, clamp(q.y, 0.0, 1.0)); vec4 s = textureLod(g_vis, c, 0.0); float w = s.a * s.a; o.v = mix(o.v, vec4(0.5 + (s.rgb * 2.0 - 1.0) * w, w), k); if (g_lampc.w > 0.01) { o.l = textureLod(g_lamp, c, 0.0); o.l.a *= k; } }
+		if (k > 0.0) { vec3 c = vec3(q.x, q.z, clamp(q.y, 0.0, 1.0)); vec4 s = textureLod(g_vis, c, 0.0); float w = s.a * s.a; o.v = mix(o.v, vec4(0.5 + (s.rgb * 2.0 - 1.0) * w, w), k); float lit = mix(1.0, g_lampc.w, smoothstep(0.10, 0.34, w)); if (lit > 0.01) { o.l = textureLod(g_lamp, c, 0.0); o.l.a *= k * sqrt(lit); } } /* в тёмной избе огонь горит и днём, на улице — только ночью */
 	}
 	return o;
 }
 vec3 ambient(Amb a, vec3 n) {
 	vec3 b = a.v.xyz - 0.5; float ex = clamp(a.v.w * 0.5 + dot(b, n), 0.0, 1.0); vec3 d = normalize(n * 0.6 + b * 1.4 + vec3(0.0, 1e-3, 0.0));
-	vec3 c = max(g_sky0 + g_sky1 * max(d.y, 0.0) + g_sky2 * dot(d.xz, g_sunh.xy), vec3(0.0)) * ex + g_bounce * (1.0 - ex) * a.v.w * (1.0 - 0.35 * dot(n.xz, g_sunh.xy) * step(0.0, g_sunh.z));
+	vec3 sky = max(g_sky0 + g_sky1 * max(d.y, 0.0) + g_sky2 * dot(d.xz, g_sunh.xy), vec3(0.0)); sky = mix(sky, vec3(dot(sky, vec3(0.26, 0.60, 0.14))) * vec3(1.10, 1.0, 0.86), 0.88 * smoothstep(0.62, 0.14, a.v.w)); /* под крышу синева неба не доходит: свет уже отразился от стен и земли */
+	vec3 c = sky * ex + g_bounce * (1.0 - ex) * a.v.w * (1.0 - 0.35 * dot(n.xz, g_sunh.xy) * step(0.0, g_sunh.z));
 	if (a.l.a > 0.002) { vec3 w = a.l.xyz * 2.0 - 1.0; c += g_lampc.rgb * a.l.a * a.l.a * 1.6 * max(0.0, 0.22 + 0.9 * dot(w, n)); }
 	return c;
 }

@@ -31,7 +31,7 @@ private:
 	double acc = 0; int frames = 0; float fps = 60, slow = 0; void quality(int q); void measure(float dt);
 	Wish wish; bool keys[8] = {}, hit_use = false, hit_jump = false, hit_crouch = false; Vector2 mouse;
 	// ---------- снимки
-	struct Shot { int at = 10000; String file; Vector3 pos; float yaw, pitch, fov, hour; int frames; bool own = false, torch = false; }; std::vector<Shot> shots; size_t cur = 0; int wait = 0; void read_shots(const String &path); void aim_shot(const Shot &s); void shoot(); void bake(const String &out, const String &only); String walk; int walk_i = 0; bool told_torch = false; float walk_t = 0; int snap = 0; void walk_test(float dt); void doors_test(bool rooms); void flood_test(float a, float b, float R); // проверки: идти по списку приказов; войти в каждую дверь и выйти
+	struct Shot { int at = 10000; String file; Vector3 pos; float yaw, pitch, fov, hour; int frames; bool own = false, torch = false; }; std::vector<Shot> shots; size_t cur = 0; int wait = 0; void read_shots(const String &path); void aim_shot(const Shot &s); void budget(); void shoot(); void bake(const String &out, const String &only); String walk; int walk_i = 0; bool told_torch = false; float walk_t = 0; int snap = 0; void walk_test(float dt); void doors_test(bool rooms); void flood_test(float a, float b, float R); // проверки: идти по списку приказов; войти в каждую дверь и выйти
 };
 
 } // namespace five

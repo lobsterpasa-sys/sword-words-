@@ -100,11 +100,12 @@ struct Town {
 	int file = -1;
 };
 
-struct Looks { Ref<ShaderMaterial> solid, inner, door, glass, cloth, pool; Ref<ArrayMesh> leaf[3]; Ref<Font> font; };
+struct Looks { Ref<ShaderMaterial> solid, white, inner, door, glass, cloth, pool; Ref<ArrayMesh> leaf[3]; Ref<Font> font; };
 
 class Towns {
 public:
 	std::vector<std::unique_ptr<Town>> list; // всё, что есть на континенте
+	std::function<float(double, double)> snow_at; bool cold = false; // лежит ли там снег круглый год: тогда он и на крышах
 	std::function<void(Town &, bool)> on_town;	// место встало (true) или убрано
 	std::function<void(Town &, Room &, bool)> on_room;
 	std::function<void(Town &, Gate &)> on_gate; // решётка тронулась

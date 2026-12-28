@@ -7,6 +7,7 @@ uniform sampler2DArray tex_b : hint_default_white, filter_linear_mipmap_anisotro
 uniform vec4 info[24]; // во сколько раз чаще повторять, шероховатость, металл, сила рисунка
 uniform float room = 0.0;  // 1 — внутри дома: небо сюда не светит
 uniform vec3 room_light = vec3(0.30, 0.27, 0.23);
+uniform float frost = 0.0; // 1 — место, где снег не тает и летом
 uniform float door = 0.0;  // 1 — створка двери: краска у каждой своя
 instance uniform vec4 tint : source_color = vec4(1.0);
 varying flat vec4 mt;
@@ -45,7 +46,7 @@ void fragment() {
 	if (room < 0.5) {
 		vec3 n0 = normalize((INV_VIEW_MATRIX * vec4(Ng, 0.0)).xyz); Amb am = around(wp, n0); float up = open_up(am);
 		if (g_wet > 0.01) { float w = g_wet * smoothstep(0.25, 0.7, up) * smoothstep(-0.35, 0.4, n0.y); ALBEDO *= mix(1.0, 0.64, w); ROUGHNESS = mix(ROUGHNESS, max(0.14, ROUGHNESS * 0.5), w * smoothstep(0.0, 0.8, n0.y + 0.2)); }
-		if (g_snow > 0.01) { float s = smoothstep(0.40, 0.60, g_snow * smoothstep(0.30, 0.72, up) * smoothstep(0.34, 0.60, n0.y) + (big - 0.5) * 0.45 + (a.a - 0.5) * 0.12); ALBEDO = mix(ALBEDO, vec3(0.80, 0.84, 0.90), s); ROUGHNESS = mix(ROUGHNESS, 0.88, s); METALLIC *= 1.0 - s; NORMAL = normalize(mix(NORMAL, Ng, s * 0.75)); }
+		float gs = max(g_snow, frost); if (gs > 0.01) { float s = smoothstep(0.40, 0.60, gs * smoothstep(0.30, 0.72, up) * smoothstep(0.34, 0.60, n0.y) + (big - 0.5) * 0.45 + (a.a - 0.5) * 0.12); ALBEDO = mix(ALBEDO, vec3(0.80, 0.84, 0.90), s); ROUGHNESS = mix(ROUGHNESS, 0.88, s); METALLIC *= 1.0 - s; NORMAL = normalize(mix(NORMAL, Ng, s * 0.75)); }
 		IRRADIANCE = vec4(ambient(am, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)), 1.0); SPECULAR *= mix(0.12, 1.0, am.v.w); }
 	if (room > 0.5) { vec3 nw = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 rl = room_light * (0.86 + 0.22 * nw.y); IRRADIANCE = vec4(rl, 1.0); RADIANCE = vec4(room_light * 0.7, 1.0); }
 }

@@ -42,4 +42,5 @@ inline String txt(const char *s) { return S(s); }
 template <class T> const T &txt(const T &v) { return v; }
 template <class... A> void say(const A &...a) { UtilityFunctions::print(txt(a)...); }
 template <class... A> void oops(const A &...a) { UtilityFunctions::push_error(txt(a)...); }
+constexpr uint32_t LEAF_SHADE = 2; // слой теней от листвы: его видит только солнце, а фонари нет
 } // namespace five

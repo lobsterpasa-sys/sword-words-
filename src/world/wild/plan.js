@@ -41,7 +41,7 @@ export function planWild(geo, rng) {
   const flat = (x, z, r, real) => { const f = real ? (a, b) => Math.hypot(geo.shaped(a + 11, b) - geo.shaped(a - 11, b), geo.shaped(a, b + 11) - geo.shaped(a, b - 11)) / 22 : (a, b) => geo.slopeN(a, b); let m = f(x, z); if (m > 0.8) return m; for (let k = 0; k < 6; k++) m = Math.max(m, 0.8 * f(x + Math.cos(k * 1.05) * r * 0.7, z + Math.sin(k * 1.05) * r * 0.7)); return m; };
   const add = (kind, x, z, o = {}) => {
     const K = KINDS[kind], realm = geo.weights(x, z), n = all.length, seed = new RNG(`${kind}:${Math.round(x)}:${Math.round(z)}:${geo.seedStr}`).s, p = { n, kind, x, z, r: K.r, realm, seed, yaw: 0, ...o };
-    if (kind === 'hermit') { const L = HERMITS[realm], u = used['h' + realm] = (used['h' + realm] ?? -1) + 1, h = L[u % L.length]; p.who = { name: h[0], female: !!h[1] }; p.name = h[1] ? 'Дом отшельницы' : 'Хижина отшельника'; p.v = u; } else { p.name = name(kind, realm, p); p.v = used['n' + kind + realm] = (used['n' + kind + realm] ?? -1) + 1; }
+    if (kind === 'hermit') { const L = HERMITS[realm], u = used['h' + realm] = (used['h' + realm] ?? -1) + 1, h = L[u % L.length]; p.who = { name: h[0], female: !!h[1] }; p.name = h[2]; p.v = u; } else { p.name = name(kind, realm, p); p.v = used['n' + kind + realm] = (used['n' + kind + realm] ?? -1) + 1; }
     G.add(p); return p;
   };
   // ---------- у больших дорог ----------

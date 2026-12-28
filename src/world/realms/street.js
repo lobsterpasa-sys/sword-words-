@@ -16,8 +16,8 @@ export class Street {
     for (const g of G) g.push().home().move(x, y, z).rotY(ry); // место — всегда в осях города, даже если вещь стоит внутри другой
     const q = { g: s[o.sink || 'near'], base: s.base, near: s.near, far: s.far, fine: s.fine || s.near, cloth: s.cloth, x, z, y, ry, r: this.r, env, street: this, at,
       ground: (a, b) => env.gy(...at(a, b)) - y,
-      box: (a, b, hx, hz, h, k = {}) => { const [X, Z] = at(a, b); env.col.box(new Rect(X, Z, hx, hz, ry + (k.r || 0)), y + (k.y0 ?? -0.6), y + h, k); },
-      cyl: (a, b, R, h, k = {}) => { const [X, Z] = at(a, b); env.col.cyl(X, Z, R, y + (k.y0 ?? -0.6), y + h, k); },
+      box: (a, b, hx, hz, h, k = {}) => { const [X, Z] = at(a, b); env.col.box(new Rect(X, Z, hx, hz, ry + (k.r || 0)), y + (k.y0 ?? -0.6), y + h, k.y0 === undefined ? k : { ...k, y0: y + k.y0 }); },
+      cyl: (a, b, R, h, k = {}) => { const [X, Z] = at(a, b); env.col.cyl(X, Z, R, y + (k.y0 ?? -0.6), y + h, k.y0 === undefined ? k : { ...k, y0: y + k.y0 }); },
       act: (a, v, b, k) => { const [X, Z] = at(a, b); env.acts.push({ x: X, y: y + v, z: Z, ...k, yaw: ry + (k.ry || 0) }); },
       sit: (a, v, b, k = {}) => q.act(a, v, b, { type: 'sit', label: 'Сесть на скамью', ...k }),
       light: (a, v, b, k = {}) => { const [X, Z] = at(a, b); env.lights.push({ x: X, y: y + v, z: Z, r: 9, k: 0.7, ...k }); },

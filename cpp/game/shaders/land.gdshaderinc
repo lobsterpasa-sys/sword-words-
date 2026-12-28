@@ -32,6 +32,7 @@ Layer smp(int l, vec2 p, float far) {
 	Layer o; vec2 u = p / SZ[l]; vec4 a = texture(tex_a, vec3(u, float(l))), b = texture(tex_b, vec3(u, float(l))); vec2 q = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) / (SZ[l] * 3.7); vec4 c = texture(tex_a, vec3(q, float(l)));
 	o.c = a.rgb * 2.0 * mix(vec3(1.0), c.rgb * 2.0, 0.55); o.h = a.a * 0.7 + c.a * 0.3; o.n = vec3(b.xy * 2.0 - 1.0, 1.0); o.r = b.z; o.ao = b.w; return o;
 }
+vec4 tri(sampler2DArray t, vec3 q, vec3 w) { vec4 o = vec4(0.0); if (w.x > 0.03) o += texture(t, vec3(q.z, -q.y, 10.0)) * w.x; if (w.z > 0.03) o += texture(t, vec3(q.x, -q.y, 10.0)) * w.z; if (w.y > 0.03) o += texture(t, vec3(q.x, q.z, 10.0)) * w.y; return o / (step(0.03, w.x) * w.x + step(0.03, w.y) * w.y + step(0.03, w.z) * w.z); } // скала с трёх сторон
 Layer mixl(Layer a, Layer b, float k) { // стык по высоте: камни торчат из земли, земля лежит в щелях
 	float e = 0.22, ha = a.h + (1.0 - k) * 1.4, hb = b.h + k * 1.4, m = max(ha, hb) - e, x = max(ha - m, 0.0), y = max(hb - m, 0.0), t = y / (x + y + 1e-5); t = k < 0.002 ? 0.0 : k > 0.998 ? 1.0 : t;
 	Layer o; o.c = mix(a.c, b.c, t); o.h = mix(a.h, b.h, t); o.n = mix(a.n, b.n, t); o.r = mix(a.r, b.r, t); o.ao = mix(a.ao, b.ao, t); return o;
@@ -65,14 +66,14 @@ void fragment() {
 	}
 	Amb am = around(wp, Nw); float up = open_up(am), trod = max(m.r, max(m.g, max(m.b, m.a * 0.35)));
 	if (g_snow > 0.01) { float fall = smoothstep(0.42, 0.62, g_snow * smoothstep(0.28, 0.70, up) - trod * (0.30 + 0.42 * n2) + (n2 - 0.5) * 0.35 + (L.h - 0.5) * 0.18); snow = max(snow, fall * smoothstep(0.52, 0.72, Nw.y)); }
-	if (snow > 0.01) { Layer g = smp(9, p, dist); g.c *= vec3(0.86, 0.89, 0.94); L = mixl(L, g, snow); }
+	if (snow > 0.01) { snow = smoothstep(0.02, 0.84, snow); Layer g = smp(9, p, dist); g.c = clamp(g.c, 0.90, 1.08) * vec3(0.86, 0.89, 0.94); g.ao = mix(1.0, g.ao, 0.25); g.n.xy *= 0.55; L = mixl(L, g, snow); }
 	vec3 nw = Nw; float rk = smoothstep(0.80, 0.70, Nw.y + (n2 - 0.5) * 0.12);
 	nw = normalize(vec3(Nw.x + L.n.x * 0.9, Nw.y, Nw.z - L.n.y * 0.9));
 	if (rk > 0.0) { // отвес: рисунок ложится с двух сторон
-		vec3 w = pow(abs(Nw), vec3(4.0)); w /= w.x + w.y + w.z; float s = 4.0; vec3 q = vec3(p.x, wp.y, p.y) / s;
-		vec4 ax = texture(tex_a, vec3(q.z, -q.y, 10.0)), az = texture(tex_a, vec3(q.x, -q.y, 10.0)), ay = texture(tex_a, vec3(q.xz, 10.0)), bx = texture(tex_b, vec3(q.z, -q.y, 10.0)), bz = texture(tex_b, vec3(q.x, -q.y, 10.0)), by = texture(tex_b, vec3(q.xz, 10.0));
-		vec4 a = ax * w.x + az * w.z + ay * w.y, b = bx * w.x + bz * w.z + by * w.y; vec3 far = texture(tex_a, vec3(q.xz * 0.13 + q.y * 0.07, 10.0)).rgb * 2.0;
-		vec3 rc = mix(vec3(0.24, 0.215, 0.185), tint, 0.35) * a.rgb * 2.0 * mix(vec3(1.0), far, 0.6); vec3 rn = normalize(Nw + vec3(0.0, 0.0, 1.0) * (bx.x * 2.0 - 1.0) * w.x + vec3(1.0, 0.0, 0.0) * (bz.x * 2.0 - 1.0) * w.z + vec3(0.0, 1.0, 0.0) * ((bx.y * w.x + bz.y * w.z) * 2.0 - w.x - w.z) + vec3(by.x * 2.0 - 1.0, 0.0, 1.0 - by.y * 2.0) * w.y);
+		vec3 w = pow(abs(Nw), vec3(4.0)); w /= w.x + w.y + w.z; float far = smoothstep(18.0, 130.0, dist), fold = fbm(p * 0.017 + 9.0); // рисунок гнётся вместе со складками, поэтому повтор не виден
+		vec3 q = vec3(p.x, wp.y, p.y) + vec3(n1 - 0.5, (fold - 0.5) * 3.0, n2 - 0.5) * 4.6, q1 = q * 0.25, q2 = vec3(q.x * 0.8 - q.z * 0.6, q.y, q.x * 0.6 + q.z * 0.8) * 0.059, q3 = q.zyx * 0.0147; vec4 a = tri(tex_a, q1, w), c = tri(tex_a, q2, w), e = tri(tex_a, q3, w), b = mix(tri(tex_b, q1, w), tri(tex_b, q2, w), far * 0.8);
+		float bed = vnoise(vec2(wp.y * 0.42 + fold * 9.0, fold * 5.0)), vein = vnoise(vec2(wp.y * 1.7 + fold * 21.0, 3.0)); vec3 rc = mix(vec3(0.24, 0.215, 0.185), tint, 0.35) * 2.0 * mix(a.rgb, c.rgb, far * 0.75) * mix(vec3(1.0), c.rgb * 2.0, 0.5 - 0.3 * far) * mix(vec3(1.0), e.rgb * 2.0, 0.75) * (0.72 + 0.42 * bed + 0.16 * vein);
+		vec2 bn = b.xy * 2.0 - 1.0; vec3 rn = normalize(Nw + vec3(bn.x * w.z + bn.x * w.y, bn.y * (w.x + w.z), bn.x * w.x - bn.y * w.y) * mix(1.0, 1.5, far));
 		L.c = mix(L.c, rc, rk); nw = normalize(mix(nw, rn, rk)); L.r = mix(L.r, b.z, rk); L.ao = mix(L.ao, b.w, rk);
 	}
 	float edge = smoothstep(0.55, 0.05, wp.y); L.c *= mix(1.0, 0.5, edge); L.r = mix(L.r, 0.35, edge); // мокрая кромка

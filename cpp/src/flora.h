@@ -20,7 +20,7 @@ struct Plant { float x, y, z, s, cy, sy; uint16_t m; uint8_t rnd, kind; };
 class Flora {
 public:
 	static constexpr int T = 128, F = 512, U = 32; // куски: деревья, дальний лес, мелочь под ногами
-	struct Model { std::string name; float H, R, tr, w, h, vis; int imp; bool decid; Ref<ArrayMesh> mesh[3]; };
+	struct Model { std::string name; float H, R, tr, w, h, vis; int imp; bool decid; Ref<ArrayMesh> mesh[3]; int tri[3] = { 0, 0, 0 }; };
 	std::vector<Model> models;
 	float r0 = 20, r1 = 56, r2 = 150, rs = 110, far1 = 700, far2 = 2700, low = 75, dens = 1.f; // дальности подробностей, теней, снимков
 	bool open(const String &dir, Node3D *parent, Jobs *jobs, const Land *land, const Paint *paint, const Climate *clim, const Towns &towns, const std::function<Ref<Shader>(const char *)> &shader);
@@ -33,13 +33,14 @@ public:
 	/** Кроны в месте и вокруг него (для расчёта света). */
 	std::vector<Crown> crowns(const Town &t) const;
 	int find(const std::string &name) const { auto i = ids.find(name); return i == ids.end() ? -1 : i->second; }
-	int drawn = 0; Ref<ShaderMaterial> leaf, bark;
+	int drawn = 0; String tally() const; /* треугольники листвы и её теней */ Ref<ShaderMaterial> leaf, bark;
 
 private:
 	struct Chunk { double x0, z0; float size; int id = 0; bool far = false, small = false, live = false; std::vector<Plant> a; MultiMeshInstance3D *imp = nullptr; float lo = 0, hi = 0; };
-	struct Lot { MultiMeshInstance3D *node = nullptr; Ref<MultiMesh> mm; int cap = 0; std::vector<float> a; Vector4 band; };
+	struct Lot { MultiMeshInstance3D *node = nullptr; Ref<MultiMesh> mm; int cap = 0; std::vector<float> a; Vector4 band; Vector3 lo, hi; };
+	static constexpr int SC = 64, SN = 8; // тени деревьев разложены по клеткам: ближняя часть карты теней не рисует дальний лес
 	std::unordered_map<uint64_t, std::shared_ptr<Chunk>> chunks; std::unordered_map<int, std::shared_ptr<Chunk>> planted; std::unordered_map<std::string, int> ids;
-	std::vector<Lot> lots, shade; // модель × подробность
+	std::vector<Lot> lots, shade; // модель × подробность; у теней ещё × клетка
 	struct Bare { float x, z, r; }; std::vector<Bare> bare;
 	Node3D *parent = nullptr; Jobs *jobs = nullptr; const Land *land = nullptr; const Paint *paint = nullptr; const Climate *clim = nullptr;
 	Ref<ShaderMaterial> impm; Ref<ArrayMesh> quad;

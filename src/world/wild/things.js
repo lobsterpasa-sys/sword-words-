@@ -27,7 +27,7 @@ export const tread = (env, x, z, hx, hz, r = 0, soft = 2, kind = 'dirt') => patc
 // ---------- огонь и сиденья ----------
 /** Костёр в кольце камней: горит всегда или только вечером. */
 export function fire(q, o = {}) {
-  const N = q.near, r = q.r, s = o.s || 1; for (let i = 0; i < 11; i++) { const a = i / 11 * TAU; stone(N, '#8a8378', r.range(0.85, 1.1)); N.octa(cos(a) * 0.62 * s, 0.08, sin(a) * 0.62 * s, 0.19, 0.15); } N.mat('dirt', '#2a2522'); N.cyl(0, 0.0, 0, 0.52 * s, 0.45 * s, 0.05, 10); if (!o.dead) for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; N.mat('bark', i % 2 ? '#4a3a2e' : '#5d4a3a'); N.beam([cos(a) * 0.42 * s, 0.06, sin(a) * 0.42 * s], [cos(a + 2.7) * 0.1, 0.4 * s, sin(a + 2.7) * 0.1], 0.1 * s, 0.1 * s); }
+  const N = q.near, r = q.r, s = o.s || 1; for (let i = 0; i < 11; i++) { const a = i / 11 * TAU; N.mat('rock', tint('#8a8378', r.range(0.8, 1.12)), { scale: 0.8 }); N.push().move(cos(a) * 0.62 * s, 0.05, sin(a) * 0.62 * s).rotY(r.next() * 6); N.blob(0, 0, 0, 0.19, 0.13, 0.16, 1, 0.16, r); N.pop(); } N.mat('dirt', '#2a2522'); N.cyl(0, 0.0, 0, 0.52 * s, 0.45 * s, 0.05, 10); if (!o.dead) for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; N.mat('bark', i % 2 ? '#4a3a2e' : '#5d4a3a'); N.beam([cos(a) * 0.42 * s, 0.06, sin(a) * 0.42 * s], [cos(a + 2.7) * 0.1, 0.4 * s, sin(a + 2.7) * 0.1], 0.1 * s, 0.1 * s); }
   q.cyl(0, 0, 0.6 * s, 0.35); if (o.dead) return; q.flame(0, 0.14, 0, 0.85 * s, { w: 0.95, always: true }); q.flame(0.16, 0.1, -0.1, 0.5 * s, { always: true }); q.light(0, 0.8, 0, { fire: true, always: true, r: 12 * s, k: 0.9, c: [2.2, 1.0, 0.36] }); q.smoke(0, 0.9, 0, { rate: 1.1, dark: 0.4 }); q.sound('fire', 0.4, { r: 14, k: 0.5 });
 }
 /** Котелок на треноге. */

@@ -7,6 +7,7 @@ namespace five {
 
 class Grass {
 public:
+	int64_t tally() const { int64_t n = 0; for (auto &e : cells) if (e.second->node && e.second->shown > 0) n += e.second->shown * 12; return n; }
 	static constexpr int C = 12; // клетка, м
 	float reach = 110, near = 9, dens = 9.f;
 	void setup(Node3D *parent, Jobs *jobs, const Land *land, const Paint *paint, const Climate *clim, const Ref<ShaderMaterial> &mat);

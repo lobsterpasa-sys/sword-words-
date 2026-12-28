@@ -40,7 +40,7 @@ public:
 	void rebase(double x, double z);
 	bool ready() { return land.ready() && towns.ready() && paint.ready() && flora.ready() && grass.ready(); }
 	int realm = -1; // чья земля под ногами
-	bool covered = false; float under = 0, dark = 0; // под сводом пещеры; насколько глубоко (0…1); насколько темно для глаз
+	bool covered = false; float under = 0, dark = 0, shade = 0; // под сводом пещеры; насколько глубоко (0…1); насколько темно для глаз
 	void set_hour(float h) { heaven.set_time(heaven.clock.day, h); }
 	void update(const Vector3 &eye, double dt);
 	Ref<Environment> env;
@@ -49,7 +49,7 @@ private:
 	String data;
 	Looks looks;
 	std::vector<PackedVector3Array> soils;
-	Ref<ShaderMaterial> solid, inner, door, glass, cloth, pool;
+	Ref<ShaderMaterial> solid, white, inner, door, glass, cloth, pool;
 	Ref<Shader> shader(const char *name);
 	int lit = -1; float lit_k = 0; // чьим светом сейчас освещено
 	void light(double x, double z, float dt);

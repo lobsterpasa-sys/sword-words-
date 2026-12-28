@@ -102,7 +102,7 @@ function tracks(geo, rng) {
 /** Высота с учётом мест: под каждым — своя площадка, у края она плавно сходит в холм. */
 export function levelWild(geo, x, z, h) {
   const l = geo.wildGrid.at(x, z); if (!l) return h;
-  for (const p of l) { if (p.gx === undefined) continue; const dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz, R = p.r * 1.9 + 6; if (d2 < R * R) h = lerp(p.y + p.gx * dx + p.gz * dz + 0.22 * geo.nMisc.n(x * 0.045, z * 0.045) * smooth(4, 20, p.r), h, smooth(p.r * 0.82, R, Math.sqrt(d2))); }
+  for (const p of l) { if (p.gx === undefined) continue; const dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz, R = p.r * 1.9 + 6; if (d2 < R * R) h = lerp(p.y + p.gx * dx + p.gz * dz + 0.22 * geo.nMisc.n(x * 0.045, z * 0.045) * smooth(4, 20, p.r), h, smooth(p.r * 0.82, R, Math.sqrt(d2))); if (p.dig) for (const q of p.dig) { const u = (x - q.x) / q.rx, v = (z - q.z) / q.rz, e = u * u + v * v; if (e < 1.9) { const a = Math.atan2(u, v), k = Math.sqrt(e) / (1 + 0.12 * Math.sin(a * 3 + q.x - p.x) + 0.07 * Math.sin(a * 5 + q.z - p.z)); h = Math.min(lerp(q.y0 + 0.14, h, smooth(0.96, 1.3, k)), lerp(q.y, h, smooth(0.45, 1.12, k))); } } }
   return h;
 }
 /** Место рядом с точкой (или null): для подписи, леса и карты. */

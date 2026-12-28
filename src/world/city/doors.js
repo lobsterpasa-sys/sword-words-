@@ -26,7 +26,7 @@ void main(){
   outColor = vec4(fogged(shade(s, vWP), vWP), 1.0);
 }`;
 /** Полотно двери 1×1 м: петля на x=0, лицевая сторона +Z. style 0 — доски, 1 — филёнка, 2 — ворота. */
-function leaf(style) {
+export function leaf(style) {
   const g = new Geom(256), W = 1, H = 1, T = 0.035; const paint = (k = 1) => { g.mat('planks', [255 * k, 255 * k, 255 * k], { rot: 1, rnd: 1, scale: 1 }); };
   paint(); g.box(0, 0.004, -T, W, H, T);
   if (style === 0) { paint(0.72); for (const s of [1, -1]) for (const y of [0.13, 0.5, 0.86]) { const z0 = s > 0 ? T : -T - 0.022, z1 = s > 0 ? T + 0.022 : -T; g.box(0.03, y - 0.045, z0, 0.97, y + 0.045, z1, s > 0 ? 'z' : 'Z'); } } else if (style === 1) { paint(0.78); for (const s of [1, -1]) { const z0 = s > 0 ? T : -T - 0.02, z1 = s > 0 ? T + 0.02 : -T, sk = s > 0 ? 'z' : 'Z'; for (const q of [[0.03, 0.03, 0.15, 0.97], [0.85, 0.03, 0.97, 0.97], [0.15, 0.03, 0.85, 0.12], [0.15, 0.43, 0.85, 0.5], [0.15, 0.9, 0.85, 0.97], [0.46, 0.12, 0.54, 0.9]]) g.box(q[0], q[1], z0, q[2], q[3], z1, sk); } } else { paint(0.7); for (const s of [1, -1]) { const z = s * (T + 0.02); g.beam([0.05, 0.08, z], [0.95, 0.92, z], 0.04, 0.09, [0, 1, 0]); for (const y of [0.08, 0.5, 0.92]) g.box(0.02, y - 0.04, Math.min(s * T, z + s * 0.02), 0.98, y + 0.04, Math.max(s * T, z + s * 0.02)); } }

@@ -5,8 +5,12 @@ render_mode diffuse_burley, specular_schlick_ggx, cull_back;
 uniform vec2 morph;
 uniform sampler2DArray tex_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray tex_b : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D city_map : filter_linear_mipmap, repeat_disable;
-uniform vec3 city_rect;
+// что лежит на земле: булыжник, утоптанная земля, плиты, пашня — три карты вокруг игрока
+uniform sampler2D paint0 : filter_linear_mipmap, repeat_disable, hint_default_black;
+uniform sampler2D paint1 : filter_linear_mipmap, repeat_disable, hint_default_black;
+uniform sampler2D paint2 : filter_linear_mipmap, repeat_disable, hint_default_black;
+uniform vec3 prect0; uniform vec3 prect1; uniform vec3 prect2;
+uniform vec3 soil_col = vec3(0.105, 0.066, 0.036);
 uniform vec3 ground_col[5];
 varying vec3 wp; varying vec3 tint; varying vec4 mx; varying float des; varying float skirt;
 const float SZ[16] = { 2.048, 2.048, 1.28, 1.28, 2.048, 2.048, 2.048, 1.6, 8.0, 2.048, 4.0, 2.56, 2.0, 2.048, 2.048, 2.048 };
@@ -25,6 +29,11 @@ Layer mixl(Layer a, Layer b, float k) { // стык по высоте: камн�
 	float e = 0.22, ha = a.h + (1.0 - k) * 1.4, hb = b.h + k * 1.4, m = max(ha, hb) - e, x = max(ha - m, 0.0), y = max(hb - m, 0.0), t = y / (x + y + 1e-5); t = k < 0.002 ? 0.0 : k > 0.998 ? 1.0 : t;
 	Layer o; o.c = mix(a.c, b.c, t); o.h = mix(a.h, b.h, t); o.n = mix(a.n, b.n, t); o.r = mix(a.r, b.r, t); o.ao = mix(a.ao, b.ao, t); return o;
 }
+float rim(vec2 u) { vec2 e = min(u, 1.0 - u); return smoothstep(0.004, 0.05, min(e.x, e.y)); }
+vec4 paint(vec2 p) {
+	vec2 a = (p - prect2.xy) * prect2.z, b = (p - prect1.xy) * prect1.z, c = (p - prect0.xy) * prect0.z; vec4 m = texture(paint2, a) * rim(a) * step(1e-6, prect2.z);
+	float kb = rim(b) * step(1e-6, prect1.z), kc = rim(c) * step(1e-6, prect0.z); m = mix(m, texture(paint1, b), kb); return mix(m, texture(paint0, c), kc);
+}
 void fragment() {
 	vec3 Nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); vec2 p = wp.xz + g_origin; float dist = distance(wp, g_eye), n1 = fbm(p * 0.07), n2 = fbm(p * 0.31 + 3.7);
 	float dirt = mx.y, snow = mx.z, forest = mx.w;
@@ -32,11 +41,12 @@ void fragment() {
 	float dry = smoothstep(0.52, 0.72, n1) * 0.8; if (dry > 0.01) { Layer g = smp(1, p, dist); g.c *= tint * vec3(1.18, 1.05, 0.8); L = mixl(L, g, dry); }
 	float wood = smoothstep(0.25, 0.75, forest + (n2 - 0.5) * 0.7); if (wood > 0.01) { Layer g = smp(2, p, dist); g.c *= mix(MEAN[2], tint, 0.45) * 1.1; L = mixl(L, g, wood * 0.9); }
 	float sand = max(des, smoothstep(0.4, 0.8, dirt)); if (sand > 0.01) { Layer g = smp(7, p, dist); g.c *= tint; L = mixl(L, g, sand); }
-	// город: булыжник, утоптанная земля, плиты
-	vec2 cu = (wp.xz - city_rect.xy) * city_rect.z;
-	if (min(cu.x, cu.y) > 0.002 && max(cu.x, cu.y) < 0.998) {
-		vec4 m = texture(city_map, cu); float j = (n2 - 0.5) * 0.7, st = smoothstep(0.5, 0.74, Nw.y);
-		float wd = smoothstep(0.36, 0.62, m.g + j * m.g * (1.0 - m.g) * 4.0) * st, wc = smoothstep(0.40, 0.60, m.r + j * m.r * (1.0 - m.r) * 3.0) * st, wf = smoothstep(0.42, 0.58, m.b + j * m.b * (1.0 - m.b) * 1.5) * st;
+	// дороги, дворы, мостовые, пашня
+	vec4 m = paint(p);
+	if (m.r + m.g + m.b + m.a > 0.01) {
+		float j = (n2 - 0.5) * 0.7, st = smoothstep(0.5, 0.74, Nw.y);
+		float wa = smoothstep(0.28, 0.55, m.a) * st, wd = smoothstep(0.36, 0.62, m.g + j * m.g * (1.0 - m.g) * 4.0) * st, wc = smoothstep(0.40, 0.60, m.r + j * m.r * (1.0 - m.r) * 3.0) * st, wf = smoothstep(0.42, 0.58, m.b + j * m.b * (1.0 - m.b) * 1.5) * st;
+		if (wa > 0.0) { Layer g = smp(6, p, dist); g.c *= soil_col * (0.75 + 0.5 * m.a); L = mixl(L, g, wa); }
 		if (wd > 0.0) { Layer g = smp(5, p, dist), q = smp(4, p, dist); g = mixl(q, g, smoothstep(0.35, 0.7, n1)); g.c *= ground_col[0]; L = mixl(L, g, wd); }
 		if (wc > 0.0) { Layer g = smp(13, p, dist); g.c *= mix(ground_col[1], ground_col[2], n1); L = mixl(L, g, wc); }
 		if (wf > 0.0) { Layer g = smp(14, p, dist); g.c *= mix(ground_col[3], ground_col[4], n1); L = mixl(L, g, wf); }

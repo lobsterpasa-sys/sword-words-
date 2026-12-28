@@ -1,5 +1,7 @@
 #pragma once
 #include "land.h"
+#include "paint.h"
+#include "town.h"
 #include <godot_cpp/classes/directional_light3d.hpp>
 #include <godot_cpp/classes/world_environment.hpp>
 
@@ -15,22 +17,25 @@ protected:
 public:
 	Jobs jobs;
 	Land land;
+	Towns towns;
+	Paint paint;
 	double ox = 0, oz = 0; // где в мире находится начало координат сцены
 	float hour = 10.f;
 	void setup(const String &data);
-	bool load_city(int realm);
+	/** Перенести начало координат сцены поближе к игроку. */
+	void rebase(double x, double z);
+	bool ready() { return land.ready() && towns.ready() && paint.ready(); }
+	int realm = -1; // чья земля под ногами
 	void set_hour(float h);
 	void update(const Vector3 &eye, double dt);
 	Ref<Environment> env;
 	DirectionalLight3D *sun = nullptr;
-	double cx = 0, cz = 0; // столица
 
 private:
 	String data;
-	struct Part { MeshInstance3D *m; int kind; };
-	std::vector<Part> parts;
-	Node3D *city = nullptr;
-	Ref<ShaderMaterial> solid, glass, cloth, pool;
+	Looks looks;
+	std::vector<PackedVector3Array> soils;
+	Ref<ShaderMaterial> solid, inner, door, glass, cloth, pool;
 	Ref<Shader> shader(const char *name);
 };
 

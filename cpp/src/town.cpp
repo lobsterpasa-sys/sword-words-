@@ -1,0 +1,133 @@
+#include "town.h"
+#include <godot_cpp/classes/json.hpp>
+#include <godot_cpp/classes/font.hpp>
+
+namespace five {
+
+// ---------- преграды ----------
+int Solids::add(const Solid &s) {
+	int k; if (!freed.empty()) { k = freed.back(); freed.pop_back(); list[k] = s; } else { k = int(list.size()); list.push_back(s); seen.push_back(0); }
+	float x0, z0, x1, z1; if (s.t == 2) { x0 = s.q.x - s.q.hx; x1 = s.q.x + s.q.hx; z0 = s.q.z - s.q.hx; z1 = s.q.z + s.q.hx; } else s.q.bounds(x0, z0, x1, z1);
+	for (int j = cell(z0); j <= cell(z1); j++) for (int i = cell(x0); i <= cell(x1); i++) grid[key(i, j)].push_back(k); return k;
+}
+void Solids::remove(int k) {
+	const Solid &s = list[k]; float x0, z0, x1, z1; if (s.t == 2) { x0 = s.q.x - s.q.hx; x1 = s.q.x + s.q.hx; z0 = s.q.z - s.q.hx; z1 = s.q.z + s.q.hx; } else s.q.bounds(x0, z0, x1, z1);
+	for (int j = cell(z0); j <= cell(z1); j++) for (int i = cell(x0); i <= cell(x1); i++) { auto it = grid.find(key(i, j)); if (it == grid.end()) continue; auto &l = it->second; l.erase(std::remove(l.begin(), l.end(), k), l.end()); if (l.empty()) grid.erase(it); }
+	list[k].off = true; freed.push_back(k);
+}
+
+// ---------- чтение ----------
+static float num(const Dictionary &d, const char *k, float def = 0) { const Variant v = d.get(k, Variant()); return v.get_type() == Variant::FLOAT || v.get_type() == Variant::INT || v.get_type() == Variant::BOOL ? float(v) : def; }
+static String word(const Dictionary &d, const char *k) { const Variant v = d.get(k, Variant()); return v.get_type() == Variant::STRING ? String(v) : String(); }
+static Array arr(const Dictionary &d, const char *k) { const Variant v = d.get(k, Variant()); return v.get_type() == Variant::ARRAY ? Array(v) : Array(); }
+static RectR rect(const Array &a) { return a.size() < 5 ? RectR() : RectR(a[0], a[1], a[2], a[3], a[4]); }
+static Vector3 vec(const Dictionary &d) { return Vector3(num(d, "x"), num(d, "y"), num(d, "z")); }
+static uint8_t whenOf(const Dictionary &d) { const String w = word(d, "when"); return w == String("day") ? 2 : w == String("hearth") ? 3 : w == String("night") ? 1 : 0; }
+
+static Door read_door(const Dictionary &d) {
+	Door o; o.x = num(d, "x"); o.y = num(d, "y"); o.z = num(d, "z"); o.yaw = num(d, "yaw"); o.w = num(d, "w", 1); o.h = num(d, "h", 2); const Array c = arr(d, "c"); o.c = c.size() > 2 ? Color(float(c[0]) / 255.f, float(c[1]) / 255.f, float(c[2]) / 255.f) : Color(0.5, 0.35, 0.22);
+	o.style = int(num(d, "s")); o.sw = num(d, "sw", 1) < 0 ? -1 : 1; o.id = int(num(d, "n")); o.twin = int(num(d, "tn")); o.hidden = num(d, "hid") > 0; o.cx = num(d, "cx"); o.cz = num(d, "cz"); o.title = word(d, "t"); o.own = word(d, "own"); return o;
+}
+static Act read_act(const Dictionary &d) { Act a; a.type = word(d, "type"); a.label = word(d, "label"); a.title = word(d, "title"); a.p = vec(d); a.yaw = num(d, "yaw"); a.R = num(d, "R", 1.9f); a.d = d; return a; }
+static Fire read_fire(const Dictionary &d) { Fire f; f.p = vec(d); f.s = num(d, "s", 0.3f); f.w = num(d, "w", 1); f.always = num(d, "always") > 0; f.off = num(d, "off") > 0; f.when = whenOf(d); return f; }
+static Lamp read_lamp(const Dictionary &d, bool room) {
+	Lamp l; l.p = vec(d); l.r = num(d, "r", 8); l.k = num(d, room ? "w" : "k", 1); l.when = room ? whenOf(d) : num(d, "always") > 0 ? 0 : 1; l.fire = num(d, "fire") > 0; const Array c = arr(d, "c"); l.c = c.size() > 2 ? Color(c[0], c[1], c[2]) : Color(1.9f, 1.0f, 0.42f); return l;
+}
+static void read_solids(In &in, std::vector<Solid> &o) {
+	const uint32_t n = in.u32(); o.resize(n); for (Solid &s : o) { s.t = in.u8(); s.fl = in.u8(); float f[7]; for (float &v : f) v = in.f32(); if (s.t == 2) { s.q = RectR(f[0], f[1], f[2], f[2], 0); s.y0 = f[5]; s.y1 = f[6]; } else { s.q = RectR(f[0], f[1], f[2], f[3], f[4]); if (s.t == 1) { s.ya = f[5]; s.yb = f[6]; s.y0 = std::min(f[5], f[6]) - 0.6f; s.y1 = std::max(f[5], f[6]); } else { s.y0 = f[5]; s.y1 = f[6]; } } s.off = s.fl & 4; }
+}
+static Dictionary read_json(In &in) { const uint32_t n = in.u32(); const String t = String::utf8((const char *)in.p, n); in.p += n; const Variant v = JSON::parse_string(t); return v.get_type() == Variant::DICTIONARY ? Dictionary(v) : Dictionary(); }
+
+PackedByteArray Towns::fetch(int id, int sub) const {
+	auto it = index.find((uint64_t(uint32_t(id)) << 32) | uint32_t(sub)); if (it == index.end()) return PackedByteArray(); Ref<FileAccess> f = FileAccess::open(files[it->second.file], FileAccess::READ); if (f.is_null()) return PackedByteArray(); f->seek(it->second.off); const PackedByteArray raw = f->get_buffer(it->second.size);
+	if (raw.size() < 8 || memcmp(raw.ptr(), "PKZ1", 4) != 0) return PackedByteArray(); uint32_t n; memcpy(&n, raw.ptr() + 4, 4); return raw.slice(8).decompress(n, FileAccess::COMPRESSION_ZSTD);
+}
+
+static void read_paint(const Array &a, std::vector<Stroke> &o) {
+	for (int i = 0; i < a.size(); i++) {
+		const Dictionary d = a[i]; Stroke s; const String k = word(d, "k"); s.ch = k == String("cobble") ? 0 : k == String("flag") ? 2 : 1; s.v = num(d, "v", 0.9f); s.soft = num(d, "s", 1.5f);
+		if (word(d, "t") == String("s")) { s.kind = 0; s.w = num(d, "w", 2); const Array p = arr(d, "p"); s.x0 = s.z0 = 1e9f; s.x1 = s.z1 = -1e9f; for (int q = 0; q + 1 < p.size(); q += 2) { const Vector2 v(p[q], p[q + 1]); s.p.push_back(v); s.x0 = std::min(s.x0, float(v.x)); s.x1 = std::max(s.x1, float(v.x)); s.z0 = std::min(s.z0, float(v.y)); s.z1 = std::max(s.z1, float(v.y)); } const float e = s.w + 2; s.x0 -= e; s.z0 -= e; s.x1 += e; s.z1 += e; }
+		else { s.kind = 1; s.r = rect(arr(d, "r")); s.r.bounds(s.x0, s.z0, s.x1, s.z1); s.x0 -= s.soft; s.z0 -= s.soft; s.x1 += s.soft; s.z1 += s.soft; } o.push_back(std::move(s));
+	}
+}
+
+void Towns::read_town(int id, TownData &d) const {
+	const PackedByteArray raw = fetch(id, 0); if (raw.is_empty()) return; In in(raw); in.u32(); const Dictionary m = read_json(in); d.name = word(m, "name"); d.kind = word(m, "kind"); d.realm = int(num(m, "realm")); d.ox = double(m["ox"]); d.oz = double(m["oz"]); d.y = num(m, "y"); d.yaw = num(m, "yaw");
+	{ const Array g = arr(m, "ground"); for (int i = 0; i < g.size(); i++) { const Array c = g[i]; d.ground.push_back(Vector3(c[0], c[1], c[2])); } }
+	for (const char *k : { "doors", "acts", "lights", "flames", "rooms", "labels", "trees", "sounds", "smoke", "spinners" }) {
+		const Array a = arr(m, k); const std::string key = k; for (int i = 0; i < a.size(); i++) {
+			if (key == "trees") { const Array t = a[i]; d.trees.push_back({ Vector3(t[0], t[1], t[2]), t[3], t[4], t[5], int(t[6]) }); continue; } const Dictionary q = a[i];
+			if (key == "doors") d.doors.push_back(read_door(q)); else if (key == "acts") d.acts.push_back(read_act(q)); else if (key == "flames") d.flames.push_back(read_fire(q)); else if (key == "labels") d.labels.push_back({ vec(q), num(q, "yaw"), num(q, "h", 0.24f), word(q, "text") }); else if (key == "sounds") d.sounds.push_back({ word(q, "kind"), vec(q), num(q, "r", 24), num(q, "k", 0.6f) }); else if (key == "smoke") d.smoke.push_back({ vec(q), num(q, "rate", 1), num(q, "dark", 0.5f) });
+			else if (key == "lights") { if (num(q, "win") > 0) { Lamp l; l.p = vec(q) + Vector3(num(q, "nx"), 0, num(q, "nz")) * 0.5f; l.k = num(q, "k", 1); l.r = num(q, "rnd"); d.windows.push_back(l); } else d.lamps.push_back(read_lamp(q, false)); }
+			else if (key == "spinners") { Spin s; s.p = vec(q); s.yaw = num(q, "yaw"); s.axis = word(q, "axis") == String("z") ? 1 : 0; s.wind = num(q, "wind"); s.speed = num(q, "speed"); s.arm = num(q, "arm"); d.spins.push_back(s); }
+			else { Room r; r.id = i; r.key = word(q, "id"); r.title = word(q, "t"); r.rect = rect(arr(q, "r")); r.y0 = num(q, "y0"); r.y1 = num(q, "y1"); r.day = num(q, "day", 1); r.lum = num(q, "lum", 1); r.far = num(q, "far"); d.rooms.push_back(r); }
+		}
+	}
+	{ const Array a = arr(m, "lamps"); for (int i = 0; i < a.size(); i++) { const Array q = a[i]; const float yaw = q[3], k = float(q[4]) > 0 ? 0.f : 0.46f; Lamp l; l.p = Vector3(float(q[0]) + std::sin(yaw) * k, float(q[1]) + 2.35f, float(q[2]) + std::cos(yaw) * k); l.r = 11; l.k = 0.9f; l.c = Color(1.9f, 1.05f, 0.45f); l.when = 1; l.fire = true; d.lamps.push_back(l); } }
+	read_paint(arr(m, "paint"), d.paint); const Ref<Material> none; const uint32_t n = in.u32(); for (uint32_t i = 0; i < n; i++) { Surf s; read_surf(in, s); if (s.ni == 0) continue; Part p; p.kind = s.kind; p.a = s.a; p.b = s.b; p.mesh.instantiate(); add_surface(p.mesh, s, s.kind == 5 ? looks.glass : s.kind == 6 || s.kind == 10 ? looks.cloth : s.kind == 7 ? looks.pool : s.kind == 8 ? looks.inner : looks.solid); d.parts.push_back(p); }
+	read_solids(in, d.solids); if (d.kind == String("city")) d.map = fetch(id, 60000);
+}
+void Towns::read_room(int id, int sub, RoomData &d) const {
+	const PackedByteArray raw = fetch(id, sub); if (raw.is_empty()) return; In in(raw); in.u32(); const Dictionary m = read_json(in);
+	{ const Array a = arr(m, "doors"); for (int i = 0; i < a.size(); i++) { Door q = read_door(a[i]); q.inner = true; d.doors.push_back(q); } } { const Array a = arr(m, "acts"); for (int i = 0; i < a.size(); i++) d.acts.push_back(read_act(a[i])); } { const Array a = arr(m, "lamps"); for (int i = 0; i < a.size(); i++) d.lamps.push_back(read_lamp(a[i], true)); } { const Array a = arr(m, "flames"); for (int i = 0; i < a.size(); i++) d.flames.push_back(read_fire(a[i])); }
+	{ const Array a = arr(m, "boxes"); for (int i = 0; i < a.size(); i++) { const Dictionary q = a[i]; Act c; c.type = S("box"); c.label = S("Открыть"); c.title = word(q, "k"); c.p = vec(q); c.R = 2.1f; c.d = q; d.acts.push_back(c); } }
+	const uint32_t n = in.u32(); for (uint32_t i = 0; i < n; i++) { Surf s; read_surf(in, s); if (!s.ni) continue; Part p; p.kind = 8; p.mesh.instantiate(); add_surface(p.mesh, s, looks.inner); d.parts.push_back(p); } read_solids(in, d.solids);
+}
+
+bool Towns::open(const String &dir, Node3D *p, Jobs *j, const Looks &l) {
+	parent = p; jobs = j; looks = l; for (const char *base : { "places0", "places1", "places2", "places3", "capital0", "capital1", "capital2", "capital3", "capital4" }) {
+		const String path = dir + S("/") + S(base) + S(".bin"); if (!FileAccess::file_exists(path)) continue; Ref<FileAccess> f = FileAccess::open(path, FileAccess::READ); if (f.is_null() || f->get_32() != 0x31414b50) { oops("испорчен файл: ", path); continue; }
+		const int k = int(files.size()); files.push_back(path); const uint32_t n = f->get_32(); for (uint32_t i = 0; i < n; i++) { const uint32_t id = f->get_32(), sub = f->get_32(), off = f->get_32(), size = f->get_32(); index[(uint64_t(id) << 32) | sub] = { k, off, size }; }
+	}
+	const Dictionary w = JSON::parse_string(FileAccess::get_file_as_string(dir + S("/world.json"))); if (w.is_empty()) return false; const Array ps = arr(w, "places"), ss = arr(w, "sites"); static const char *CITY[5] = { "Аренбург", "Рудхейм", "Листенхольм", "Шафрабад", "Порто-Мираль" };
+	for (int i = 0; i < ss.size(); i++) { const Dictionary q = ss[i]; auto t = std::make_unique<Town>(); t->id = 10000 + i; t->realm = i; t->what = S("city"); t->name = i < 5 ? S(CITY[i]) : S(""); t->x = double(q["x"]); t->z = double(q["z"]); t->y = num(q, "base"); t->r = 235; list.push_back(std::move(t)); }
+	for (int i = 0; i < ps.size(); i++) { const Dictionary q = ps[i]; auto t = std::make_unique<Town>(); t->id = int(num(q, "n")); t->realm = int(num(q, "realm")); t->what = word(q, "k"); t->name = word(q, "name"); t->x = double(q["x"]); t->z = double(q["z"]); t->y = num(q, "y"); t->r = num(q, "r"); list.push_back(std::move(t)); }
+	for (auto &t : list) { auto it = index.find(uint64_t(uint32_t(t->id)) << 32); t->file = it == index.end() ? -1 : it->second.file; } return true;
+}
+
+Town *Towns::by(int id) { for (auto &t : list) if (t->id == id) return t.get(); return nullptr; }
+Town *Towns::at(double x, double z) { for (auto &t : list) if (t->state == 2 && std::hypot(t->x - x, t->z - z) < t->r + 40) return t.get(); return nullptr; }
+
+// ---------- показ ----------
+MeshInstance3D *Towns::piece(const Part &p, Node3D *to) {
+	auto *m = memnew(MeshInstance3D); m->set_mesh(p.mesh); const int k = p.kind; m->set_gi_mode(k <= 3 || k == 8 ? GeometryInstance3D::GI_MODE_STATIC : GeometryInstance3D::GI_MODE_DISABLED); if (k == 1 || k == 2 || k == 4 || k == 5 || k == 7) m->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+	if (k == 3 || k == 5) { m->set_visibility_range_end(detail); m->set_visibility_range_end_margin(6); } if (k == 2) { m->set_visibility_range_begin(detail); m->set_visibility_range_begin_margin(6); } if (k == 4) { m->set_visibility_range_end(fine); m->set_visibility_range_end_margin(4); } if (k == 6 || k == 10) m->set_visibility_range_end(280); if (k == 8) m->set_visibility_range_end(90); to->add_child(m); return m;
+}
+void Towns::hang(Door &d, Node3D *to, Town &t, int) {
+	if (d.hidden) return; d.m = memnew(MeshInstance3D); d.m->set_mesh(looks.leaf[std::min(2, std::max(0, d.style))]); d.m->set_transform(Transform3D(Basis(Vector3(0, 1, 0), d.yaw + d.a).scaled_local(Vector3(d.w, d.h, 1)), Vector3(d.x, d.y, d.z))); d.m->set_instance_shader_parameter("tint", d.c); d.m->set_visibility_range_end(detail + 40); to->add_child(d.m); (void)t;
+}
+void Towns::swing(Door &d, bool o) { d.open = o ? 1.f : 0.f; }
+
+/** Место ставится не за один кадр: по нескольку кусков. */
+void Towns::build_step(Town &t) {
+	TownData &d = *t.d; for (int n = 0; n < 4 && t.step < d.parts.size(); n++, t.step++) { const Part &p = d.parts[t.step]; if (p.kind == 9 || p.kind == 10) { if (p.a < int(d.spins.size())) { Spin &s = d.spins[p.a]; if (!s.n) { s.n = memnew(Node3D); s.n->set_position(s.p); s.n->set_rotation(Vector3(0, s.yaw, 0)); t.node->add_child(s.n); } MeshInstance3D *m = piece(p, s.n); m->set_gi_mode(GeometryInstance3D::GI_MODE_DISABLED); } } else piece(p, t.node); } if (t.step < d.parts.size()) return;
+	for (Door &q : d.doors) hang(q, t.node, t, -1); for (const Solid &s : d.solids) t.col.add(s);
+	for (const Mark &m : d.labels) { auto *l = memnew(Label3D); l->set_text(m.text); if (looks.font.is_valid()) l->set_font(looks.font); l->set_font_size(64); l->set_outline_size(0); l->set_pixel_size(m.h / 64.f); l->set_position(m.p); l->set_rotation(Vector3(0, m.yaw, 0)); l->set_modulate(Color(0.07, 0.05, 0.035)); l->set_draw_flag(Label3D::FLAG_SHADED, true); l->set_draw_flag(Label3D::FLAG_DOUBLE_SIDED, false); l->set_alpha_cut_mode(Label3D::ALPHA_CUT_DISCARD); l->set_texture_filter(BaseMaterial3D::TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC); l->set_visibility_range_end(60); t.node->add_child(l); }
+	d.parts.clear(); d.parts.shrink_to_fit(); t.state = 2; if (on_town) on_town(t, true);
+}
+void Towns::drop(Town &t) { if (on_town && t.state == 2) on_town(t, false); if (here == &t) { here = nullptr; inside = nullptr; } moving.erase(std::remove_if(moving.begin(), moving.end(), [&](const auto &m) { return m.first == &t; }), moving.end()); if (t.node) t.node->queue_free(); t.node = nullptr; t.d.reset(); t.col = Solids(); t.state = 0; t.step = 0; }
+
+void Towns::open_room(Town &t, int i) {
+	Room &r = t.d->rooms[i]; r.state = 1; busy++; auto o = std::make_shared<RoomData>(); const int id = t.id; auto keep = t.d; jobs->add([this, id, i, o] { read_room(id, i + 1, *o); }, [this, id, i, o, keep] {
+		busy--; Town *t = by(id); if (!t || t->d != keep || t->state != 2) return; Room &r = t->d->rooms[i]; if (r.state != 1) return; r.state = 2; r.node = memnew(Node3D); t->node->add_child(r.node); for (const Part &p : o->parts) piece(p, r.node); r.lamps = std::move(o->lamps); r.flames = std::move(o->flames); r.acts = std::move(o->acts); r.doors = std::move(o->doors); for (Door &d : r.doors) hang(d, r.node, *t, i); for (Act &a : r.acts) a.room = i; for (Solid &s : o->solids) { s.owner = i; r.solids.push_back(t->col.add(s)); } if (on_room) on_room(*t, r, true);
+	}, -1000.f);
+}
+void Towns::close_room(Town &t, int i) { Room &r = t.d->rooms[i]; if (r.state != 2) return; if (on_room) on_room(t, r, false); if (inside == &r) inside = nullptr; moving.erase(std::remove_if(moving.begin(), moving.end(), [&](const auto &m) { return m.first == &t && m.second.first == i; }), moving.end()); for (int k : r.solids) t.col.remove(k); r.solids.clear(); r.node->queue_free(); r.node = nullptr; r.lamps.clear(); r.flames.clear(); r.acts.clear(); r.doors.clear(); r.state = 0; }
+void Towns::rooms(Town &t, float x, float y, float z) {
+	auto &R = t.d->rooms; Room *in = nullptr; for (size_t i = 0; i < R.size(); i++) { Room &r = R[i]; const float d = r.rect.dist(x, z) - r.far; if (r.state == 0 && d < 17) open_room(t, int(i)); else if (r.state == 2 && d > 42) close_room(t, int(i)); if (r.state == 2 && y > r.y0 - 0.3f && y < r.y1 && r.rect.contains(x, z, -0.12f)) { if (!in || r.rect.hx * r.rect.hz < in->rect.hx * in->rect.hz) in = &r; } } inside = in;
+}
+
+void Towns::update(double ex, double ey, double ez, double nox, double noz, float dt) {
+	const bool moved = nox != ox || noz != oz; ox = nox; oz = noz; more = false; Town *best = nullptr; double bd = 1e18;
+	for (auto &q : list) {
+		Town &t = *q; if (t.file < 0) continue; const double d = std::hypot(t.x - ex, t.z - ez) - t.r; if (t.node && moved) t.node->set_position(Vector3(float(t.x - ox), 0, float(t.z - oz)));
+		if (t.state == 0 && d < reach) { t.state = 1; busy++; auto o = std::make_shared<TownData>(); const int id = t.id; jobs->add([this, id, o] { read_town(id, *o); }, [this, id, o] { busy--; Town *t = by(id); if (!t || t->state != 1) return; t->d = o; t->node = memnew(Node3D); t->node->set_position(Vector3(float(t->x - ox), 0, float(t->z - oz))); parent->add_child(t->node); t->step = 0; }, float(d)); }
+		else if (t.state == 1 && t.node) { more = true; if (d < bd) { bd = d; best = &t; } } else if (t.state == 2 && d > reach * 1.25f) drop(t);
+	}
+	if (best) build_step(*best); here = nullptr; inside = nullptr; for (auto &q : list) if (q->state == 2 && std::hypot(q->x - ex, q->z - ez) < q->r + 45) { here = q.get(); rooms(*here, float(ex - here->x), float(ey), float(ez - here->z)); }
+	// двери и крылья мельниц
+	for (auto &q : list) { if (q->state != 2) continue; Town &t = *q; for (Spin &s : t.d->spins) if (s.n) { s.v = s.speed ? s.speed : s.wind ? s.wind * 0.9f : s.v * std::exp(-0.55f * dt); if (std::fabs(s.v) < 0.003f) continue; s.a = std::fmod(s.a + s.v * dt, TAU_F); if (s.axis == 1) s.n->set_basis(Basis(Vector3(0, 1, 0), s.yaw) * Basis(Vector3(0, 0, 1), s.a)); else s.n->set_rotation(Vector3(0, s.yaw + s.a, 0)); } }
+	if (here && here->d) { const auto turn = [&](Door &d) { const float t = d.open * 1.72f * d.sw; if (!d.m || std::fabs(d.a - t) < 1e-4f) return; d.a = damp(d.a, t, 7.f, dt); if (std::fabs(d.a - t) < 0.004f) d.a = t; d.m->set_transform(Transform3D(Basis(Vector3(0, 1, 0), d.yaw + d.a).scaled_local(Vector3(d.w, d.h, 1)), Vector3(d.x, d.y, d.z))); }; for (Door &d : here->d->doors) turn(d); for (Room &r : here->d->rooms) if (r.state == 2) for (Door &d : r.doors) turn(d); }
+}
+
+} // namespace five

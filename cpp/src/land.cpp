@@ -61,15 +61,15 @@ void Land::cover(double x, double z, float o[8]) const {
 	for (int k = 0; k < 3; k++) o[k] *= o[k];
 }
 
-void Land::setup(Node3D *p, const Ref<Shader> &land, const Ref<Shader> &water, Jobs *j) {
-	parent = p; jobs = j;
+void Land::setup(Node3D *p, const Ref<Shader> &land, const Ref<Shader> &holed, const Ref<Shader> &water, Jobs *j) {
+	parent = p; jobs = j; for (auto &m : hmats) { m.instantiate(); m->set_shader(holed); }
 	for (int l = 0; l < LEVELS; l++) { mats[l].instantiate(); mats[l]->set_shader(land); wmats[l].instantiate(); wmats[l]->set_shader(water); }
 	set_view(view, K);
 }
-void Land::set_param(const char *name, const Variant &v) { for (int l = 0; l < LEVELS; l++) { mats[l]->set_shader_parameter(name, v); wmats[l]->set_shader_parameter(name, v); } }
+void Land::set_param(const char *name, const Variant &v) { for (int l = 0; l < LEVELS; l++) { mats[l]->set_shader_parameter(name, v); wmats[l]->set_shader_parameter(name, v); } for (auto &m : hmats) m->set_shader_parameter(name, v); }
 void Land::set_view(float v, float k) {
 	view = v; K = k;
-	for (int l = 0; l < LEVELS; l++) { const float e = float(64 << l) * 2.f * K; for (auto &m : { mats[l], wmats[l] }) m->set_shader_parameter("morph", Vector2(e * 0.66f, e * 0.96f)); }
+	for (int l = 0; l < LEVELS; l++) { const float e = float(64 << l) * 2.f * K; for (auto &m : { mats[l], wmats[l] }) m->set_shader_parameter("morph", Vector2(e * 0.66f, e * 0.96f)); if (l < 2 && hmats[l].is_valid()) hmats[l]->set_shader_parameter("morph", Vector2(e * 0.66f, e * 0.96f)); }
 }
 
 /** Плитка сетки 32×32: высоты, наклоны, покров; по краю — юбка, которая прячет стыки. */
@@ -88,8 +88,7 @@ void Land::build(int l, double x0, double z0, Built &b) const {
 	std::vector<int> R4; for (int i = 0; i < N; i++) R4.push_back(i); for (int j = 0; j < N; j++) R4.push_back(j * V1 + N); for (int i = N; i > 0; i--) R4.push_back(N * V1 + i); for (int j = N; j > 0; j--) R4.push_back(j * V1);
 	const int s0 = V1 * V1; for (int o = 0; o < 2; o++) for (int k = 0; k < ring; k++) { const int p = s0 + o * ring + k, v = R4[k]; V[p] = V[v]; NN[p] = NN[v]; C[p] = C[v]; memcpy(Q + p * 4, Q + v * 4, 4); U[p] = Vector2(U[v].x, o ? 1.f : 0.002f); }
 	std::vector<int32_t> I; I.reserve(N * N * 6 + ring * 6); const auto tri = [&I](int a, int b, int c) { I.push_back(a); I.push_back(c); I.push_back(b); };
-	const auto open = [&](int i, int j) { if (l) return false; const float x = float(x0) + (i + 0.5f) * cell, z = float(z0) + (j + 0.5f) * cell; for (const Hole &h : holes) if (x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1) return true; return false; };
-	for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) { if (open(i, j)) continue; const int a = j * V1 + i, e = a + 1, c = a + V1, d = c + 1; if ((i + j) & 1) { tri(a, c, d); tri(a, d, e); } else { tri(a, c, e); tri(e, c, d); } }
+	for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) { const int a = j * V1 + i, e = a + 1, c = a + V1, d = c + 1; if ((i + j) & 1) { tri(a, c, d); tri(a, d, e); } else { tri(a, c, e); tri(e, c, d); } }
 	for (int k = 0; k < ring; k++) { const int m = (k + 1) % ring, a = s0 + k, e = s0 + m, c = a + ring, d = e + ring; tri(a, e, c); tri(e, d, c); }
 	b.i.resize(I.size()); memcpy(b.i.ptrw(), I.data(), I.size() * 4);
 	if (b.lo < 0.3f) { // вода: та же сетка на уровне моря, глубина — в вершинах
@@ -120,7 +119,7 @@ void Land::update(double ex, double ez, double nox, double noz) {
 				Array A; A.resize(Mesh::ARRAY_MAX); A[Mesh::ARRAY_VERTEX] = b->v; A[Mesh::ARRAY_NORMAL] = b->n; A[Mesh::ARRAY_COLOR] = b->c; A[Mesh::ARRAY_TEX_UV] = b->u; A[Mesh::ARRAY_CUSTOM0] = b->m; A[Mesh::ARRAY_INDEX] = b->i;
 				Ref<ArrayMesh> m; m.instantiate(); m->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, A, TypedArray<Array>(), Dictionary(), BitField<Mesh::ArrayFormat>(uint64_t(Mesh::ARRAY_CUSTOM_RGBA8_UNORM) << Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT)); m->surface_set_material(0, mats[l]);
 				const float S = float(64 << l), drop = S / N * 1.4f + 1.f; m->set_custom_aabb(AABB(Vector3(0, b->lo - drop, 0), Vector3(S, b->hi - b->lo + drop + 1.f, S)));
-				t->land = memnew(MeshInstance3D); t->land->set_mesh(m); t->land->set_position(Vector3(float(x - ox), 0, float(z - oz))); t->land->set_visible(false); if (l > 3) t->land->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF); parent->add_child(t->land);
+				t->land = memnew(MeshInstance3D); t->land->set_mesh(m); if (l < 2) { static const char *CUT[4] = { "cut0", "cut1", "cut2", "cut3" }; int n = 0; Vector4 turn; for (const Cut &c : cuts) { const float e = std::hypot(c.hx, c.hz); if (n > 3 || c.x < x - e || c.z < z - e || c.x > x + S + e || c.z > z + S + e) continue; if (!n) m->surface_set_material(0, hmats[l]); t->land->set_instance_shader_parameter(CUT[n], Vector4(float(c.x - x), float(c.z - z), c.hx, c.hz)); turn[n++] = c.r; } if (n) t->land->set_instance_shader_parameter("turn", turn); } t->land->set_position(Vector3(float(x - ox), 0, float(z - oz))); t->land->set_visible(false); if (l > 3) t->land->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF); parent->add_child(t->land);
 				if (!b->wi.is_empty()) { Array W; W.resize(Mesh::ARRAY_MAX); W[Mesh::ARRAY_VERTEX] = b->wv; W[Mesh::ARRAY_TEX_UV] = b->wu; W[Mesh::ARRAY_INDEX] = b->wi; Ref<ArrayMesh> w; w.instantiate(); w->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, W); w->surface_set_material(0, wmats[l]); w->set_custom_aabb(AABB(Vector3(0, -1, 0), Vector3(S, 2, S))); t->water = memnew(MeshInstance3D); t->water->set_mesh(w); t->water->set_position(Vector3(float(x - ox), 0, float(z - oz))); t->water->set_visible(false); t->water->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF); t->water->set_gi_mode(GeometryInstance3D::GI_MODE_DISABLED); parent->add_child(t->water); }
 			}, float(d + l * 40));
 		}

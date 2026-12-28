@@ -11,24 +11,35 @@ uniform float door = 0.0;  // 1 — створка двери: краска у �
 instance uniform vec4 tint : source_color = vec4(1.0);
 varying flat vec4 mt;
 varying vec3 wp;
-void vertex() { mt = floor(CUSTOM0 * 255.0 + 0.5); wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; if (room > 0.5) { VERTEX += normalize(g_eye - wp) * 0.004; if (IN_SHADOW_PASS && mt.y > 5.5 && mt.y < 6.5) VERTEX = vec3(0.0, -500.0, 0.0); } }
+varying vec2 dw; // для природного камня: сырость и земля поверх
+void vertex() { mt = floor(CUSTOM0 * 255.0 + 0.5); dw = CUSTOM0.zw;
+	if ((mt.y > 6.5 && mt.y < 7.5) || (mt.y > 10.5 && mt.y < 11.5)) { float h = mt.w * 0.61, t = g_time * (0.35 + 0.003 * mt.w); VERTEX += vec3(sin(t + h) + sin(t * 0.43 + h * 3.1), 0.7 * sin(t * 0.71 + h * 2.3), cos(t * 0.83 + h * 1.7) + sin(t * 0.37 + h)) * 0.42; } /* светляки бродят */ wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; if (room > 0.5) { VERTEX += normalize(g_eye - wp) * 0.004; if (IN_SHADOW_PASS && mt.y > 5.5 && mt.y < 6.5) VERTEX = vec3(0.0, -500.0, 0.0); } }
 void fragment() {
-	int l = int(mt.x + 0.5); vec4 f = info[l]; vec2 uv = vec2(UV.x, -UV.y) * f.x; float em = mt.y, gloss = mt.z / 255.0;
-	vec4 a = texture(tex_a, vec3(uv, float(l))), b = texture(tex_b, vec3(uv, float(l)));
-	vec3 base = lin(COLOR.rgb); if (door > 0.5 && mt.w > 0.5) base *= tint.rgb; vec3 t = mix(vec3(1.0), a.rgb * 2.0, f.w);
+	vec4 a, b; vec3 t, base; float ro, met, em = mt.y, gloss = mt.z / 255.0, big = fbm((wp.xz + g_origin + wp.y * vec2(0.7, 0.3)) * 0.23), lampk = max(g_night, g_lampc.w); vec3 Ng = NORMAL; int l = int(mt.x + 0.5); vec4 f = info[l];
+	if (em > 11.5 && em < 12.5) { // природный камень: рисунок ложится с трёх сторон, в крупном и мелком масштабе; на полу — земля
+		vec3 N = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), w = pow(abs(N), vec3(4.0)); w /= w.x + w.y + w.z; vec3 p = vec3(wp.x + g_origin.x, wp.y, wp.z + g_origin.y), q = p / 2.7, u = p / 9.3 + 0.37; float L = float(l), dirt = smoothstep(0.02, 0.98, dw.y);
+		vec4 ax = texture(tex_a, vec3(q.z, -q.y, L)), az = texture(tex_a, vec3(q.x, -q.y, L)), ay = texture(tex_a, vec3(q.xz, L)), bx = texture(tex_b, vec3(q.z, -q.y, L)), bz = texture(tex_b, vec3(q.x, -q.y, L)), by = texture(tex_b, vec3(q.xz, L));
+		a = ax * w.x + az * w.z + ay * w.y; b = bx * w.x + bz * w.z + by * w.y; vec3 far = texture(tex_a, vec3(u.z, -u.y, L)).rgb * w.x + texture(tex_a, vec3(u.x, -u.y, L)).rgb * w.z + texture(tex_a, vec3(u.xz, L)).rgb * w.y; base = lin(COLOR.rgb); base = mix(vec3(dot(base, vec3(0.2126, 0.7152, 0.0722))), base, 0.88); t = a.rgb * 2.0 * mix(vec3(1.0), far * 2.0, 0.6); ro = b.z; met = 0.0;
+		vec3 dn = vec3(0.0, 0.0, 1.0) * (bx.x * 2.0 - 1.0) * w.x + vec3(1.0, 0.0, 0.0) * (bz.x * 2.0 - 1.0) * w.z + vec3(0.0, 1.0, 0.0) * ((bx.y * w.x + bz.y * w.z) * 2.0 - w.x - w.z) + vec3(by.x * 2.0 - 1.0, 0.0, 1.0 - by.y * 2.0) * w.y;
+		if (dirt > 0.01) { vec2 g = p.xz / 2.07; vec4 c = texture(tex_a, vec3(g, 10.0)), d = texture(tex_b, vec3(g, 10.0)); float k = smoothstep(0.30, 0.70, dirt * 1.35 - 0.18 + (c.a - a.a) * 0.55); t = mix(t, c.rgb * 2.0, k); a.a = mix(a.a, c.a, k); ro = mix(ro, d.z, k); b.w = mix(b.w, d.w, k); dn = mix(dn, vec3(d.x * 2.0 - 1.0, 0.0, 1.0 - d.y * 2.0), k); gloss *= 1.0 - k * 0.5; }
+		NORMAL = normalize((VIEW_MATRIX * vec4(normalize(N + dn * 1.15), 0.0)).xyz); gloss = dw.x * 1.35; base *= 1.0 - 0.30 * smoothstep(0.05, 0.6, dw.x); em = 0.0;
+	} else {
+	vec2 uv = vec2(UV.x, -UV.y) * f.x; a = texture(tex_a, vec3(uv, float(l))); b = texture(tex_b, vec3(uv, float(l)));
+	base = lin(COLOR.rgb); if (door > 0.5 && mt.w > 0.5) base *= tint.rgb; t = mix(vec3(1.0), a.rgb * 2.0, f.w);
 	base = mix(vec3(dot(base, vec3(0.2126, 0.7152, 0.0722))), base, 0.84); // краски прошлых веков не бывают кричащими
 	if (l == 8) { float w = fbm(vec2(UV.x * 3.1 + wp.y * 0.4, UV.y * 0.55)); t = pow(t, vec3(1.7)) * mix(0.72, 1.16, w); base = mix(vec3(dot(base, vec3(0.3, 0.6, 0.1))), base, 0.62) * mix(vec3(0.50, 0.48, 0.46), vec3(0.72, 0.66, 0.58), smoothstep(0.35, 0.7, w)); } // старая солома сереет и темнеет полосами
 	if (l == 6 || l == 7 || l == 19) { vec2 q = floor(vec2(UV.x, UV.y) * f.x * vec2(8.0, 6.0)); t *= 0.86 + 0.28 * hash12(q); }
+	ro = b.z * f.y; met = f.z; vec2 nq = b.xy * 2.0 - 1.0; NORMAL = normalize(TANGENT * nq.x + BINORMAL * nq.y + NORMAL * sqrt(max(0.08, 1.0 - dot(nq, nq))));
+	}
 	// крупные пятна: стена не бывает одного тона
-	float big = fbm((wp.xz + g_origin + wp.y * vec2(0.7, 0.3)) * 0.23);
-	vec3 alb = base * t * (0.80 + 0.38 * big);
-	float ro = clamp(b.z * f.y - gloss * 0.55, 0.08, 1.0), met = f.z;
-	vec3 Ng = NORMAL; vec2 nq = b.xy * 2.0 - 1.0; NORMAL = normalize(TANGENT * nq.x + BINORMAL * nq.y + NORMAL * sqrt(max(0.08, 1.0 - dot(nq, nq))));
+	vec3 alb = base * t * (0.80 + 0.38 * big); ro = clamp(ro - gloss * 0.55, 0.08, 1.0);
 	float ao = COLOR.a * mix(0.55, 1.0, b.w); AO = ao; AO_LIGHT_AFFECT = 0.25;
 	EMISSION = vec3(0.0);
-	if (em > 2.5 && em < 3.5) { EMISSION = vec3(1.0, 0.22, 0.03) * mix(5.0, 1.4, g_night) * a.a; }
-	else if (em > 4.5 && em < 5.5) { EMISSION = base * mix(4.0, 1.2, g_night); }
-	else if (em > 1.5 && em < 2.5) { EMISSION = vec3(1.0, 0.55, 0.2) * 1.6 * g_night; }
+	if (em > 2.5 && em < 3.5) { EMISSION = vec3(1.0, 0.22, 0.03) * mix(5.0, 1.4, lampk) * a.a; }
+	else if (em > 4.5 && em < 5.5) { EMISSION = base * mix(4.0, 1.2, lampk); }
+	else if (em > 1.5 && em < 2.5) { EMISSION = vec3(1.0, 0.55, 0.2) * 1.6 * lampk; }
+	else if (em > 9.5 && em < 10.5) { EMISSION = base * base * mix(2.2, 0.75, lampk); } // грибы и кристаллы
+	else if ((em > 6.5 && em < 7.5) || (em > 10.5 && em < 11.5)) { float k = em > 9.0 ? 1.0 : g_night, p = sin(g_time * (0.9 + mt.w * 0.005) + mt.w); EMISSION = base * 3.2 * k * smoothstep(-0.2, 0.9, p); if (k * p < -0.15) discard; }
 	else if (em > 5.5 && em < 6.5) { EMISSION = (g_sky0 * 1.5 + g_sky1 * 0.4) * 1.3; }
 	ALBEDO = clamp(alb, 0.0, 0.92); ROUGHNESS = ro; METALLIC = met; SPECULAR = 0.42;
 	if (room < 0.5) {

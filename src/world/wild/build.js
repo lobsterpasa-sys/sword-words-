@@ -3,12 +3,17 @@ import { RNG } from '../../core/rng.js';
 import { Rect, TAU, clamp } from '../../core/math.js';
 import { Place } from './place.js';
 import { SettlePlan, settle } from './village.js';
+import { CavePlan, cave } from './caves.js';
 
 // Что чем строить. План места создаётся до запекания рельефа (пруды, поля), модели — когда нужны.
 const SETTLE = new Set(['village', 'hamlet', 'farm', 'inn', 'post']);
-export const planOf = (geo, p) => (SETTLE.has(p.kind) ? new SettlePlan(geo, p) : null);
+const MAKE = { cave: [CavePlan, cave] }; // вид места: план и строитель
+export const planOf = (geo, p) => (SETTLE.has(p.kind) ? new SettlePlan(geo, p) : MAKE[p.kind] ? new MAKE[p.kind][0](geo, p) : null);
+/** План места готов: его пруды, холмы и ямы входят в рельеф. */
+function ready(geo, p) { p.plan = planOf(geo, p); if (p.plan?.digs.length) p.dig = p.plan.digs.map((d) => ({ ...d, x: d.x + p.x, z: d.z + p.z })); return p.plan; }
+const forget = (geo) => { geo.cX.fill(0x7fffffff); if (geo.kX) geo.kX.fill(0x7fffffff); };
 /** Построить место: возвращает Place с сетками, опорами, дверями, огнями и подписями. */
-export function buildPlace(geo, p) { const plan = p.plan || (p.plan = planOf(geo, p)); if (!plan) return null; const place = new Place(plan); if (SETTLE.has(p.kind)) for (const _ of settle(place)) void _; return place; }
+export function buildPlace(geo, p) { if (!p.plan) { ready(geo, p); forget(geo); } const plan = p.plan; if (!plan) return null; const place = new Place(plan); for (const _ of (SETTLE.has(p.kind) ? settle : MAKE[p.kind][1])(place)) void _; return place; }
 
 /** Что сеют в каждой стране. */
 const CROPS = [[['wheat', 6], ['rye', 3], ['cabbage', 2], ['plow', 2], ['oats', 2], ['flax', 1.4], ['apple', 1.2]], [['rye', 5], ['oats', 4], ['cabbage', 3], ['plow', 2], ['flax', 2]], [['rye', 3], ['herbs', 4], ['pumpkin', 3], ['flax', 3], ['cabbage', 2], ['plow', 1]], [['wheat', 3], ['melon', 3], ['cotton', 4], ['dates', 4], ['herbs', 1]], [['vines', 6], ['lavender', 4], ['olives', 4], ['wheat', 2], ['sunflower', 3]]];
@@ -28,7 +33,6 @@ function plough(geo) {
 /** Континент, где всё на своих местах: планы поселений, пруды, поля. Для запекания мира. */
 export function wildGeo(seed, o = {}) {
   const geo = new Geo(seed, { wild: true }); if (o.bare) return geo;
-  for (const p of geo.wild) { p.plan = planOf(geo, p); if (!p.plan) continue; const P = p.plan; if (P.digs.length) p.dig = P.digs.map((d) => ({ ...d, x: d.x + p.x, z: d.z + p.z })); }
-  geo.cX.fill(0x7fffffff); if (geo.kX) geo.kX.fill(0x7fffffff); for (const p of geo.wild) if (p.plan) p.plan.geo.fieldAt = (x, z) => geo.fieldAt(x, z); plough(geo); return geo;
+  for (const p of geo.wild) ready(geo, p); forget(geo); for (const p of geo.wild) if (p.plan) p.plan.geo.fieldAt = (x, z) => geo.fieldAt(x, z); plough(geo); return geo;
 }
 export { clamp };

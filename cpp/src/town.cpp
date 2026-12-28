@@ -17,6 +17,27 @@ void Solids::remove(int k) {
 	list[k].off = true; freed.push_back(k);
 }
 
+// ---------- пещеры ----------
+float Cave::floor(float X, float Z) const {
+	const float u = (X - x) / cell - .5f, v = (Z - z) / cell - .5f; const int i = int(std::floor(u)), j = int(std::floor(v)); const float a = u - i, b = v - j; float s = 0, w = 0, far = 0; const int me = at(X, Z); if (me >= 0 && empty(me)) far = fl[me];
+	for (int k = 0; k < 4; k++) { const int I = i + (k & 1), J = j + (k >> 1); if (I < 0 || J < 0 || I >= nx || J >= nz) continue; const int o = J * nx + I; if (!empty(o) || std::abs(fl[o] - far) > 70) continue; const float q = (k & 1 ? a : 1 - a) * (k >> 1 ? b : 1 - b) + 1e-4f; s += fl[o] * q; w += q; } return y + (w > 0 ? s / w : far) * .01f;
+}
+float Cave::wall(float X, float Z, float &gx, float &gz) const {
+	const auto smp = [&](float X, float Z) { const float u = (X - x) / cell - .5f, v = (Z - z) / cell - .5f; const int i = int(std::floor(u)), j = int(std::floor(v)); const float a = u - i, b = v - j; const auto g = [&](int I, int J) { if (I < 0 || J < 0 || I >= nx || J >= nz) return 1.2f; const int o = J * nx + I; return kind[o] ? dist[o] * .01f : 1.2f; }; return lerpf(lerpf(g(i, j), g(i + 1, j), a), lerpf(g(i, j + 1), g(i + 1, j + 1), a), b); };
+	const float e = cell * .8f; gx = smp(X + e, Z) - smp(X - e, Z); gz = smp(X, Z + e) - smp(X, Z - e); const float l = std::hypot(gx, gz); if (l > 1e-5f) { gx /= l; gz /= l; } else gx = gz = 0; return smp(X, Z);
+}
+Cave::Where Cave::where(int o, float ground, float lim, float &stand) const {
+	if (o < 0 || !kind[o]) return OUT; const float c = ceil(o), r = roof(o), t = cut(o) ? r : std::max(ground, r); stand = t;
+	if (empty(o)) { if (c < 1e8f && t > c && t <= lim) return OVER; return lim < c + .35f ? IN : WALL; } if (c > 1e8f) return WALL; return t <= lim ? OVER : WALL;
+}
+static void read_caves(In &in, std::vector<Cave> &o) {
+	if (!in.left(4)) return; const uint32_t n = in.u32(); for (uint32_t k = 0; k < n && in.left(24); k++) {
+		Cave g; g.x = in.f32(); g.z = in.f32(); g.cell = in.f32(); g.y = in.f32(); g.nx = int(in.u32()); g.nz = int(in.u32()); const size_t N = size_t(g.nx) * g.nz; if (!in.left(N * 9)) return; g.kind.assign(in.p, in.p + N); in.p += N;
+		std::vector<int16_t> *A[3] = { &g.fl, &g.ce, &g.top }; for (auto *a : A) { a->resize(N); const uint8_t *lo = in.p, *hi = in.p + N; uint16_t v = 0; for (size_t i = 0; i < N; i++) { const uint16_t z = uint16_t(lo[i] | (hi[i] << 8)); v = uint16_t(v + uint16_t(z & 1 ? ~(z >> 1) : z >> 1)); (*a)[i] = int16_t(v); } in.p += N * 2; }
+		g.dist.assign((const int8_t *)in.p, (const int8_t *)in.p + N); in.p += N; g.deep.assign(in.p, in.p + N); in.p += N; o.push_back(std::move(g));
+	}
+}
+
 // ---------- чтение ----------
 static float num(const Dictionary &d, const char *k, float def = 0) { const Variant v = d.get(k, Variant()); return v.get_type() == Variant::FLOAT || v.get_type() == Variant::INT || v.get_type() == Variant::BOOL ? float(v) : def; }
 static String word(const Dictionary &d, const char *k) { const Variant v = d.get(k, Variant()); return v.get_type() == Variant::STRING ? String(v) : String(); }
@@ -72,7 +93,7 @@ void Towns::read_town(int id, TownData &d, std::vector<Surf> *bake) const {
 	}
 	{ const Array a = arr(m, "lamps"); for (int i = 0; i < a.size(); i++) { const Array q = a[i]; const float yaw = q[3], k = float(q[4]) > 0 ? 0.f : 0.46f; Lamp l; l.p = Vector3(float(q[0]) + std::sin(yaw) * k, float(q[1]) + 2.35f, float(q[2]) + std::cos(yaw) * k); l.r = 11; l.k = 0.9f; l.c = Color(1.9f, 1.05f, 0.45f); l.when = 1; l.fire = true; d.lamps.push_back(l); } }
 	read_paint(arr(m, "paint"), d.paint); const Ref<Material> none; const uint32_t n = in.u32(); for (uint32_t i = 0; i < n; i++) { Surf s; read_surf(in, s); if (s.ni == 0) continue; if (bake) { bake->push_back(std::move(s)); continue; } if (s.kind == 7) read_pool(s, d.pools); Part p; p.kind = s.kind; p.a = s.a; p.b = s.b; p.mesh.instantiate(); add_surface(p.mesh, s, s.kind == 5 ? looks.glass : s.kind == 6 || s.kind == 10 ? looks.cloth : s.kind == 7 ? looks.pool : s.kind == 8 ? looks.inner : looks.solid); d.parts.push_back(p); }
-	read_solids(in, d.solids); if (bake) return; if (d.kind == String("city")) d.map = fetch(id, 60000); { const PackedByteArray v = fetch(id, 60001); if (!v.is_empty()) { d.vis = std::make_shared<Vis>(); if (!read_vis(v, *d.vis)) d.vis.reset(); } }
+	read_solids(in, d.solids); read_caves(in, d.caves); { const Array c = arr(m, "lampc"); if (c.size() > 2) d.lampc = Vector3(c[0], c[1], c[2]); } if (bake) return; if (d.kind == String("city")) d.map = fetch(id, 60000); { const PackedByteArray v = fetch(id, 60001); if (!v.is_empty()) { d.vis = std::make_shared<Vis>(); d.vis->keep = !d.caves.empty(); if (!read_vis(v, *d.vis)) d.vis.reset(); } }
 }
 void Towns::read_room(int id, int sub, RoomData &d) const {
 	const PackedByteArray raw = fetch(id, sub); if (raw.is_empty()) return; In in(raw); in.u32(); const Dictionary m = read_json(in);
@@ -88,7 +109,8 @@ bool Towns::open(const String &dir, Node3D *p, Jobs *j, const Looks &l) {
 	}
 	const Dictionary w = JSON::parse_string(FileAccess::get_file_as_string(dir + S("/world.json"))); if (w.is_empty()) return false; const Array ps = arr(w, "places"), ss = arr(w, "sites"); static const char *CITY[5] = { "Аренбург", "Рудхейм", "Листенхольм", "Шафрабад", "Порто-Мираль" };
 	for (int i = 0; i < ss.size(); i++) { const Dictionary q = ss[i]; auto t = std::make_unique<Town>(); t->id = 10000 + i; t->realm = i; t->what = S("city"); t->name = i < 5 ? S(CITY[i]) : S(""); t->x = double(q["x"]); t->z = double(q["z"]); t->y = num(q, "base"); t->r = 235; list.push_back(std::move(t)); }
-	for (int i = 0; i < ps.size(); i++) { const Dictionary q = ps[i]; auto t = std::make_unique<Town>(); t->id = int(num(q, "n")); t->realm = int(num(q, "realm")); t->what = word(q, "k"); t->name = word(q, "name"); t->x = double(q["x"]); t->z = double(q["z"]); t->y = num(q, "y"); t->r = num(q, "r"); list.push_back(std::move(t)); }
+	for (int i = 0; i < ps.size(); i++) { const Dictionary q = ps[i]; auto t = std::make_unique<Town>(); t->id = int(num(q, "n")); t->realm = int(num(q, "realm")); t->what = word(q, "k"); t->name = word(q, "name"); t->x = double(q["x"]); t->z = double(q["z"]); t->y = num(q, "y"); t->r = num(q, "r");
+		{ const Array h = arr(q, "h"), b = arr(q, "b"); for (int k = 0; k < h.size(); k++) t->cuts.push_back(rect(h[k])); for (int k = 0; k < b.size(); k++) { const Array c = b[k]; t->clear.push_back(Vector3(c[0], c[2], c[1])); } } list.push_back(std::move(t)); }
 	for (auto &t : list) { auto it = index.find(uint64_t(uint32_t(t->id)) << 32); t->file = it == index.end() ? -1 : it->second.file; } return true;
 }
 

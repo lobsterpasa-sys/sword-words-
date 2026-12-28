@@ -8,7 +8,8 @@ namespace five {
 
 struct Vis {
 	float x0 = 0, y0 = 0, z0 = 0, cell = 1; int nx = 0, ny = 0, nz = 0; std::vector<uint8_t> sky, lamp; // в осях места
-	Ref<ImageTexture3D> tsky, tlamp;
+	Ref<ImageTexture3D> tsky, tlamp; bool keep = false; std::vector<uint8_t> open; // open — сколько неба видно, для глаз: в пещере они привыкают к темноте
+	float sky_at(float x, float y, float z) const;
 	void upload();
 };
 /** Крона: рассеивает свет, но не закрывает его совсем. */

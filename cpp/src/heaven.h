@@ -37,6 +37,7 @@ public:
 	void set_time(int day, float hour) { clock.day = day; clock.min = hour * 60.; force = true; }
 	DirectionalLight3D *sun = nullptr, *moon = nullptr; Ref<ShaderMaterial> mat; Ref<Environment> env;
 	float inside = 0; // 1 — игрок в помещении: глаз привыкает к темноте
+	float dark = 0;	// 1 — в глубине пещеры
 	Vector3 a_up{ .1f, .2f, .4f }, a_to{ .2f, .25f, .3f }, a_away{ .1f, .15f, .25f }; // свет неба сверху, со стороны солнца и напротив
 	struct Force { float cover = -1, rain = -1, fog = -1, snow = -1; } fix; // для снимков
 private:

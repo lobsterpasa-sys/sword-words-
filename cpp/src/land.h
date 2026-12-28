@@ -20,14 +20,15 @@ public:
 	/** Покров: r, g, b (линейные), камень, земля, снег, лес, пустыня. */
 	void cover(double x, double z, float o[8]) const;
 
-	void setup(Node3D *parent, const Ref<Shader> &land, const Ref<Shader> &water, Jobs *jobs);
+	void setup(Node3D *parent, const Ref<Shader> &land, const Ref<Shader> &holed, const Ref<Shader> &water, Jobs *jobs);
 	void set_view(float view, float k);
 	/** Подобрать плитки вокруг глаз (мировые координаты), начало координат сцены — в (ox, oz). */
 	void update(double ex, double ez, double ox, double oz);
 	void set_param(const char *name, const Variant &v);
 	bool ready() const { return pending == 0 && want_left == 0; }
-	struct Hole { float x0, z0, x1, z1; };
-	std::vector<Hole> holes; // проёмы в скалах
+	/** Где земля прорезана: вход в пещеру, колодец света. */
+	struct Cut { double x, z; float hx, hz, r; };
+	std::vector<Cut> cuts;
 	float view = 6000.f;
 
 private:
@@ -43,7 +44,7 @@ private:
 	void build(int l, double x, double z, Built &b) const;
 	Node3D *parent = nullptr;
 	Jobs *jobs = nullptr;
-	Ref<ShaderMaterial> mats[LEVELS], wmats[LEVELS];
+	Ref<ShaderMaterial> mats[LEVELS], wmats[LEVELS], hmats[2]; // hmats — земля с проёмами, только у мелких плиток
 	float K = 2.f;
 	int pending = 0, want_left = 0;
 	double ox = 0, oz = 0;

@@ -21,19 +21,20 @@ global uniform vec4 g_vsize; // 1/размер; клетка
 global uniform vec3 g_sky0; global uniform vec3 g_sky1; global uniform vec3 g_sky2; // свет неба: в среднем, к зениту, к солнцу
 global uniform vec4 g_sunh;  // куда солнце (x, z), его высота, сила
 global uniform vec3 g_bounce; // отсвет земли и стен
+global uniform vec4 g_lampc; // цвет здешних огней и насколько они сейчас светят (в пещерах — и днём)
 struct Amb { vec4 v; vec4 l; };
 Amb around(vec3 wp, vec3 ng) {
 	Amb o; o.v = vec4(0.5, 1.0, 0.5, 1.0); o.l = vec4(0.5, 0.8, 0.5, 0.0);
 	if (g_vbox.w > 0.001) {
 		vec3 q = (wp + ng * g_vsize.w * 0.72 - g_vbox.xyz) * g_vsize.xyz; vec2 e = min(q.xz, 1.0 - q.xz); float k = g_vbox.w * smoothstep(0.0, 0.03, min(e.x, e.y)) * smoothstep(1.02, 0.94, q.y);
-		if (k > 0.0) { vec3 c = vec3(q.x, q.z, clamp(q.y, 0.0, 1.0)); o.v = mix(o.v, textureLod(g_vis, c, 0.0), k); if (g_night > 0.01) { o.l = textureLod(g_lamp, c, 0.0); o.l.a *= k; } }
+		if (k > 0.0) { vec3 c = vec3(q.x, q.z, clamp(q.y, 0.0, 1.0)); vec4 s = textureLod(g_vis, c, 0.0); float w = s.a * s.a; o.v = mix(o.v, vec4(0.5 + (s.rgb * 2.0 - 1.0) * w, w), k); if (g_lampc.w > 0.01) { o.l = textureLod(g_lamp, c, 0.0); o.l.a *= k; } }
 	}
 	return o;
 }
 vec3 ambient(Amb a, vec3 n) {
 	vec3 b = a.v.xyz - 0.5; float ex = clamp(a.v.w * 0.5 + dot(b, n), 0.0, 1.0); vec3 d = normalize(n * 0.6 + b * 1.4 + vec3(0.0, 1e-3, 0.0));
 	vec3 c = max(g_sky0 + g_sky1 * max(d.y, 0.0) + g_sky2 * dot(d.xz, g_sunh.xy), vec3(0.0)) * ex + g_bounce * (1.0 - ex) * a.v.w * (1.0 - 0.35 * dot(n.xz, g_sunh.xy) * step(0.0, g_sunh.z));
-	if (a.l.a > 0.002) { vec3 w = a.l.xyz * 2.0 - 1.0; c += vec3(1.0, 0.50, 0.185) * a.l.a * a.l.a * 1.6 * max(0.0, 0.22 + 0.9 * dot(w, n)) * g_night * 1.7; }
+	if (a.l.a > 0.002) { vec3 w = a.l.xyz * 2.0 - 1.0; c += g_lampc.rgb * a.l.a * a.l.a * 1.6 * max(0.0, 0.22 + 0.9 * dot(w, n)); }
 	return c;
 }
 // сколько неба над головой: сюда падают дождь и снег

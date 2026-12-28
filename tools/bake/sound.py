@@ -80,6 +80,29 @@ def g_water():
     while at < n / SR: k = .4 + .6 * R.random(); grain(b, at * SR, k * bubbles(int(.5 * SR), 46, .006, .021, loop=False) * np.hanning(int(.5 * SR))); grain(b, (at + .1) * SR, k * .25 * burst(.5, 500, 2600, .1, .16)); at += .7 + 1.5 * R.random()
     save('lap', seam(wide(b[:n], .5, (13, 27))), loud=.07); 
     for i in range(3): y = add((0, burst(.9, 300, 3200, .008, .14, 1.)), (.02, bubbles(int(.8 * SR), 260, .003, .016, loop=False) * np.exp(-np.arange(int(.8 * SR)) / SR / .2) * .45), (0, modes(.4, [90, 140], [.05, .04], [1.2, .7]))); save(f'splash{i}', y, .7)
+# ---------- пещеры: капель, ветер в щелях, прибой под сводом, крики чаек ----------
+def g_cave():
+    u = lambda a, b: a + (b - a) * R.random()
+    def ring(x, n, rt, wet, lo, hi): y = air(x, rt, wet, lo, hi); z = y[:n].copy(); k = min(n, len(y) - n); z[:k] += y[n:n + k]; return z
+    n = SR * 19; d = np.zeros(n + SR); t = .3
+    spots = [(u(780, 1100), u(.5, 1.)) for _ in range(5)]
+    while t < n / SR - .2:
+        f, v = spots[R.integers(0, 5)]; f *= u(.97, 1.03); grain(d, t * SR, v * u(.6, 1) * add((0, pipe([(0, .055, [f, f * 1.55], 1.)], .06)), (.004, .35 * burst(.04, 2200, 7000, .0004, .006)), (.075, .45 * pipe([(0, .05, [f * 1.25, f * 1.8], 1.)], .05)))); t += u(.25, 1.7) if R.random() > .2 else u(.08, .2)
+    a, b = ring(d[:n], n, 2.7, .75, 350, 5200), ring(d[:n], n, 2.9, .75, 350, 5200); hum = shape(n, lambda t, f: 1 / (1 + (f / 160) ** 2)); save('drip', seam(np.stack([a, b], 1) + .010 * wide(hum / hum.std(), .5, (31, 47))), .5)
+    n = SR * 24; g = drift(n, 4.5); T = lambda t: np.interp((t * SR).ravel() % n, np.arange(0, n, 512), g[::512])[:, None]; w0 = 150 + 120 * drift(n, 7); W = lambda t: np.interp((t * SR).ravel() % n, np.arange(0, n, 512), w0[::512])[:, None]
+    m = shape(n, lambda t, f: T(t) ** 2 * (np.exp(-((f - W(t)) / 16) ** 2) + .45 * np.exp(-((f - 2.02 * W(t)) / 24) ** 2) + .18 * np.exp(-((f - 3.1 * W(t)) / 40) ** 2)) + .05 * T(t) / (1 + (f / 240) ** 2)); a, b = ring(m / m.std(), n, 2.4, .5, 80, 1500), ring(m / m.std(), n, 2.6, .5, 80, 1500); save('moan', seam(np.stack([a, b], 1)), loud=.12)
+    n = SR * 26; E = []; t = 0.
+    while t < n / SR - 2: E.append((t, u(.6, 1))); t += u(3.6, 6.2)
+    def surf(t, f):
+        o = np.zeros((len(t), f.shape[1]))
+        for t0, k in E:
+            for sh in (0, -n / SR): q = t - (t0 + sh); o += k * (np.where(q < 0, np.exp(q / .5), 0) * .5 / (1 + (f / 220) ** 2) + np.where(q >= 0, np.exp(-q / 1.4), 0) / (1 + (f / 420) ** 2) + .25 * np.where(q >= 0, np.exp(-q / 2.6), 0) * np.exp(-((np.log2(np.maximum(f, 40) / 1700)) / 1.) ** 2))
+        return o
+    x = shape(n, surf); a, b = ring(x / x.std(), n, 2.2, .5, 80, 2600), ring(x / x.std(), n, 2.4, .5, 80, 2600); save('surf', seam(np.stack([a, b], 1)), loud=.13)
+    def cry(): f = u(980, 1280); return add(*[(i * u(.30, .42), pipe([(0, u(.22, .34), [f * .86, f * 1.18, f * 1.1, f * .8], 1., .02, 9)], .55, .10)) for i in range(R.integers(2, 6))])
+    n = SR * 21; d = np.zeros(n + SR * 5); t = .4
+    while t < n / SR - 1: grain(d, t * SR, u(.3, 1) * cry()); t += u(.7, 3.2)
+    d[:SR * 5] += d[n:n + SR * 5]; a, b = ring(d[:n], n, 1.5, .5, 300, 6000), ring(d[:n], n, 1.7, .5, 300, 6000); save('gull', seam(np.stack([a, b], 1)), .5)
 # ---------- огонь, кузня, мельница, пчёлы ----------
 def g_fire():
     n = SR * 14

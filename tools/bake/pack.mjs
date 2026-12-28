@@ -17,7 +17,7 @@ export class Out {
 }
 export const zst = (buf, level = 12) => { const c = zstdCompressSync(buf, { params: { [constants.ZSTD_c_compressionLevel]: level } }); const h = Buffer.alloc(8); h.write('PKZ1', 0); h.writeUInt32LE(buf.length, 4); return Buffer.concat([h, c]); };
 
-const plane = (n, k, get) => { const a = new Uint8Array(n * 2 * k); for (let c = 0; c < k; c++) { let p = 0; for (let i = 0; i < n; i++) { const v = get(i, c), d = (v - p) & 65535, z = d & 32768 ? ((~d & 65535) << 1) | 1 : d << 1; p = v; a[c * 2 * n + i] = z & 255; a[(c * 2 + 1) * n + i] = z >> 8; } } return a; };
+export const plane = (n, k, get) => { const a = new Uint8Array(n * 2 * k); for (let c = 0; c < k; c++) { let p = 0; for (let i = 0; i < n; i++) { const v = get(i, c), d = (v - p) & 65535, z = d & 32768 ? ((~d & 65535) << 1) | 1 : d << 1; p = v; a[c * 2 * n + i] = z & 255; a[(c * 2 + 1) * n + i] = z >> 8; } } return a; };
 const bytes = (A, n, k) => { const a = new Uint8Array(n * k); for (let c = 0; c < k; c++) { let p = 0; for (let i = 0; i < n; i++) { const v = A[i * k + c] & 255; a[c * n + i] = (v - p) & 255; p = v; } } return a; };
 
 /**

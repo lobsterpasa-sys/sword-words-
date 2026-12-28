@@ -133,16 +133,16 @@ export class Geo {
     if (desert > 0.05) {
       // дюны: вытянутые гребни
       const d = 1 - Math.abs(nh.n(x * 0.0085 + z * 0.0025, z * 0.0042 - x * 0.001)) * 2;
-      hill = lerp(hill, d * 0.9 + 0.35 * hill, desert);
+      hill = lerp(hill, d * 0.9 + 0.35 * hill, smooth(0.05, 0.16, desert) * desert);
     }
     h += (hill * 0.5 + 0.32) * hills * 2 * shore;
     if (mask > 0.001) {
       const wx = 130 * nh.n(x * 0.0019 + 3, z * 0.0019), wz = 130 * nh.n(x * 0.0019, z * 0.0019 + 60);
       const r = this.nMount.ridge((x + wx) * 0.00086, (z + wz) * 0.00086, 5, 2.07, 0.43);
       let mh = r * r * 540 + r * 90;
-      if (desert > 0.3) { // столовые горы
+      if (desert > 0.1) { // столовые горы; к границе пустыни сходят на нет плавно, без ступеньки
         const t = 26, p = Math.floor(mh / t), f = mh / t - p;
-        mh = lerp(mh, (p + smooth(0.55, 1, f)) * t, 0.85 * desert) * 0.42;
+        mh = lerp(mh, lerp(mh, (p + smooth(0.55, 1, f)) * t, 0.85 * desert) * 0.42, smooth(0.1, 0.5, desert));
       }
       h += mask * mh * smooth(0.03, 0.22, land);
     }

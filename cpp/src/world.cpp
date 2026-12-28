@@ -16,12 +16,12 @@ void World::setup(const String &d) {
 	PackedVector4Array inf; for (const auto &q : INFO) inf.push_back(Vector4(q[0], q[1], q[2], q[3])); for (auto *m : { &solid, &inner, &door }) (*m)->set_shader_parameter("info", inf);
 	const Variant sa = load_layers("res://tex/solid_a.pkt"), sb = load_layers("res://tex/solid_b.pkt"), ga = load_layers("res://tex/ground_a.pkt"), gb = load_layers("res://tex/ground_b.pkt");
 	for (auto *m : { &solid, &inner, &door }) { (*m)->set_shader_parameter("tex_a", sa); (*m)->set_shader_parameter("tex_b", sb); } cloth->set_shader_parameter("tex_a", sa); cloth->set_shader_parameter("tex_b", sb);
-	land.load(data, jobs); land.setup(this, shader("land"), shader("water"), &jobs); land.set_param("tex_a", ga); land.set_param("tex_b", gb);
+	land.load(data, jobs); land.setup(this, shader("land"), shader("land_cut"), shader("water"), &jobs); land.set_param("tex_a", ga); land.set_param("tex_b", gb);
 	looks.solid = solid; looks.inner = inner; looks.door = door; looks.glass = glass; looks.cloth = cloth; looks.pool = pool;
 	{ const PackedByteArray raw = load_packed(data + S("/parts.bin")); if (!raw.is_empty()) { In in(raw); in.u32(); const uint32_t n = in.u32(); for (uint32_t i = 0; i < n && i < 3; i++) { Surf s; read_surf(in, s); looks.leaf[i].instantiate(); add_surface(looks.leaf[i], s, door); } } }
 	{ Ref<FontFile> f[2]; TypedArray<Font> more; for (int i = 0; i < 2; i++) { f[i].instantiate(); f[i]->set_data(FileAccess::get_file_as_bytes(S(i ? "res://fonts/alegreya-latin-400-normal.woff2" : "res://fonts/alegreya-cyrillic-400-normal.woff2"))); f[i]->set_generate_mipmaps(true); } more.push_back(f[1]); f[0]->set_fallbacks(more); looks.font = f[0]; }
 	towns.open(data, this, &jobs, looks); { const Dictionary w = JSON::parse_string(FileAccess::get_file_as_string(data + S("/world.json"))); paint.load(w); }
-	clim.load(data + S("/climate.bin")); flora.open(data, this, &jobs, &land, &paint, &clim, towns, [this](const char *n) { return shader(n); });
+	for (const auto &t : towns.list) for (const RectR &c : t->cuts) land.cuts.push_back({ c.x, c.z, c.hx, c.hz, c.r }); clim.load(data + S("/climate.bin")); flora.open(data, this, &jobs, &land, &paint, &clim, towns, [this](const char *n) { return shader(n); });
 	{ Ref<ShaderMaterial> m; m.instantiate(); m->set_shader(shader("grass")); if (flora.leaf.is_valid()) { m->set_shader_parameter("tex_a", flora.leaf->get_shader_parameter("tex_a")); m->set_shader_parameter("tex_b", flora.leaf->get_shader_parameter("tex_b")); } grass.setup(this, &jobs, &land, &paint, &clim, m); }
 	towns.on_town = [this](Town &t, bool on) { flora.town(t, on); grass.town(t, on); if (on) { paint.add(t.id, t.x, t.z, t.d); } else paint.remove(t.id); };
 	paint.on_level = [this](int k, const Ref<Image> &im, const Ref<Image> &crop, double x0, double z0, float size) { static const char *T[3] = { "paint0", "paint1", "paint2" }, *R[3] = { "prect0", "prect1", "prect2" }; land.set_param(T[k], ImageTexture::create_from_image(im)); land.set_param(R[k], Vector3(float(x0), float(z0), 1.f / size)); if (k) land.set_param(k == 1 ? "crop1" : "crop2", ImageTexture::create_from_image(crop)); };
@@ -40,7 +40,13 @@ void World::rebase(double x, double z) { ox = std::round(x / 1024) * 1024; oz = 
 void World::light(double x, double z, float dt) {
 	Town *best = nullptr; double bd = 160; for (auto &t : towns.list) if (t->state == 2 && t->d && t->d->vis) { const double d = std::hypot(t->x - x, t->z - z) - t->r - (t->id == lit ? 25 : 0); if (d < bd) { bd = d; best = t.get(); } }
 	RenderingServer *rs = RenderingServer::get_singleton(); const int want = best ? best->id : -1; if (want != lit) { lit_k = dt > 0 ? std::max(0.f, lit_k - dt * 2.5f) : 0; if (lit_k <= 0 && best) { lit = want; const Vis &v = *best->d->vis; rs->global_shader_parameter_set("g_vis", v.tsky); rs->global_shader_parameter_set("g_lamp", v.tlamp); rs->global_shader_parameter_set("g_vsize", Vector4(1.f / (v.nx * v.cell), 1.f / (v.ny * v.cell), 1.f / (v.nz * v.cell), v.cell)); if (dt <= 0) lit_k = 1; } else if (lit_k <= 0) lit = -1; } else if (best) lit_k = std::min(1.f, lit_k + (dt > 0 ? dt * 1.2f : 1.f));
-	Vector4 b(0, 0, 0, 0); if (Town *t = lit >= 0 ? towns.by(lit) : nullptr) if (t->d && t->d->vis) { const Vis &v = *t->d->vis; b = Vector4(float(t->x - ox) + v.x0, v.y0, float(t->z - oz) + v.z0, lit_k); } rs->global_shader_parameter_set("g_vbox", b);
+	Vector4 b(0, 0, 0, 0); Town *t = lit >= 0 ? towns.by(lit) : nullptr; if (t) if (t->d && t->d->vis) { const Vis &v = *t->d->vis; b = Vector4(float(t->x - ox) + v.x0, v.y0, float(t->z - oz) + v.z0, lit_k); } rs->global_shader_parameter_set("g_vbox", b);
+	const bool deep = t && t->d && !t->d->caves.empty(); const Vector3 c = deep ? t->d->lampc : Vector3(1, .5f, .185f); const float k = deep ? 1.f : heaven.night; rs->global_shader_parameter_set("g_lampc", Vector4(c.x, c.y, c.z, 0) * (1.7f * k) + Vector4(0, 0, 0, k));
+}
+/** Под сводом ли глаза и сколько неба оттуда видно. */
+void World::cave(double x, float y, double z, float dt) {
+	covered = false; float d = 0, open = 1; if (const Town *t = towns.here) if (t->d) for (const Cave &c : t->d->caves) { const float lx = float(x - t->x), lz = float(z - t->z); const int o = c.at(lx, lz); if (o < 0 || !c.empty(o) || y > c.ceil(o)) continue; if (c.ce[o] != Cave::SKY) covered = true; if (covered || c.deep[o] > 12) { d = smooth(1.f, 7.f, c.deep[o] * .25f); if (t->d->vis) open = t->d->vis->sky_at(lx, y, lz); } }
+	const float k = dt > 0 ? dt : 1.f, q = dt > 0 ? 2.5f : 1e9f; under = damp(under, d, q, k); dark = damp(dark, d * (1 - smooth(.03f, .42f, open)), q, k); heaven.dark = dark;
 }
 
 void World::update(const Vector3 &eye, double dt) {
@@ -48,7 +54,7 @@ void World::update(const Vector3 &eye, double dt) {
 		static const Vector3 G[5][5] = { { { .40f, .30f, .19f }, { .33f, .30f, .26f }, { .47f, .43f, .37f }, { .44f, .42f, .37f }, { .55f, .52f, .45f } }, { { .3f, .245f, .175f }, { .19f, .195f, .205f }, { .3f, .305f, .31f }, { .33f, .33f, .325f }, { .45f, .445f, .43f } }, { { .235f, .175f, .105f }, { .2f, .135f, .078f }, { .36f, .26f, .155f }, { .215f, .235f, .165f }, { .33f, .345f, .27f } }, { { .5f, .355f, .21f }, { .33f, .185f, .115f }, { .4f, .25f, .16f }, { .62f, .48f, .31f }, { .54f, .4f, .25f } }, { { .42f, .35f, .25f }, { .36f, .32f, .26f }, { .5f, .45f, .37f }, { .6f, .52f, .38f }, { .5f, .45f, .36f } } };
 		static float was[5] = { -1, 0, 0, 0, 0 }; float ch = 0; for (int k = 0; k < 5; k++) ch += std::fabs(share[k] - was[k]); if (ch > .02f) { PackedVector3Array g; for (int c = 0; c < 5; c++) { Vector3 v; for (int k = 0; k < 5; k++) v += G[k][c] * share[k]; g.push_back(v); } land.set_param("ground_col", g); std::copy(share, share + 5, was); }
 	}
-	heaven.update(dt, share, eye, eye.y); towns.update(x, eye.y - 1.6, z, ox, oz, float(dt)); light(x, z, float(dt)); paint.update(x, z, jobs); land.update(x, z, ox, oz); flora.update(x, eye.y, z, ox, oz, cam); grass.update(x, z, ox, oz); heaven.inside = damp(heaven.inside, towns.inside ? 1.f : 0.f, dt > 0 ? 2.5f : 1e9f, dt > 0 ? float(dt) : 1.f); if (cam) glow.update(float(dt), *this, cam);
+	cave(x, eye.y, z, float(dt)); heaven.update(dt, share, eye, eye.y); towns.update(x, eye.y - 1.6, z, ox, oz, float(dt)); light(x, z, float(dt)); paint.update(x, z, jobs); land.update(x, z, ox, oz); flora.update(x, eye.y, z, ox, oz, cam); grass.update(x, z, ox, oz); heaven.inside = damp(heaven.inside, towns.inside ? 1.f : 0.f, dt > 0 ? 2.5f : 1e9f, dt > 0 ? float(dt) : 1.f); if (cam) glow.update(float(dt), *this, cam);
 }
 
 } // namespace five

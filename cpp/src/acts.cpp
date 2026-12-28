@@ -35,7 +35,7 @@ void Game::look_around() {
 /** Уши героя: где он, какая погода, какой час. */
 void Game::hear(float dt) {
 	Sound::Ear e; const Heaven &h = world->heaven; const Clock &c = h.clock; const bool menu = phase == TITLE; const Vector3 p = cam->get_position(); e.x = p.x + world->ox; e.z = p.z + world->oz; e.y = p.y; e.yaw = me.yaw; e.realm = world->realm; e.night = h.night; e.hour = float(c.min / 60); e.year = c.year(); e.rain = c.w.rain; e.snow = c.w.snow; e.white = c.w.ground; e.wind = c.w.wind; e.cold = c.w.cold; e.menu = menu; e.still = ui->screen == Ui::PAUSE;
-	if (const Room *r = world->towns.inside) { e.inside = 1; e.big = satf((r->rect.hx * r->rect.hz * (r->y1 - r->y0) - 160) / 2400); } snd.update(dt, e, world->towns, world->land, world->ox, world->oz); busy_act = std::max(0.f, busy_act - dt);
+	if (const Room *r = world->towns.inside) { e.inside = 1; e.big = satf((r->rect.hx * r->rect.hz * (r->y1 - r->y0) - 160) / 2400); } else if (world->under > .01f) { e.inside = world->under; e.big = .75f; } snd.update(dt, e, world->towns, world->land, world->ox, world->oz); busy_act = std::max(0.f, busy_act - dt);
 	const int now = int(c.min / 60); if (now == hour_was) return; const bool first = hour_was < 0; hour_was = now; if (first || menu || (now != 6 && now != 12 && now != 18 && now != 21)) return; // часы бьют четыре раза в сутки
 	for (const auto &q : world->towns.list) { if (q->id < 10000 || q->state != 2 || !q->d || q->id == 10001) continue; for (const Act &a : q->d->acts) if (a.type == String("bell")) { snd.toll(q->id == 10003 ? "gong" : q->id == 10004 ? "bell_mid" : "bell_big", q->x + a.p.x, a.p.y, q->z + a.p.z, 3, q->id == 10003 ? 4.2f : 2.7f); break; } if (q->id == 10002) snd.toll("bighorn", q->x, q->y + 30, q->z, 2, 5.4f); }
 }

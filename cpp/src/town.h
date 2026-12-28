@@ -64,8 +64,27 @@ struct Spin { Vector3 p; float yaw = 0, a = 0, v = 0, wind = 0, speed = 0, arm =
 /** Решётка ворот: днём поднята, ночью опущена. hold — сколько секунд её ещё держит стража. */
 struct Gate { String id; Vector3 p; float r = 0, w = 2.6f, h = 4.9f, a = 1, hold = 0; bool moving = false; int solid = -1; Node3D *n = nullptr; };
 
+/** Карта пещеры: пол, потолок и стены по клеткам. Высоты — сантиметры от y. */
+struct Cave {
+	static constexpr int SKY = 32767, NONE = -32768;
+	float x = 0, z = 0, cell = .25f, y = 0; int nx = 0, nz = 0; std::vector<uint8_t> kind, deep; std::vector<int16_t> fl, ce, top; std::vector<int8_t> dist; // kind: 1 — пусто, 2 — порода, +4 — земля прорезана
+	int at(float X, float Z) const { const int i = int(std::floor((X - x) / cell)), j = int(std::floor((Z - z) / cell)); return i < 0 || j < 0 || i >= nx || j >= nz ? -1 : j * nx + i; }
+	/** Пол, сглаженный между клетками. */
+	float floor(float X, float Z) const;
+	/** Расстояние до стены; (gx, gz) — куда от неё отступать. */
+	float wall(float X, float Z, float &gx, float &gz) const;
+	bool empty(int o) const { return (kind[o] & 3) == 1; }
+	bool cut(int o) const { return kind[o] & 4; }
+	float ceil(int o) const { return ce[o] == SKY ? 1e9f : y + ce[o] * .01f; }
+	float roof(int o) const { return top[o] == NONE ? -1e9f : y + top[o] * .01f; }
+	enum Where { OUT, IN, WALL, OVER }; // мимо, внутри, в породе, сверху
+	/** Где тело: ground — высота земли, lim — выше этого не шагнуть, stand — верх, на котором можно стоять. */
+	Where where(int o, float ground, float lim, float &stand) const;
+};
+
 struct Vis;
 struct TownData {
+	std::vector<Cave> caves; Vector3 lampc{ 1, .5f, .185f }; // чем светят здешние фонари
 	std::shared_ptr<Vis> vis;
 	String name, kind; int realm = 0; double ox = 0, oz = 0; float y = 0, yaw = 0; PackedVector3Array ground;
 	std::vector<Part> parts; std::vector<Solid> solids; std::vector<Door> doors; std::vector<Act> acts; std::vector<Lamp> lamps; std::vector<Fire> flames; std::vector<Room> rooms; std::vector<Mark> labels; std::vector<PlantAt> trees; std::vector<Stroke> paint; std::vector<SoundAt> sounds; std::vector<SmokeAt> smoke; std::vector<Spin> spins; std::vector<Gate> gates; std::vector<Lamp> windows;
@@ -75,7 +94,7 @@ struct TownData {
 };
 
 struct Town {
-	int id = 0, kind = 0, realm = 0; String name, what; double x = 0, z = 0; float y = 0, r = 0, span = 0; // span — докуда тянется всё, что можно тронуть: у столиц это и хутора за стеной
+	int id = 0, kind = 0, realm = 0; String name, what; double x = 0, z = 0; float y = 0, r = 0, span = 0; std::vector<RectR> cuts; std::vector<Vector3> clear; /* где земля прорезана и где не расти деревьям, в мире */ // span — докуда тянется всё, что можно тронуть: у столиц это и хутора за стеной
 	int state = 0; // 0 — далеко, 1 — грузится, 2 — стоит
 	size_t step = 0; Node3D *node = nullptr; std::shared_ptr<TownData> d; Solids col;
 	int file = -1;

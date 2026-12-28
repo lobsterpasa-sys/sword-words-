@@ -34,6 +34,8 @@ export function planWild(geo, rng) {
   /** Куда смотрит склон. */
   const down = (x, z, g = 30) => Math.atan2(geo.shaped(x - g, z) - geo.shaped(x + g, z), geo.shaped(x, z - g) - geo.shaped(x, z + g));
   const farCity = (x, z, d) => geo.sites.every((s, i) => Math.hypot(x - s.x, z - s.z) > d + (i ? 0 : 60)) && geo.places.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + d * 0.18);
+  /** К пещере и руднику должен вести склон, по которому можно взойти. */
+  const climb = (x, z) => { const y = down(x, z), u = Math.sin(y), v = Math.cos(y); for (const d of [4, 10, 17, 25, 34]) for (const e of [-9, 0, 9]) if (geo.slopeN(x + u * d + v * e, z + v * d - u * e) > 0.8) return false; return true; };
   const clear = (x, z, r, gap) => all.every((p) => { const d = Math.hypot(p.x - x, p.z - z); return d > p.r + r + Math.min(gap, KINDS[p.kind].gap) * 0.62; });
   /** Крутизна вокруг: у больших дорог — с учётом вырезанной долины. */
   const flat = (x, z, r, real) => { const f = real ? (a, b) => Math.hypot(geo.shaped(a + 11, b) - geo.shaped(a - 11, b), geo.shaped(a, b + 11) - geo.shaped(a, b - 11)) / 22 : (a, b) => geo.slopeN(a, b); let m = f(x, z); if (m > 0.8) return m; for (let k = 0; k < 6; k++) m = Math.max(m, 0.8 * f(x + Math.cos(k * 1.05) * r * 0.7, z + Math.sin(k * 1.05) * r * 0.7)); return m; };
@@ -50,7 +52,7 @@ export function planWild(geo, rng) {
     const put = (kind, s) => {
       const q = at(s), K = KINDS[kind]; if (!farCity(q.x, q.z, 430)) return null;
       if (kind === 'village') { let bend = 0; for (const e of [-55, 55]) { const a = at(s + e); bend = Math.max(bend, Math.acos(clamp(a.dx * q.dx + a.dz * q.dz, -1, 1))); } if (bend > 0.75 || flat(q.x, q.z, K.r, true) > K.slope || geo.riverFar(q.x, q.z) < 150 || geo.shaped(q.x, q.z) < 3 || !clear(q.x, q.z, K.r, K.gap)) return null; return add('village', q.x, q.z, { way: w.way, s, yaw: Math.atan2(q.dx, q.dz), on: true }); }
-      for (const side of r.chance(0.5) ? [1, -1] : [-1, 1]) { const off = w.w + (kind === 'mile' ? 1.6 : kind === 'shrine' || kind === 'cart' ? 4.6 : kind === 'post' ? 0 : K.r * 0.82 + 3) + (kind === 'cave' ? r.range(26, 110) : ['hermit', 'stones', 'ruin', 'tower', 'mill'].includes(kind) ? r.range(8, 50) : 0), x = q.x - q.dz * side * off, z = q.z + q.dx * side * off; if (kind === 'cave' ? !(geo.slopeN(x, z) > 0.24 && geo.slopeN(x, z) < 0.75) : flat(x, z, K.r, true) > K.slope || geo.riverFar(x, z) < 90 || geo.shaped(x, z) < 2.6 || !clear(x, z, K.r, K.gap * 0.5)) continue; return add(kind, x, z, { way: w.way, s, side, yaw: kind === 'cave' ? down(x, z) : Math.atan2(q.dz * side, -q.dx * side), on: kind === 'post' }); }
+      for (const side of r.chance(0.5) ? [1, -1] : [-1, 1]) { const off = w.w + (kind === 'mile' ? 1.6 : kind === 'shrine' || kind === 'cart' ? 4.6 : kind === 'post' ? 0 : K.r * 0.82 + 3) + (kind === 'cave' ? r.range(26, 110) : ['hermit', 'stones', 'ruin', 'tower', 'mill'].includes(kind) ? r.range(8, 50) : 0), x = q.x - q.dz * side * off, z = q.z + q.dx * side * off; if (kind === 'cave' ? !(geo.slopeN(x, z) > 0.24 && geo.slopeN(x, z) < 0.75 && climb(x, z)) : flat(x, z, K.r, true) > K.slope || geo.riverFar(x, z) < 90 || geo.shaped(x, z) < 2.6 || !clear(x, z, K.r, K.gap * 0.5)) continue; return add(kind, x, z, { way: w.way, s, side, yaw: kind === 'cave' ? down(x, z) : Math.atan2(q.dz * side, -q.dx * side), on: kind === 'post' }); }
       return null;
     };
     // граница: там, где земля переходит другой стране
@@ -63,7 +65,7 @@ export function planWild(geo, rng) {
   const R = rng.fork('глушь'), coast = (x, z) => { const l = geo.land(x, z); return l > 0.004 && l < 0.03; };
   const good = {
     fish: (x, z) => (coast(x, z) && geo.slopeN(x, z) < 0.3) || (geo.riverFar(x, z) > 18 && geo.riverFar(x, z) < 34 && geo.riverEdge(x, z) > 8 && geo.riverEdge(x, z) < 26), wreck: coast,
-    cave: (x, z, o) => { const s = geo.slopeN(x, z); return s > 0.26 && s < 0.72 && geo.shaped(x, z) > 9 && geo.shaped(x, z) < 210 && o.forest < 1.1; }, mine: (x, z) => { const s = geo.slopeN(x, z); return s > 0.16 && s < 0.5 && geo.shaped(x, z) > 8 && geo.shaped(x, z) < 170; },
+    cave: (x, z, o) => { const s = geo.slopeN(x, z); return s > 0.26 && s < 0.72 && climb(x, z) && geo.shaped(x, z) > 9 && geo.shaped(x, z) < 210 && o.forest < 1.1; }, mine: (x, z) => { const s = geo.slopeN(x, z); return s > 0.16 && s < 0.5 && climb(x, z) && geo.shaped(x, z) > 8 && geo.shaped(x, z) < 170; },
     hermit: (x, z, o) => o.forest > 0.35 || geo.shaped(x, z) > 50 || o.realm === 3, camp: (x, z, o) => o.forest > 0.2 || o.realm === 3, bees: (x, z, o) => o.forest < 0.6, mill: (x, z, o) => o.forest < 0.45, giant: (x, z, o) => o.forest < 0.7, tower: (x, z) => geo.shaped(x, z) > 26, spring: (x, z) => geo.shaped(x, z) > 5,
   };
   const count = {}, want = (k, i) => QUOTA[k] - (count[k + i] || 0); for (const p of all) if (['farm', 'camp', 'ruin', 'tower', 'hermit', 'mill', 'stones', 'bees', 'grave', 'shrine', 'hamlet', 'cave'].includes(p.kind)) count[p.kind + p.realm] = (count[p.kind + p.realm] || 0) + 0.5;
@@ -102,7 +104,7 @@ function tracks(geo, rng) {
 /** Высота с учётом мест: под каждым — своя площадка, у края она плавно сходит в холм. */
 export function levelWild(geo, x, z, h) {
   const l = geo.wildGrid.at(x, z); if (!l) return h;
-  for (const p of l) { if (p.gx === undefined) continue; const dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz, R = p.r * 1.9 + 6; if (d2 < R * R) h = lerp(p.y + p.gx * dx + p.gz * dz + 0.22 * geo.nMisc.n(x * 0.045, z * 0.045) * smooth(4, 20, p.r), h, smooth(p.r * 0.82, R, Math.sqrt(d2))); if (p.dig) for (const q of p.dig) { const u = (x - q.x) / q.rx, v = (z - q.z) / q.rz, e = u * u + v * v; if (e < 1.9) { const a = Math.atan2(u, v), k = Math.sqrt(e) / (1 + 0.12 * Math.sin(a * 3 + q.x - p.x) + 0.07 * Math.sin(a * 5 + q.z - p.z)); h = Math.min(lerp(q.y0 + 0.14, h, smooth(0.96, 1.3, k)), lerp(q.y, h, smooth(0.45, 1.12, k))); } } }
+  for (const p of l) { const dx = x - p.x, dz = z - p.z; if (p.shape) h = p.shape(dx, dz, h); if (p.gx === undefined) continue; const d2 = dx * dx + dz * dz, R = p.r * 1.9 + 6; if (d2 < R * R) h = lerp(p.y + p.gx * dx + p.gz * dz + 0.22 * geo.nMisc.n(x * 0.045, z * 0.045) * smooth(4, 20, p.r), h, smooth(p.r * 0.82, R, Math.sqrt(d2))); if (p.dig) for (const q of p.dig) { const u = (x - q.x) / q.rx, v = (z - q.z) / q.rz, e = u * u + v * v; if (e < 1.9) { const a = Math.atan2(u, v), k = Math.sqrt(e) / (1 + 0.12 * Math.sin(a * 3 + q.x - p.x) + 0.07 * Math.sin(a * 5 + q.z - p.z)); h = Math.min(lerp(q.y0 + 0.14, h, smooth(0.96, 1.3, k)), lerp(q.y, h, smooth(0.45, 1.12, k))); } } }
   return h;
 }
 /** Место рядом с точкой (или null): для подписи, леса и карты. */

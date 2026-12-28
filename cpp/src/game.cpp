@@ -82,7 +82,7 @@ bool Game::restore(Goal &g) {
 
 // ---------- кадр ----------
 void Game::_process(double dt_) {
-	const float dt = float(std::min(dt_, .1)); if (phase == SHOTS) { shoot(); return; } if (!ui) return; ui->update(dt, aim.kind != 0); measure(float(dt_)); ticks++;
+	const float dt = float(std::min(dt_, .1)); if (phase == SHOTS) { shoot(); return; } if (!ui) return; ui->update(float(std::min(dt_, .3)), aim.kind != 0); measure(float(dt_)); ticks++;
 	switch (phase) {
 		case BOOT: if (ticks > 3) { phase = SETUP; ticks = 0; } break;
 		case SETUP: {

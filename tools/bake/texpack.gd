@@ -9,7 +9,7 @@ func _init():
 		if how != "raw": im.compress({"bptc": Image.COMPRESS_BPTC, "s3tc": Image.COMPRESS_S3TC, "astc": Image.COMPRESS_ASTC, "etc2": Image.COMPRESS_ETC2}[how], Image.COMPRESS_SOURCE_GENERIC)
 		list[i] = im, n)
 	WorkerThreadPool.wait_for_group_task_completion(id)
-	DirAccess.make_dir_recursive_absolute("res://tex"); var f = FileAccess.open("res://tex/%s_%s.tex" % [kind, ch], FileAccess.WRITE); var raw = PackedByteArray(); for im in list: raw.append_array(im.get_data())
+	DirAccess.make_dir_recursive_absolute("res://tex"); var f = FileAccess.open("res://tex/%s_%s.pkt" % [kind, ch], FileAccess.WRITE); var raw = PackedByteArray(); for im in list: raw.append_array(im.get_data())
 	f.store_buffer("PKT1".to_ascii_buffer()); for v in [n, list[0].get_width(), list[0].get_height(), list[0].get_format(), raw.size() / n]: f.store_32(v)
 	f.store_buffer(raw.compress(FileAccess.COMPRESSION_ZSTD)); f.close()
 	print(kind, " ", ch, ": слоёв ", n, ", формат ", list[0].get_format(), ", ", raw.size() / 1048576, " МБ, ", Time.get_ticks_msec() - t0, " мс"); quit()

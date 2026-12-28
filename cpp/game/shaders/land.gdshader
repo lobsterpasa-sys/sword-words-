@@ -41,6 +41,7 @@ void fragment() {
 	float dirt = mx.y, snow = mx.z, forest = mx.w;
 	Layer L = smp(0, p, dist); L.c *= tint * 1.05;
 	float dry = smoothstep(0.52, 0.72, n1) * 0.8; if (dry > 0.01) { Layer g = smp(1, p, dist); g.c *= tint * vec3(1.18, 1.05, 0.8); L = mixl(L, g, dry); }
+	L.c *= mix(vec3(1.0), vec3(0.60, 0.73, 0.44), smoothstep(30.0, 100.0, dist) * (1.0 - snow)); // вдали травинок не видно, но луг остаётся таким же тёмным и густым
 	float wood = smoothstep(0.25, 0.75, forest + (n2 - 0.5) * 0.7); if (wood > 0.01) { Layer g = smp(2, p, dist); g.c *= mix(MEAN[2], tint, 0.5) * 1.45; L = mixl(L, g, wood * 0.9); }
 	float sand = max(des, smoothstep(0.4, 0.8, dirt)); if (sand > 0.01) { Layer g = smp(7, p, dist); g.c *= tint; L = mixl(L, g, sand); }
 	// дороги, дворы, мостовые, пашня

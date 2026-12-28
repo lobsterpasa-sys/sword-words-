@@ -41,7 +41,7 @@ void fragment() {
 	float dirt = mx.y, snow = mx.z, forest = mx.w;
 	Layer L = smp(0, p, dist); L.c *= tint * 1.05;
 	float dry = smoothstep(0.52, 0.72, n1) * 0.8; if (dry > 0.01) { Layer g = smp(1, p, dist); g.c *= tint * vec3(1.18, 1.05, 0.8); L = mixl(L, g, dry); }
-	float wood = smoothstep(0.25, 0.75, forest + (n2 - 0.5) * 0.7); if (wood > 0.01) { Layer g = smp(2, p, dist); g.c *= mix(MEAN[2], tint, 0.45) * 1.1; L = mixl(L, g, wood * 0.9); }
+	float wood = smoothstep(0.25, 0.75, forest + (n2 - 0.5) * 0.7); if (wood > 0.01) { Layer g = smp(2, p, dist); g.c *= mix(MEAN[2], tint, 0.5) * 1.45; L = mixl(L, g, wood * 0.9); }
 	float sand = max(des, smoothstep(0.4, 0.8, dirt)); if (sand > 0.01) { Layer g = smp(7, p, dist); g.c *= tint; L = mixl(L, g, sand); }
 	// дороги, дворы, мостовые, пашня
 	vec4 m = paint(p);
@@ -53,6 +53,8 @@ void fragment() {
 		if (wc > 0.0) { Layer g = smp(13, p, dist); g.c *= mix(ground_col[1], ground_col[2], n1); L = mixl(L, g, wc); }
 		if (wf > 0.0) { Layer g = smp(14, p, dist); g.c *= mix(ground_col[3], ground_col[4], n1); L = mixl(L, g, wf); }
 	}
+	Amb am = around(wp, Nw); float up = open_up(am), trod = max(m.r, max(m.g, max(m.b, m.a * 0.35)));
+	if (g_snow > 0.01) { float fall = smoothstep(0.42, 0.62, g_snow * smoothstep(0.28, 0.70, up) - trod * (0.30 + 0.42 * n2) + (n2 - 0.5) * 0.35 + (L.h - 0.5) * 0.18); snow = max(snow, fall * smoothstep(0.52, 0.72, Nw.y)); }
 	if (snow > 0.01) { Layer g = smp(9, p, dist); g.c *= vec3(0.86, 0.89, 0.94); L = mixl(L, g, snow); }
 	vec3 nw = Nw; float rk = smoothstep(0.80, 0.70, Nw.y + (n2 - 0.5) * 0.12);
 	nw = normalize(vec3(Nw.x + L.n.x * 0.9, Nw.y, Nw.z - L.n.y * 0.9));
@@ -64,5 +66,8 @@ void fragment() {
 		L.c = mix(L.c, rc, rk); nw = normalize(mix(nw, rn, rk)); L.r = mix(L.r, b.z, rk); L.ao = mix(L.ao, b.w, rk);
 	}
 	float edge = smoothstep(0.55, 0.05, wp.y); L.c *= mix(1.0, 0.5, edge); L.r = mix(L.r, 0.35, edge); // мокрая кромка
-	ALBEDO = clamp(L.c, 0.0, 0.9); ROUGHNESS = clamp(L.r, 0.3, 1.0); AO = L.ao; AO_LIGHT_AFFECT = 0.2; NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz); Amb am = around(wp, Nw); IRRADIANCE = vec4(ambient(am, nw) * (1.0 - 0.55 * smoothstep(0.2, 0.8, forest)), 1.0); SPECULAR = 0.3 * mix(0.15, 1.0, am.v.w);
+	if (g_wet > 0.01) { // мокро: земля темнеет, в низинках дорог стоят лужи
+		float w = g_wet * smoothstep(0.25, 0.7, up) * (1.0 - snow), pud = w * smoothstep(0.35, 0.8, trod) * smoothstep(0.60, 0.68, n2 * 0.62 + (1.0 - L.h) * 0.42) * smoothstep(0.94, 0.985, Nw.y); L.c *= mix(1.0, 0.62, w); L.r = mix(L.r, max(0.3, L.r * 0.62), w); L.c = mix(L.c, L.c * 0.45, pud); L.r = mix(L.r, 0.04, pud); nw = normalize(mix(nw, Nw, pud)); L.ao = mix(L.ao, 1.0, pud);
+	}
+	ALBEDO = clamp(L.c, 0.0, 0.9); ROUGHNESS = clamp(L.r, 0.04, 1.0); AO = L.ao; AO_LIGHT_AFFECT = 0.2; NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz); IRRADIANCE = vec4(ambient(am, nw) * (1.0 - 0.38 * smoothstep(0.3, 0.9, forest)), 1.0); SPECULAR = 0.3 * mix(0.15, 1.0, am.v.w);
 }

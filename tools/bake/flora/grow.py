@@ -85,7 +85,7 @@ def shade(meshes, leaf, H, k=1.0):
 # ---------- сборка ----------
 def pick(P, d, n, r):
     """n точек, равномерно разбросанных (жадно, самые далёкие от взятых)."""
-    if len(P) <= n: return np.arange(len(P))
+    n = min(n, len(P))
     o = [int(r.integers(len(P)))]; D = np.linalg.norm(P - P[o[0]], axis=1)
     for _ in range(n - 1): i = int(np.argmax(D * d)); o.append(i); D = np.minimum(D, np.linalg.norm(P - P[i], axis=1))
     return np.array(o)
@@ -129,20 +129,22 @@ def crown_pts(r, f, y0, y1, n, shell=.6, off=lambda y: (0, 0)):
     while len(o) < n:
         t = r.uniform(0, 1, n * 3); R = np.array([max(0, f(x)) for x in t]); m = R.max(); k = r.uniform(0, 1, n * 3) < (R / m) ** 2; t, R = t[k], R[k]; q = np.sqrt(r.uniform(0, 1, len(t))) ** (1 - shell * .75); a = r.uniform(0, 2 * np.pi, len(t)); y = y0 + (y1 - y0) * t; o += [(np.cos(b) * c * d + off(e)[0], e, np.sin(b) * c * d + off(e)[1]) for b, c, d, e in zip(a, q, R, y)]
     return np.array(o[:n])
-def broad(sp, seed, H, cards=(620, 230, 74)):
+def broad(sp, seed, H, cards=(900, 430, 150)):
     """Лиственное дерево (и сосна): sp — описание породы."""
-    r = np.random.default_rng(seed); y0 = H * sp['clear']; k = H / sp['H0']; Rc = sp['R'] * H * r.uniform(.94, 1.08); lean = np.array([r.normal(0, 1), r.normal(0, 1)]) * sp.get('lean', .03) * H; D = max(.16, H * sp.get('step', .028)); top = H * sp.get('lead', .5); n = int(top / D) + 2; w = sp.get('wave', .012) * H; ph = r.uniform(0, 6.28, 4); t = np.linspace(0, 1, n); tx = lean[0] * t ** 1.6 + w * (np.sin(t * 5 + ph[0]) - np.sin(ph[0])) + w * .5 * (np.sin(t * 11 + ph[1]) - np.sin(ph[1])); tz = lean[1] * t ** 1.6 + w * (np.sin(t * 4.4 + ph[2]) - np.sin(ph[2])) + w * .5 * (np.sin(t * 10 + ph[3]) - np.sin(ph[3])); trunk = np.c_[tx, t * top, tz]; f = sp['shape']; ax = lambda y: (np.interp(y, trunk[:, 1], tx), np.interp(y, trunk[:, 1], tz)); pts = crown_pts(r, lambda s: f(s) * Rc, y0, H, sp.get('pts', 1500), sp.get('shell', .6), ax); P, par = colonize(r, trunk, pts, D, D * sp.get('di', 9), D * sp.get('dk', 2.6), sp.get('trop', (0, .1, 0)), sp.get('jit', .14)); R = radii(par, sp.get('tip', .007), sp.get('gam', 2.25), sp['r'] * H, n)
+    r = np.random.default_rng(seed); y0 = H * sp['clear']; k = H / sp['H0']; cards = tuple(int(c * 1.35 * min(1.4, max(.6, k))) for c in cards); Rc = sp['R'] * H * r.uniform(.94, 1.08); lean = np.array([r.normal(0, 1), r.normal(0, 1)]) * sp.get('lean', .03) * H; D = max(.16, H * sp.get('step', .028)); top = H * sp.get('lead', .5); n = int(top / D) + 2; w = sp.get('wave', .012) * H; ph = r.uniform(0, 6.28, 4); t = np.linspace(0, 1, n); tx = lean[0] * t ** 1.6 + w * (np.sin(t * 5 + ph[0]) - np.sin(ph[0])) + w * .5 * (np.sin(t * 11 + ph[1]) - np.sin(ph[1])); tz = lean[1] * t ** 1.6 + w * (np.sin(t * 4.4 + ph[2]) - np.sin(ph[2])) + w * .5 * (np.sin(t * 10 + ph[3]) - np.sin(ph[3])); trunk = np.c_[tx, t * top, tz]; f = sp['shape']; ax = lambda y: (np.interp(y, trunk[:, 1], tx), np.interp(y, trunk[:, 1], tz)); pts = crown_pts(r, lambda s: f(s) * Rc, y0, H, sp.get('pts', 1500), sp.get('shell', .6), ax); P, par = colonize(r, trunk, pts, D, D * sp.get('di', 9), D * sp.get('dk', 2.6), sp.get('trop', (0, .1, 0)), sp.get('jit', .14)); R = radii(par, sp.get('tip', .007), sp.get('gam', 2.25), sp['r'] * H, n)
     P = relax(P, par, .4, 2, n // 3); dr = sp.get('sag', 0)
     if dr: out = np.linalg.norm(P[:, [0, 2]] - np.c_[ax(P[:, 1])], axis=1) / Rc; P[:, 1] -= dr * H * np.clip(out, 0, 1.4) ** 2.2
     W = [wood(P, par, R, sp, np.random.default_rng(seed), n, H, l) for l in range(3)]
     # места для веток с листвой
-    nn = len(P); ch = np.bincount(par[par >= 0], minlength=nn); thin = np.where((R < sp.get('leafr', .022) * max(1, k)) & (np.arange(nn) > n * .5))[0]; q = P[thin]; dr_ = unit(P[thin] - P[par[thin]]); tip = ch[thin] == 0; ctr = (np.array([np.median(q[:, 0]), (q[:, 1].min() * .55 + q[:, 1].max() * .45), np.median(q[:, 2])]), np.array([Rc, (q[:, 1].max() - q[:, 1].min()) * .55, Rc])); wgt = np.where(tip, 1.25, 1.) ; o = pick(q, wgt, min(cards[0], len(q)), r); LV = []; tiles = sp.get('tiles', (0, 1, 2)); cs = sp['card'] * sp.get('ck', 1.) * max(.85, min(1.35, k ** .5)); rr = r.uniform(0, 1, (len(o), 8))
+    nn = len(P); ch = np.bincount(par[par >= 0], minlength=nn); thin = np.where((R < sp.get('leafr', .022) * max(1, k)) & (np.arange(nn) > n * .5))[0]; q = P[thin]; dr_ = unit(P[thin] - P[par[thin]]); tip = ch[thin] == 0; cs = sp['card'] * sp.get('ck', 1.) * max(.85, min(1.35, k ** .5)); need = int(cards[0] * 1.25)
+    if len(q) < need: e = r.integers(0, len(q), need - len(q)); dv = r.normal(0, 1, (len(e), 3)) * [1, .7, 1] * cs * .6; ov = unit(q[e] - q.mean(0)); dv -= ov * np.maximum((dv * ov).sum(1, keepdims=True), 0) * 1.1; q = np.r_[q, q[e] + dv]; dr_ = np.r_[dr_, unit(dr_[e] + r.normal(0, .5, (len(e), 3)))]; tip = np.r_[tip, tip[e]]   # крупному дереву веток не хватает: добавим рядом
+    ctr = (np.array([np.median(q[:, 0]), (q[:, 1].min() * .55 + q[:, 1].max() * .45), np.median(q[:, 2])]), np.array([Rc, (q[:, 1].max() - q[:, 1].min()) * .55, Rc])); wgt = np.where(tip, 1.25, 1.) ; o = pick(q, wgt, min(cards[0], len(q)), r); LV = []; tiles = sp.get('tiles', (0, 1, 2)); rr = r.uniform(0, 1, (len(o), 8))
     for l in range(3):
-        M = Mesh(); m = min(cards[l], len(o)); g = (len(o) / m) ** .5 if l else 1; s = cs * (1, min(g * 1.02, 1.62), min(g * .95, 2.6))[l]
+        M = Mesh(); m = min(cards[l], len(o)); g = (len(o) / m) ** .5 if l else 1; s = cs * (.92, min(g * .94, 1.3), min(g * .88, 2.2))[l]
         for j in range(m):
             i = o[j]; p = q[i]; out = unit((p - ctr[0]) / ctr[1]); a = rr[j]; d = unit(dr_[i] * .9 + out * sp.get('out', .65) + np.array([0, sp.get('up', .25), 0]) + (a[:3] - .5) * .9); N = unit(out * .55 + np.array([0, .8, 0]) + (a[3:6] - .5) * 1.5); T = T4[tiles[int(a[6] * len(tiles)) % len(tiles)]]; sz = s * (.8 + .42 * a[7]); fl = min(1, .35 + .65 * np.linalg.norm(p - ax(p[1] )[0]) / (H * .5) if False else .35 + .65 * np.hypot(p[0] - ax(p[1])[0], p[2] - ax(p[1])[1]) / Rc); base = p - d * sz * (.3, .42, .5)[l]
-            card(M, base, d, N, sz, sz, T, sp['leaf'], a[0], min(1, fl), a[5], (2, 1, 1)[l], sp.get('bend', .16) + .12 * a[1], ctr, sp.get('puff', .55))
-            if l == 0 and j < cards[0] * .62: card(M, base, unit(d + (a[2:5] - .5) * .5), np.cross(d, N) * (1 if a[2] > .5 else -1) + N * .25, sz * .95, sz, T4[tiles[int(a[1] * len(tiles)) % len(tiles)]], sp['leaf'], a[0], min(1, fl), a[4], 2, sp.get('bend', .16), ctr, sp.get('puff', .55))
+            card(M, base, d, N, sz, sz, T, sp['leaf'], a[0], min(1, fl), a[5], (2, 1, 1)[l], sp.get('bend', .16) + .12 * a[1], ctr, sp.get('puff', .8), vee=(.3, .34, .3)[l])
+            if l == 0 and j % 2: card(M, base, unit(d + (a[2:5] - .5) * .5), np.cross(d, N) * (1 if a[2] > .5 else -1) + N * .25, sz * .95, sz, T4[tiles[int(a[1] * len(tiles)) % len(tiles)]], sp['leaf'], a[0], min(1, fl), a[4], 1, sp.get('bend', .16), ctr, sp.get('puff', .8))
         if 'hang' in sp: hang(M, P, R, q, o, sp, r, l, H, ctr, Rc)
         LV.append(M.done())
     shade(W + LV, LV[0], H, sp.get('dark', 1.)); return dict(H=H, R=float(np.percentile(np.hypot(LV[0]['v'][:, 0], LV[0]['v'][:, 2]), 97)), tr=float(sp['r'] * H), lod=list(zip(W, LV)))
@@ -202,14 +204,14 @@ def palm(sp, seed, H):
         for j in range((15, 9, 5)[l]): q = rr.uniform(0, 1, 5); an = j * 2.4 + .7; d = np.array([np.cos(an), 0, np.sin(an)]); card(M, top - [0, .25, 0] + d * R[-1] * .8, unit(d * (.25 + .3 * q[0]) + [0, -1, 0]), d, .85, 2.1 + .5 * q[1], T2[1], sp['leaf'], q[2], .3, .5, (3, 2, 1)[l], -.05, ctr, .2, vee=.25)
         LV.append(M.done())
     shade(W + LV, LV[0], H, .7); return dict(H=H, R=3.0, tr=float(R[0]), lod=list(zip(W, LV)))
-def bush(sp, seed, H, cards=(95, 40, 16)):
+def bush(sp, seed, H, cards=(130, 70, 30)):
     r = np.random.default_rng(seed); Rc = sp['R'] * H; W0 = Mesh(); LV = []; ctr = (np.array([0, H * .22, 0]), np.array([Rc, H * .85, Rc])); q = []; f = sp.get('fill', .5)
     while len(q) < 900:
         d = r.normal(0, 1, 3); d[1] = abs(d[1]); d = unit(d); k = r.uniform(f, 1) ** .6 * (1 + .16 * np.sin(np.arctan2(d[2], d[0]) * 3 + seed) + .1 * np.sin(np.arctan2(d[2], d[0]) * 5 + seed * 2)); q.append(d * [Rc, H * .92, Rc] * k * .86)
     q = np.array(q); o = pick(q, 1., cards[0], r); rr = r.uniform(0, 1, (len(o), 8)); tiles = sp.get('tiles', (0, 1, 2)); cs = sp['card'] * sp.get('ck', .8)
     for j in range(7): a = j * 2.4 + r.uniform(0, 1); e = np.array([np.cos(a) * Rc * .62, H * r.uniform(.6, .85), np.sin(a) * Rc * .62]); m = e * [.42, .6, .42]; limb(W0, [[np.cos(a) * .04, -.12, np.sin(a) * .04], m, e], [.017 * H ** .5 + .004, .012 * H ** .5, .004], 4, sp['bark'], (.5, .5), r.uniform(), (0, .7))
     for l in range(3):
-        M = Mesh(); m = min(cards[l], len(o)); s = cs * (1, 1.42, 2.1)[l]
-        for j in range(m): p = q[o[j]]; a = rr[j]; out = unit(p - [0, H * .15, 0]); d = unit(out + [0, .45, 0] + (a[:3] - .5) * .9); N = unit(out * .7 + [0, .6, 0] + (a[3:6] - .5) * 1.5); sz = s * (.8 + .4 * a[7]); b = p - d * sz * .55; b[1] = max(b[1], -.05); card(M, b, d, N, sz, sz, T4[tiles[int(a[6] * len(tiles)) % len(tiles)]], sp['leaf'], a[0], .3 + .7 * min(1, p[1] / H), a[5], (2, 1, 1)[l], .14, ctr, .55)
+        M = Mesh(); m = min(cards[l], len(o)); s = cs * (.92, 1.18, 1.65)[l]
+        for j in range(m): p = q[o[j]]; a = rr[j]; out = unit(p - [0, H * .15, 0]); d = unit(out + [0, .45, 0] + (a[:3] - .5) * .9); N = unit(out * .7 + [0, .6, 0] + (a[3:6] - .5) * 1.5); sz = s * (.8 + .4 * a[7]); b = p - d * sz * .55; b[1] = max(b[1], -.05); card(M, b, d, N, sz, sz, T4[tiles[int(a[6] * len(tiles)) % len(tiles)]], sp['leaf'], a[0], .3 + .7 * min(1, p[1] / H), a[5], (2, 1, 1)[l], .14, ctr, .75, vee=.28)
         LV.append(M.done())
     W0 = W0.done(); shade([W0] + LV, LV[0], H, .8); return dict(H=H, R=Rc, tr=0., lod=[(W0, LV[0]), (None, LV[1]), (None, LV[2])])

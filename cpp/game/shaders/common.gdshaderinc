@@ -36,3 +36,5 @@ vec3 ambient(Amb a, vec3 n) {
 	if (a.l.a > 0.002) { vec3 w = a.l.xyz * 2.0 - 1.0; c += vec3(1.0, 0.50, 0.185) * a.l.a * a.l.a * 1.6 * max(0.0, 0.22 + 0.9 * dot(w, n)) * g_night * 1.7; }
 	return c;
 }
+// сколько неба над головой: сюда падают дождь и снег
+float open_up(Amb a) { return clamp(a.v.w * 0.5 + a.v.y - 0.5, 0.0, 1.0); }

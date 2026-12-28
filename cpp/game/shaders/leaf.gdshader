@@ -13,11 +13,12 @@ void vertex() {
 }
 void fragment() {
 	if (lost(vis, FRAGCOORD.xy)) discard; int l = int(iv.z + 0.5); vec2 uv = UV; float bare = iv.y * g_season.y; if (bare > card * 0.9 + 0.05 && l < 19) { vec2 q = UV * 2.0; uv = (q - floor(q)) * 0.5 + 0.5; }
-	vec4 a = texture(tex_a, vec3(uv, float(l))), b = texture(tex_b, vec3(uv, float(l))); ALPHA = a.a; ALPHA_SCISSOR_THRESHOLD = 0.36; ALPHA_ANTIALIASING_EDGE = 0.18; ALPHA_TEXTURE_COORDINATE = uv * vec2(1024.0);
+	float tree = step(float(l), 17.5), bi = -0.7 * tree; vec4 a = texture(tex_a, vec3(uv, float(l)), bi), b = texture(tex_b, vec3(uv, float(l)), bi); vec3 fn = normalize(cross(dFdx(wp), dFdy(wp)) + vec3(1e-7)); float edge = mix(1.0, smoothstep(0.05, 0.24, abs(dot(fn, normalize(wp - g_eye)))), tree); // карточка ребром к глазу — не видна
+	ALPHA = a.a * edge; ALPHA_SCISSOR_THRESHOLD = 0.36; ALPHA_ANTIALIASING_EDGE = 0.18; ALPHA_TEXTURE_COORDINATE = uv * vec2(1024.0);
 	vec3 N = normalize(wn), T = normalize(wt - N * dot(wt, N)), B = cross(N, T); vec3 n = normalize(N * 0.75 + T * (b.x * 2.0 - 1.0) * 0.8 + B * (b.y * 2.0 - 1.0) * 0.8);
-	float lf = b.w, r = iv.x; vec3 c = a.rgb; float lum = dot(c, vec3(0.3, 0.6, 0.1)); c *= mix(vec3(1.0), mix(vec3(0.82, 0.92, 0.86), vec3(1.16, 1.06, 0.86), r), lf); c *= 0.9 + 0.2 * card;
+	float lf = b.w, r = iv.x; vec3 c = a.rgb; float lum = dot(c, vec3(0.3, 0.6, 0.1)); c *= mix(vec3(1.0), mix(vec3(0.82, 0.92, 0.86), vec3(1.16, 1.06, 0.86), r), lf); c *= 0.8 + 0.4 * card;
 	float au = iv.y * smoothstep(0.0, 0.55, g_season.x * 1.5 - fract(r * 3.7 + card * 0.35) * 0.5); vec3 f = FALL[l] * mix(vec3(1.0), vec3(1.15, 0.72, 0.6), fract(r * 7.1)) * (0.45 + lum * 6.0); c = mix(c, f, au * lf);
 	if (l == 7) c = mix(c, vec3(0.86, 0.66, 0.68) * (0.55 + lum * 3.0), g_season.z * step(0.35, fract(card * 5.3 + lum * 9.0)) * lf);
 	float sn = g_snow * smoothstep(0.1, 0.7, N.y + 0.25) * (0.35 + 0.65 * b.z) * mix(1.0, 0.75, iv.y); c = mix(c, vec3(0.82, 0.86, 0.92), sn * 0.85);
-	ALBEDO = c; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); float ao = COLOR.r * mix(1.0, b.z, 0.85); AO = ao; AO_LIGHT_AFFECT = 0.45; ROUGHNESS = mix(0.9, 0.66, lf); SPECULAR = 0.13; IRRADIANCE = vec4(am * (0.75 + 0.5 * dot(n, N) * 0.5), 1.0); BACKLIGHT = c * vec3(1.05, 1.15, 0.55) * lf * 0.55 * (1.0 - sn) * (0.35 + 0.65 * COLOR.r);
+	ALBEDO = c; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); float ao = mix(0.3, 1.0, COLOR.r) * mix(1.0, b.z, 0.7); AO = ao; AO_LIGHT_AFFECT = 0.3; ROUGHNESS = mix(0.9, 0.66, lf); SPECULAR = 0.13; IRRADIANCE = vec4(am * (0.8 + 0.25 * dot(n, N)) + g_bounce * vec3(0.9, 1.0, 0.6) * 0.5 * (0.35 + 0.65 * COLOR.r), 1.0); BACKLIGHT = c * vec3(1.05, 1.15, 0.55) * lf * 0.8 * (1.0 - sn) * (0.4 + 0.6 * COLOR.r);
 }

@@ -20,12 +20,17 @@ public:
 	void update(double ex, double ez, Jobs &jobs);
 	bool ready() const { for (const Level &l : lev) if (l.busy || l.dirty) return false; return true; }
 	/** R — булыжник, G — утоптано, B — плиты, A — пашня; 0…1. Рядом с игроком — по самой подробной карте. */
-	void sample(double x, double z, float o[4]) const;
+	void sample(double x, double z, float o[4]) const { snap().sample(x, z, o); }
+	/** Снимок карт для чужих потоков. */
+	struct Snap { struct S { double x0, z0; std::shared_ptr<const std::vector<uint8_t>> a; } l[L]; void sample(double x, double z, float o[4]) const; };
+	Snap snap() const { Snap s; for (int k = 0; k < L; k++) s.l[k] = { lev[k].x0, lev[k].z0, lev[k].a }; return s; }
 	/** Расстояние до края ближайшей дороги (отрицательное — на дороге). */
 	float road_edge(double x, double z, float far = 60) const;
 	const Field *field_at(double x, double z) const;
+	/** Поля, задевающие прямоугольник. */
+	std::vector<const Field *> fields_in(double x0, double z0, double x1, double z1) const;
 private:
-	struct Level { bool busy = false, dirty = true; double cx = 1e18, cz = 1e18, x0 = 0, z0 = 0; std::vector<uint8_t> a; } lev[L];
+	struct Level { bool busy = false, dirty = true; double cx = 1e18, cz = 1e18, x0 = 0, z0 = 0; std::shared_ptr<const std::vector<uint8_t>> a; } lev[L];
 	struct Area { int id; double ox, oz; std::shared_ptr<TownData> d; };
 	std::vector<Area> areas; std::unordered_map<int64_t, std::vector<std::pair<int, int>>> segs; std::unordered_map<int64_t, std::vector<int>> fgrid;
 	static int64_t key(int i, int j) { return (int64_t(i) << 32) ^ uint32_t(j); }

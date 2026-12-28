@@ -1,0 +1,4 @@
+// Климат: тепло, влага и доли пяти стран на сетке 72 м → climate.bin. node --import ./tools/bake/three.mjs tools/bake/climate.mjs <папка>
+import { writeFileSync } from 'node:fs'; import { Out, zst } from './pack.mjs'; const { Geo } = await import('../../src/world/geo.js');
+const geo = new Geo(process.argv[3] || 'Аренбург'), N = 257, W = 18432, o = {}, out = new Out(N * N * 8); out.u32(0x314c4350).u32(N).f32(W / (N - 1)); const A = new Uint8Array(N * N * 7), q = (x) => Math.round(255 * Math.min(1, Math.max(0, x)));
+for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i / (N - 1) - 0.5) * W, z = (j / (N - 1) - 0.5) * W; geo.climate(x, z, o); const v = [q(o.temp), q(o.moist), ...Array.from(o.w, q)]; for (let c = 0; c < 7; c++) A[c * N * N + j * N + i] = v[c]; } out.raw(A); const z = zst(out.done(), 19); writeFileSync(process.argv[2] + '/climate.bin', z); console.log('климат', z.length, 'байт');

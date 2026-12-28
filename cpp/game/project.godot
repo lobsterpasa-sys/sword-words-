@@ -50,3 +50,7 @@ g_wind={
 "type": "vec3",
 "value": Vector3(0.8, 0.6, 0.4)
 }
+g_season={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

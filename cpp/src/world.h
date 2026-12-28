@@ -1,4 +1,6 @@
 #pragma once
+#include "flora.h"
+#include "grass.h"
 #include "land.h"
 #include "paint.h"
 #include "town.h"
@@ -19,12 +21,17 @@ public:
 	Land land;
 	Towns towns;
 	Paint paint;
+	Climate clim;
+	Flora flora;
+	Grass grass;
+	Camera3D *cam = nullptr;
 	double ox = 0, oz = 0; // где в мире находится начало координат сцены
 	float hour = 10.f;
+	bool gi = false; // медленный честный свет от движка
 	void setup(const String &data);
 	/** Перенести начало координат сцены поближе к игроку. */
 	void rebase(double x, double z);
-	bool ready() { return land.ready() && towns.ready() && paint.ready(); }
+	bool ready() { return land.ready() && towns.ready() && paint.ready() && flora.ready() && grass.ready(); }
 	int realm = -1; // чья земля под ногами
 	void set_hour(float h);
 	void update(const Vector3 &eye, double dt);

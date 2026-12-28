@@ -45,11 +45,14 @@ void Paint::update(double ex, double ez, Jobs &jobs) {
 	for (int k = 0; k < L; k++) {
 		Level &l = lev[k]; const float px = 0.25f * float(1 << (2 * k)), size = px * N; if (l.busy) continue; if (!l.dirty && std::max(std::fabs(ex - l.cx), std::fabs(ez - l.cz)) < size * 0.12f) continue;
 		l.busy = true; l.dirty = false; const double snap = px * 16, x0 = std::floor(ex / snap) * snap - size / 2, z0 = std::floor(ez / snap) * snap - size / 2; l.cx = ex; l.cz = ez; auto a = std::make_shared<std::vector<uint8_t>>(); auto im = std::make_shared<Ref<Image>>(); const auto near = areas;
-		jobs.add([this, k, x0, z0, near, a, im] { draw(k, x0, z0, near, *a); PackedByteArray b; b.resize(a->size()); memcpy(b.ptrw(), a->data(), a->size()); *im = Image::create_from_data(N, N, false, Image::FORMAT_RGBA8, b); (*im)->generate_mipmaps(); }, [this, k, x0, z0, a, im, size] { Level &l = lev[k]; l.busy = false; l.x0 = x0; l.z0 = z0; l.a.swap(*a); if (on_level) on_level(k, *im, x0, z0, size); }, -500.f + k);
+		jobs.add([this, k, x0, z0, near, a, im] { draw(k, x0, z0, near, *a); PackedByteArray b; b.resize(a->size()); memcpy(b.ptrw(), a->data(), a->size()); *im = Image::create_from_data(N, N, false, Image::FORMAT_RGBA8, b); (*im)->generate_mipmaps(); }, [this, k, x0, z0, a, im, size] { Level &l = lev[k]; l.busy = false; l.x0 = x0; l.z0 = z0; l.a = a; if (on_level) on_level(k, *im, x0, z0, size); }, -500.f + k);
 	}
 }
-void Paint::sample(double x, double z, float o[4]) const {
-	o[0] = o[1] = o[2] = o[3] = 0; for (int k = 0; k < L; k++) { const Level &l = lev[k]; if (l.a.empty()) continue; const double px = 0.25 * double(1 << (2 * k)); const int i = int(std::floor((x - l.x0) / px)), j = int(std::floor((z - l.z0) / px)); if (i < 0 || j < 0 || i >= N || j >= N) continue; const uint8_t *q = &l.a[(size_t(j) * N + i) * 4]; for (int c = 0; c < 4; c++) o[c] = q[c] / 255.f; return; }
+void Paint::Snap::sample(double x, double z, float o[4]) const {
+	o[0] = o[1] = o[2] = o[3] = 0; for (int k = 0; k < L; k++) { if (!l[k].a) continue; const double px = 0.25 * double(1 << (2 * k)); const int i = int(std::floor((x - l[k].x0) / px)), j = int(std::floor((z - l[k].z0) / px)); if (i < 0 || j < 0 || i >= N || j >= N) continue; const uint8_t *q = l[k].a->data() + (size_t(j) * N + i) * 4; for (int c = 0; c < 4; c++) o[c] = q[c] / 255.f; return; }
+}
+std::vector<const Field *> Paint::fields_in(double x0, double z0, double x1, double z1) const {
+	std::vector<const Field *> o; for (int j = int(std::floor(z0 / CELL)); j <= int(std::floor(z1 / CELL)); j++) for (int i = int(std::floor(x0 / CELL)); i <= int(std::floor(x1 / CELL)); i++) { auto it = fgrid.find(key(i, j)); if (it == fgrid.end()) continue; for (int k : it->second) { const Field *f = &fields[k]; float a, b, c, d; f->r.bounds(a, b, c, d); if (c < x0 || a > x1 || d < z0 || b > z1 || std::find(o.begin(), o.end(), f) != o.end()) continue; o.push_back(f); } } return o;
 }
 
 } // namespace five

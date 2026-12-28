@@ -1,4 +1,4 @@
-// «Фотоаппарат» для растений: снимает модель без перспективы на прозрачную карточку — цвет, прозрачность, нормали, затенение.
+// «Фотоаппарат» для растений: снимает модель без перспективы на прозрачную карточку — цвет, прозрачность, нормали, затенение, доля листа.
 // g++ -O3 -march=native -fopenmp cards.cpp -o cards ; ./cards <модель.raw> <виды.txt> <папка>
 // модель: u32 'CRD1', u32 картинок, {u32 w,h; rgba8; rgba8 нормали (xy) , шероховатость, просвет}, u32 треугольников, {f32 p[9], n[9], uv[6], u32 mat, f32 t[4]×3}
 // вид (строка): имя cx cy cz  rx ry rz  ux uy uz  полуширина полувысота глубина  w h ss [вырез: ax ay az bx by bz r — оставить только то, что ближе r к отрезку]
@@ -37,7 +37,7 @@ int main(int c, char **v) {
 		std::vector<uint8_t> O(size_t(w) * h * 8); const float mpp = 2 * hw / w; for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
 			float r = 0, g = 0, bb = 0, ro = 0, tr = 0; V N{ 0, 0, 0 }; int q = 0; for (int j = 0; j < ss; j++) for (int i = 0; i < ss; i++) { const Px &p = Z[size_t(y * ss + j) * W + x * ss + i]; if (p.z < -1e29f) continue; r += p.r; g += p.g; bb += p.b; N = N + p.n; ro += p.ro; tr += p.tr; q++; }
 			uint8_t *o = &O[(size_t(y) * w + x) * 8]; if (!q) continue; float occ = 0; int m = 0; const float z0 = dz[size_t(y) * w + x]; for (int k2 = 0; k2 < 28; k2++) { const float an = k2 * 2.39996f, d = (1 + k2) * 0.9f * std::max(1.f, 0.05f * hw / mpp / 14.f); const int X2 = x + int(std::cos(an) * d), Y2 = y + int(std::sin(an) * d); if (X2 < 0 || Y2 < 0 || X2 >= w || Y2 >= h) continue; m++; const float z1 = dz[size_t(Y2) * w + X2]; if (z1 < -1e29f) continue; const float dd = z1 - z0, run = d * mpp; if (dd > 0) occ += dd / std::sqrt(dd * dd + run * run) * std::exp(-dd * 2.f / hw); }
-			const float ao = std::max(0.25f, 1.f - 1.35f * occ / std::max(1, m)), iq = 1.f / q; N = N.norm(); o[0] = enc(r * iq); o[1] = enc(g * iq); o[2] = enc(bb * iq); o[3] = uint8_t(255.f * q / (ss * ss) + 0.5f); o[4] = uint8_t((N.x * 0.5f + 0.5f) * 255 + 0.5f); o[5] = uint8_t((N.y * 0.5f + 0.5f) * 255 + 0.5f); o[6] = uint8_t(ao * 255 + 0.5f); o[7] = uint8_t(ro * iq * 255 + 0.5f);
+			const float ao = std::max(0.25f, 1.f - 1.35f * occ / std::max(1, m)), iq = 1.f / q; N = N.norm(); o[0] = enc(r * iq); o[1] = enc(g * iq); o[2] = enc(bb * iq); o[3] = uint8_t(255.f * q / (ss * ss) + 0.5f); o[4] = uint8_t((N.x * 0.5f + 0.5f) * 255 + 0.5f); o[5] = uint8_t((N.y * 0.5f + 0.5f) * 255 + 0.5f); o[6] = uint8_t(ao * 255 + 0.5f); o[7] = uint8_t(tr * iq * 255 + 0.5f);
 		}
 		std::ofstream of(std::string(v[3]) + "/" + name + ".raw", std::ios::binary); uint32_t hd[2] = { uint32_t(w), uint32_t(h) }; of.write((char *)hd, 8); of.write((char *)O.data(), O.size());
 	}

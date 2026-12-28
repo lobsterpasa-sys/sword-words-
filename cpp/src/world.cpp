@@ -22,12 +22,14 @@ void World::setup(const String &d) {
 	{ const PackedByteArray raw = load_packed(data + S("/parts.bin")); if (!raw.is_empty()) { In in(raw); in.u32(); const uint32_t n = in.u32(); for (uint32_t i = 0; i < n && i < 3; i++) { Surf s; read_surf(in, s); looks.leaf[i].instantiate(); add_surface(looks.leaf[i], s, door); } } }
 	{ Ref<FontFile> f[2]; TypedArray<Font> more; for (int i = 0; i < 2; i++) { f[i].instantiate(); f[i]->set_data(FileAccess::get_file_as_bytes(S(i ? "res://fonts/alegreya-latin-400-normal.woff2" : "res://fonts/alegreya-cyrillic-400-normal.woff2"))); f[i]->set_generate_mipmaps(true); } more.push_back(f[1]); f[0]->set_fallbacks(more); looks.font = f[0]; }
 	towns.open(data, this, &jobs, looks); { const Dictionary w = JSON::parse_string(FileAccess::get_file_as_string(data + S("/world.json"))); paint.load(w); }
-	towns.on_town = [this](Town &t, bool on) { if (on) { paint.add(t.id, t.x, t.z, t.d); if (t.id >= 10000 && !t.d->ground.is_empty()) land.set_param("ground_col", t.d->ground); } else paint.remove(t.id); };
+	clim.load(data + S("/climate.bin")); flora.open(data, this, &jobs, &land, &paint, &clim, towns, [this](const char *n) { return shader(n); });
+	{ Ref<ShaderMaterial> m; m.instantiate(); m->set_shader(shader("grass")); if (flora.leaf.is_valid()) { m->set_shader_parameter("tex_a", flora.leaf->get_shader_parameter("tex_a")); m->set_shader_parameter("tex_b", flora.leaf->get_shader_parameter("tex_b")); } grass.setup(this, &jobs, &land, &paint, &clim, m); }
+	towns.on_town = [this](Town &t, bool on) { flora.town(t, on); grass.town(t, on); if (on) { paint.add(t.id, t.x, t.z, t.d); if (t.id >= 10000 && !t.d->ground.is_empty()) land.set_param("ground_col", t.d->ground); } else paint.remove(t.id); };
 	paint.on_level = [this](int k, const Ref<Image> &im, double x0, double z0, float size) { static const char *T[3] = { "paint0", "paint1", "paint2" }, *R[3] = { "prect0", "prect1", "prect2" }; land.set_param(T[k], ImageTexture::create_from_image(im)); land.set_param(R[k], Vector3(float(x0), float(z0), 1.f / size)); };
 
 	env.instantiate(); Ref<Sky> sky; sky.instantiate(); Ref<ShaderMaterial> sm; sm.instantiate(); sm->set_shader(shader("sky")); sky->set_material(sm); sky->set_radiance_size(Sky::RADIANCE_SIZE_256); sky->set_process_mode(Sky::PROCESS_MODE_REALTIME);
 	env->set_background(Environment::BG_SKY); env->set_sky(sky); env->set_ambient_source(Environment::AMBIENT_SOURCE_SKY); env->set_tonemapper(Environment::TONE_MAPPER_AGX);
-	env->set_sdfgi_enabled(true); env->set_sdfgi_use_occlusion(true); env->set_sdfgi_read_sky_light(true); env->set_sdfgi_cascades(5); env->set_sdfgi_min_cell_size(0.25f); env->set_sdfgi_bounce_feedback(0.45f); env->set_sdfgi_energy(1.35f);
+	env->set_sdfgi_enabled(gi); env->set_sdfgi_use_occlusion(true); env->set_sdfgi_read_sky_light(true); env->set_sdfgi_cascades(5); env->set_sdfgi_min_cell_size(0.25f); env->set_sdfgi_bounce_feedback(0.45f); env->set_sdfgi_energy(1.35f);
 	env->set_ssao_enabled(true); env->set_ssao_radius(1.2f); env->set_ssao_intensity(2.2f); env->set_glow_enabled(true); env->set_glow_intensity(0.35f); env->set_glow_bloom(0.02f);
 	env->set_fog_enabled(true); env->set_fog_density(0.00012f); env->set_fog_aerial_perspective(0.85f); env->set_fog_sky_affect(0.f); env->set_fog_sun_scatter(0.12f);
 	auto *we = memnew(WorldEnvironment); we->set_environment(env); add_child(we);
@@ -45,7 +47,7 @@ void World::set_hour(float h) {
 void World::rebase(double x, double z) { ox = std::round(x / 1024) * 1024; oz = std::round(z / 1024) * 1024; RenderingServer::get_singleton()->global_shader_parameter_set("g_origin", Vector2(float(ox), float(oz))); }
 
 void World::update(const Vector3 &eye, double dt) {
-	RenderingServer::get_singleton()->global_shader_parameter_set("g_eye", eye); jobs.pump(3.0); const double x = eye.x + ox, z = eye.z + oz; towns.update(x, eye.y - 1.6, z, ox, oz, float(dt)); paint.update(x, z, jobs); land.update(x, z, ox, oz);
+	RenderingServer::get_singleton()->global_shader_parameter_set("g_eye", eye); jobs.pump(3.0); const double x = eye.x + ox, z = eye.z + oz; towns.update(x, eye.y - 1.6, z, ox, oz, float(dt)); paint.update(x, z, jobs); land.update(x, z, ox, oz); flora.update(x, eye.y, z, ox, oz, cam); grass.update(x, z, ox, oz);
 }
 
 } // namespace five

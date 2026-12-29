@@ -3,6 +3,7 @@ import { Chat } from './chat.js';
 import { Deeds } from './deeds.js';
 import { Window } from './window.js';
 import { Journal } from './journal.js';
+import { HOME, hoard } from './wilds.js';
 import { Minds, cleanMinds } from '../talk/mind.js';
 import { Talk } from '../talk/engine.js';
 import { Law, worksIn } from '../game/law.js';
@@ -23,7 +24,7 @@ import { RNG, hash01, hashStr } from '../core/rng.js';
 
 export const HEAD = 32, STEP = 8, D1 = 1440;
 export const ACTS = ['stand', 'sit', 'shop', 'vend', 'draw', 'talk', 'fish', 'hoe', 'preach', 'listen', 'guard', 'wash', 'spar', 'aim', 'forge', 'sweep', 'craft', 'act', 'write', 'read', 'sleep', 'drink', 'throne', 'pray', 'mine', 'play', 'patrol', 'haul', 'basket', 'walk'];
-const WEEK = 7, r2 = (v) => Math.round(v * 100) / 100;
+const WEEK = 7, AGES = 14, r2 = (v) => Math.round(v * 100) / 100;
 
 // ---------- то, чем человек живёт прямо сейчас: каждое изменение уходит телу ----------
 const PERSON = {}, touched = new Set();
@@ -67,7 +68,7 @@ export class World {
     this.law = new Court(this); this.deeds = new Deeds(this); this.win = new Window(this); this.ui.chat = new Chat(this); this.journal = new Journal(this); this.fresh();
   }
   /** Чистая жизнь: всё, что копится у героя. */
-  fresh() { this.bag.start(); this.needs.reset(); this.ui.chat.reset(); this.deeds.L.length = 0; this.rent = null; this.she = undefined; this.name = ''; this.lands = {}; this.mets = {}; this.found = {}; this.books = {}; this.way = null; this.stats = { dist: 0, time: 0, doors: 0, pets: 0, cat: false, lamps: [] }; this.dirtySince = 0; this.wasFree = null; this.hour = undefined; this.lastArea = undefined; this.hints.done = {}; this.law.load(null); this.ver = -1; this.nv = ''; this.dv = ''; this.last = -1; }
+  fresh() { this.bag.start(); this.needs.reset(); this.ui.chat.reset(); this.deeds.L.length = 0; this.rent = null; this.she = undefined; this.name = ''; this.lands = {}; this.mets = {}; this.found = {}; this.books = {}; this.wild = {}; this.leads = {}; this.way = null; this.stats = { dist: 0, time: 0, doors: 0, pets: 0, cat: false, lamps: [] }; this.dirtySince = 0; this.wasFree = null; this.hour = undefined; this.lastArea = undefined; this.hints.done = {}; this.law.load(null); this.ver = -1; this.nv = ''; this.dv = ''; this.last = -1; }
   get waypoint() { return this.way; }
   set waypoint(w) { this.way = w ? { x: w.x, z: w.z, name: w.name, at: this.at } : null; this.out.push(w ? ['mark', r2(w.x), r2(w.z), w.name] : ['mark']); }
   get trade() { return this.now?.trade; } get tasks() { return this.now?.tasks; } get minds() { return this.now?.minds; } get talk() { return this.now?.talk; } get boxes() { return this.now?.boxes; } get drops() { return this.now?.drops; }
@@ -218,21 +219,33 @@ export class World {
   boxData(n) { const o = {}, S = n.boxes.saved; for (const id in S) if (this.clock.day - S[id].d < WEEK || S[id].s.some((q) => q)) o[id] = S[id]; return o; }
   /** Герой открыл крышку. a: { room, n, k, y } */
   box(a) {
-    const o = a.room >= 0 ? this.city.rooms.byN[a.room] : null; if (!o || this.win.on || this.busy) return null; const L = this.boxList(o, a.n, a.k, a.y - (o.y0 + 0.4) > 2.4), own = this.mineBox(o, a.n), w = own ? null : this.law.witness(8, o), WATCH = ['Э-э, это моё! Отойди от чужого добра.', 'Что тебе там понадобилось?', 'Я всё вижу. Закрой, пожалуйста.', 'Чужое не трогай, хорошо?', 'Потерял что-нибудь? Тогда не ищи у нас.']; this.hints.did('box'); this.chest = { o, a, L, own, by: w };
+    if (a.w) return this.boxWild(a); const o = a.room >= 0 ? this.city.rooms.byN[a.room] : null; if (!o || this.win.on || this.busy) return null; const L = this.boxList(o, a.n, a.k, a.y - (o.y0 + 0.4) > 2.4), own = this.mineBox(o, a.n), w = own ? null : this.law.witness(8, o), WATCH = ['Э-э, это моё! Отойди от чужого добра.', 'Что тебе там понадобилось?', 'Я всё вижу. Закрой, пожалуйста.', 'Чужое не трогай, хорошо?', 'Потерял что-нибудь? Тогда не ищи у нас.']; this.hints.did('box'); this.chest = { o, a, L, own, by: w };
     if (w) { this.say(w, WATCH[(w.key + (this.peeks = (this.peeks | 0) + 1)) % WATCH.length], 3.5); w.talkT = Math.max(w.talkT || 0, 4); this.minds.event(w, 'peek', { o }); } return L.filter(Boolean).map((s) => [s.id, s.c || 0]);
   }
   /** Крышка откинута — показать вещи. */
   boxShow() {
-    const C = this.chest; if (!C) return; const { o, a, L, own, by } = C, key = this.law.key(o), NAME = { chest: 'Чужой сундук', wardrobe: 'Чужой шкаф', cupboard: 'Чужой буфет', crate: 'Чужой ящик', barrel: 'Чужая бочка', sack: 'Чужой мешок' }, CRY = ['Вор! Держите вора!', 'Ах ты… Стража! Меня грабят!', 'Положи на место! Стража!', 'Люди добрые, посреди дня обирают!'], alien = (s) => !own && !s.m; let hot = false; const T = (o.b || [])[a.n], title = Array.isArray(T) ? T[1] : own ? 'Сундук для постояльцев' : NAME[a.k] || 'Сундук';
+    const C = this.chest; if (!C) return; if (C.wild) { this.showWild(C); return; } const { o, a, L, own, by } = C, key = this.law.key(o), NAME = { chest: 'Чужой сундук', wardrobe: 'Чужой шкаф', cupboard: 'Чужой буфет', crate: 'Чужой ящик', barrel: 'Чужая бочка', sack: 'Чужой мешок' }, CRY = ['Вор! Держите вора!', 'Ах ты… Стража! Меня грабят!', 'Положи на место! Стража!', 'Люди добрые, посреди дня обирают!'], alien = (s) => !own && !s.m; let hot = false; const T = (o.b || [])[a.n], title = Array.isArray(T) ? T[1] : own ? 'Сундук для постояльцев' : NAME[a.k] || 'Сундук';
     this.win.open({ box: { title, name: 'Внутри', who: o.house?.title || o.title || '', L, hint: L.some(Boolean) ? 'Нажмите на вещь или тяните её' : 'Здесь пусто', note: own ? 'Комната для гостей. Хозяин присмотрит за вашими вещами.' : by ? `${by.met ? by.name : this.people.title(by)} видит вас. Возьмёте чужое — позовёт стражу.` : 'Никто не видит. Но пропажу хозяева заметят.', bad: !!by, verb: (s) => (alien(s) ? 'Украсть' : 'Взять'),
       take: (s) => { const q = { ...s }; if (q.m) delete q.m; else if (!own && q.id !== 'coins') q.w = key; return q; }, enter: (s) => { const q = { ...s }; if (own) return q; if (q.w === key) delete q.w; else q.m = 1; return q; }, took: (s, n) => { if (!alien(s)) return; this.law.theft(o, s, n, by); if (by) hot = true; }, gave: (s, n) => { if (!own && s.w === key) this.law.returned(o, s, n); }, stop: () => hot, changed: () => { this.boxes.saved[this.boxId(o, a.n)] = { d: this.clock.day, s: L }; },
       onClose: () => { this.chest = null; this.out.push(['lid', 0]); if (hot) { this.say(by, CRY[(by.key + L.length) % CRY.length], 4); by.talkT = 5; this.law.alarm(o, 22, by, true); } this.dirtySince += 5; } } });
   }
 
+  /** Сундук вдали от столиц. Записка в нём может вести к соседнему месту: там тогда лежит кое-что получше. */
+  boxWild(a) {
+    if (this.win.on || this.busy) return null; const W = a.w, S = this.wild, id = `${W.id}:${a.room}:${a.n}`, day = this.clock.day, s = S[id]; let L; if (s && day - s.d < AGES) L = s.s; else {
+      delete S[id]; const used = new Set(Object.keys(S).map((k) => +k.split(':')[0])), lead = a.k === 'chest' && !!this.leads[W.id]; W.near = (W.near || []).filter((q) => !used.has(q.i)); L = hoard(a.k, W, new RNG(`${this.geo.seedStr}|глушь|${id}|${Math.floor((day + hashStr(id) % AGES) / AGES)}`), lead); const to = L.find((q) => q?.to); if (lead) delete this.leads[W.id]; if (to) { this.leads[to.to] = 1; delete to.to; } if (lead || to) S[id] = { d: day, s: L };
+    } this.hints.did('box'); this.chest = { wild: id, W, a, L }; return L.filter(Boolean).map((s) => [s.id, s.c || 0]);
+  }
+  showWild({ wild: id, W, a, L }) {
+    const home = HOME[W.kind] !== undefined, key = 'w' + W.id, alien = (s) => home && !s.m, NAME = { chest: ['Старый сундук', 'Чужой сундук'], wardrobe: ['Старый шкаф', 'Чужой шкаф'], cupboard: ['Буфет', 'Чужой буфет'], crate: ['Ящик', 'Чужой ящик'], barrel: ['Бочка', 'Чужая бочка'], sack: ['Мешок', 'Чужой мешок'] };
+    this.win.open({ box: { title: (NAME[a.k] || NAME.chest)[home ? 1 : 0], name: 'Внутри', who: W.name || '', L, hint: L.some(Boolean) ? 'Нажмите на вещь или тяните её' : 'Здесь пусто', note: home ? 'Хозяев не видно. Но добро чужое, и честный лавочник его не купит.' : 'Хозяина давно нет. Что нашлось, то ваше.', bad: false, verb: (s) => (alien(s) ? 'Украсть' : 'Взять'),
+      take: (s) => { const q = { ...s }; if (q.m) delete q.m; else if (home && q.id !== 'coins') q.w = key; return q; }, enter: (s) => { const q = { ...s }; if (q.w === key) delete q.w; else q.m = 1; return q; }, changed: () => { this.wild[id] = { d: this.clock.day, s: L }; }, onClose: () => { this.chest = null; this.out.push(['lid', 0]); this.dirtySince += 5; } } });
+  }
+
   // ---------- сохранение: тот же вид, что в старой игре ----------
-  pack() { this.keep(); return { v: 1, game: 'pyat-koron', realm: this.realm.i, seed: this.geo.seedStr, name: this.name, day: this.clock.day, min: r2(this.clock.min), found: this.found, books: Object.values(this.books), mets: this.mets, hints: this.hints.done, stats: this.stats, law: this.law.data(), bag: this.bag.data(), needs: this.needs.data(), lands: this.lands, ...(this.she === undefined ? {} : { she: !!this.she }), rent: this.rent, wp: this.way }; }
+  pack() { this.keep(); return { v: 1, game: 'pyat-koron', realm: this.realm.i, seed: this.geo.seedStr, name: this.name, day: this.clock.day, min: r2(this.clock.min), found: this.found, books: Object.values(this.books), mets: this.mets, hints: this.hints.done, stats: this.stats, law: this.law.data(), bag: this.bag.data(), needs: this.needs.data(), lands: this.lands, ...(this.she === undefined ? {} : { she: !!this.she }), rent: this.rent, wp: this.way, wild: Object.fromEntries(Object.entries(this.wild).filter(([, q]) => this.clock.day - q.d < AGES || q.s.some((k) => k?.m))), leads: this.leads }; }
   load(d) {
-    this.fresh(); if (!d || typeof d !== 'object') return; this.name = String(d.name || '').slice(0, 24); if (d.she !== undefined) this.she = !!d.she; this.rent = d.rent || null; this.found = { ...d.found }; this.books = Object.fromEntries((Array.isArray(d.books) ? d.books : []).filter((b) => b?.t).map((b) => [b.t, { t: String(b.t), b: String(b.b || '') }])); this.stats = { ...this.stats, ...d.stats }; this.mets = { ...d.mets }; if (d.bag) this.bag.load(d.bag); this.needs.load(d.needs); this.lands = {}; for (const k in d.lands || {}) { const l = d.lands[k] || {}; this.lands[k] = { ...l, minds: cleanMinds(l.minds), tasks: cleanTasks(l.tasks), shops: cleanShops(l.shops) }; } this.law.load(d.law); this.hints.done = { ...d.hints }; this.way = d.wp || null; if (this.now) { const id = this.at; this.now = null; this.at = -1; this.enter(id); }
+    this.fresh(); if (!d || typeof d !== 'object') return; this.name = String(d.name || '').slice(0, 24); if (d.she !== undefined) this.she = !!d.she; this.rent = d.rent || null; this.found = { ...d.found }; this.books = Object.fromEntries((Array.isArray(d.books) ? d.books : []).filter((b) => b?.t).map((b) => [b.t, { t: String(b.t), b: String(b.b || '') }])); this.stats = { ...this.stats, ...d.stats }; this.mets = { ...d.mets }; if (d.bag) this.bag.load(d.bag); this.needs.load(d.needs); for (const id of Object.keys(d.wild || {}).slice(0, 900)) { const q = d.wild[id]; if (/^\d+:-?\d+:\d+$/.test(id) && Array.isArray(q?.s)) this.wild[id] = { d: Math.max(0, Math.floor(+q.d) || 0), s: q.s.slice(0, 16).map((k) => { const c = cleanStack(k); if (c && k.m) c.m = 1; return c; }) }; } for (const k of Object.keys(d.leads || {})) if (/^\d+$/.test(k)) this.leads[k] = 1; this.lands = {}; for (const k in d.lands || {}) { const l = d.lands[k] || {}; this.lands[k] = { ...l, minds: cleanMinds(l.minds), tasks: cleanTasks(l.tasks), shops: cleanShops(l.shops) }; } this.law.load(d.law); this.hints.done = { ...d.hints }; this.way = d.wp || null; if (this.now) { const id = this.at; this.now = null; this.at = -1; this.enter(id); }
   }
 
   /** Всё, что накопилось для тела: поручения, полоски, вещи на поясе. */

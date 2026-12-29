@@ -30,7 +30,7 @@ void fragment() {
 	base = mix(vec3(dot(base, vec3(0.2126, 0.7152, 0.0722))), base, 0.84); // краски прошлых веков не бывают кричащими
 	if (l == 8) { float w = fbm(vec2(UV.x * 3.1 + wp.y * 0.4, UV.y * 0.55)); t = pow(t, vec3(1.7)) * mix(0.72, 1.16, w); base = mix(vec3(dot(base, vec3(0.3, 0.6, 0.1))), base, 0.62) * mix(vec3(0.50, 0.48, 0.46), vec3(0.72, 0.66, 0.58), smoothstep(0.35, 0.7, w)); } // старая солома сереет и темнеет полосами
 	if (l == 6 || l == 7 || l == 19) { vec2 q = floor(vec2(UV.x, UV.y) * f.x * vec2(8.0, 6.0)); t *= 0.86 + 0.28 * hash12(q); }
-	ro = b.z * f.y; met = f.z; vec2 nq = b.xy * 2.0 - 1.0; NORMAL = normalize(TANGENT * nq.x + BINORMAL * nq.y + NORMAL * sqrt(max(0.08, 1.0 - dot(nq, nq))));
+	ro = b.z * f.y; met = f.z; vec2 nq = b.xy * 2.0 - 1.0; if (met > 0.5) { float s = smoothstep(0.3, 0.8, gloss); t = mix(t, vec3(mix(dot(t, vec3(0.3, 0.6, 0.1)), 1.0, 0.55)), s); nq *= 1.0 - 0.6 * s; } /* начищенный металл гладкий, без пятен */ NORMAL = normalize(TANGENT * nq.x + BINORMAL * nq.y + NORMAL * sqrt(max(0.08, 1.0 - dot(nq, nq))));
 	}
 	// крупные пятна: стена не бывает одного тона
 	vec3 alb = base * t * (0.80 + 0.38 * big); if (met > 0.5) { float g = dot(alb, vec3(0.2126, 0.7152, 0.0722)); alb = mix(alb, vec3(g * 1.02, g, g * 0.97), 0.85 * smoothstep(0.0, 0.12, (alb.b - alb.r) / max(g, 0.001))); } /* сталь серая, а не голубая */ ro = clamp(ro - gloss * 0.55, 0.08, 1.0);

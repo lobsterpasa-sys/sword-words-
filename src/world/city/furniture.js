@@ -33,7 +33,7 @@ export function bed(g, r, c, kind = 0, cl) {
   }
 }
 /** Запомнить хранилище, стоящее здесь: крышку или дверцы можно открыть. lid — [кусок, петля, ось, угол], hide — перёд, который исчезает, когда открыто. */
-export const keep = (g, kind, o) => { if (g.boxes) g.boxes.push({ kind, m: g.m.slice(), ...o }); };
+export const keep = (g, kind, o) => { if (g.boxes) g.boxes.push({ kind, g, m: g.m.slice(), ...o }); };
 export function chest(g, r, c, w = 0.92) {
   const d = 0.5, n = 5, R = d / 2, arcs = (x0, x1, y, k) => { for (let i = 0; i < n; i++) { const p = (t) => [y + Math.sin(t) * k * 0.68, 0.03 + R + Math.cos(t) * k], A = p(i / n * Math.PI), B = p((i + 1) / n * Math.PI); g.quad([x0, A[0], A[1]], [x1, A[0], A[1]], [x1, B[0], B[1]], [x0, B[0], B[1]]); if (y === 0.38) for (const s of [1, -1]) { const x = s > 0 ? x1 : x0, a = [x, A[0], A[1]], b = [x, B[0], B[1]]; g.poly([[x, y, 0.03 + R], ...(s > 0 ? [b, a] : [a, b])]); } } };
   wood(g, c); g.box(-w / 2, 0.04, 0.03, w / 2, 0.38, d + 0.03, 'Y', 0.75); g.mat('metal', IRON, { gloss: 0.45 }); for (const x of [-w / 2 + 0.1, w / 2 - 0.1]) g.box(x - 0.025, 0.04, d + 0.03, x + 0.025, 0.378, d + 0.042, 'yYz'); g.box(-0.05, 0.25, d + 0.03, 0.05, 0.37, d + 0.046);

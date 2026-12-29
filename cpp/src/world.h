@@ -39,6 +39,8 @@ public:
 	bool low = false; // упрощённая картинка
 	bool gi = false; // медленный честный свет от движка
 	void setup(const String &data);
+	/** Чёткие материалы стен и земли (второй архив): только на высоком качестве. */
+	void materials(bool crisp); bool crisp = false;
 	/** Перенести начало координат сцены поближе к игроку. */
 	void rebase(double x, double z);
 	bool ready() { return land.ready() && towns.ready() && paint.ready() && flora.ready() && grass.ready(); }

@@ -1,4 +1,8 @@
 #include "pack.h"
+#include <godot_cpp/classes/class_db_singleton.hpp>
+#include <godot_cpp/classes/dir_access.hpp>
+#include <godot_cpp/classes/os.hpp>
+#include <godot_cpp/classes/ref_counted.hpp>
 
 namespace five {
 
@@ -11,10 +15,35 @@ PackedByteArray load_packed(const String &path) {
 	return raw.slice(8).decompress(n, FileAccess::COMPRESSION_ZSTD);
 }
 
-Ref<Texture2DArray> load_layers(const String &path) {
-	Ref<FileAccess> f = FileAccess::open(path, FileAccess::READ); if (f.is_null()) { oops("нет файла: ", path); return Ref<Texture2DArray>(); }
-	f->seek(4); const int n = f->get_32(), w = f->get_32(), h = f->get_32(), fmt = f->get_32(), size = f->get_32(); const PackedByteArray raw = f->get_buffer(f->get_length() - 24).decompress(int64_t(size) * n, FileAccess::COMPRESSION_ZSTD); if (raw.size() != int64_t(size) * n) { oops("испорчен файл: ", path); return Ref<Texture2DArray>(); }
-	TypedArray<Image> list; for (int i = 0; i < n; i++) list.push_back(Image::create_from_data(w, h, true, Image::Format(fmt), raw.slice(int64_t(size) * i, int64_t(size) * (i + 1)))); Ref<Texture2DArray> t; t.instantiate(); t->create_from_images(list); return t;
+// ---------- второй архив: самый подробный уровень материалов ----------
+static std::string &crisp_at() { static std::string s; return s; } // папка или сам архив .zip
+bool has_crisp() { return !crisp_at().empty(); }
+static const char *INSIDE = "PyatKoron/data/hd/";
+static Ref<RefCounted> unzip(const String &path) { Ref<RefCounted> z = Object::cast_to<RefCounted>(ClassDBSingleton::get_singleton()->instantiate("ZIPReader")); if (z.is_null() || int(z->call("open", path)) != 0) return Ref<RefCounted>(); return z; }
+static PackedByteArray crisp_file(const String &name) {
+	const String at = String::utf8(crisp_at().c_str()); if (at.is_empty()) return PackedByteArray(); if (!at.ends_with(".zip")) { const String p = at.path_join(name); return FileAccess::file_exists(p) ? FileAccess::get_file_as_bytes(p) : PackedByteArray(); }
+	const Ref<RefCounted> z = unzip(at); if (z.is_null()) return PackedByteArray(); const String p = S(INSIDE) + name; const PackedByteArray b = bool(z->call("file_exists", p)) ? PackedByteArray(z->call("read_file", p)) : PackedByteArray(); z->call("close"); return b;
+}
+bool find_crisp(const String &data) {
+	crisp_at().clear(); const auto good = [](const String &d) { if (!FileAccess::file_exists(d.path_join("solid_a.top"))) return false; crisp_at() = d.utf8().get_data(); return true; }; if (good(data.path_join("hd"))) return true;
+	String P = OS::get_singleton()->get_executable_path().get_base_dir(); if (good(P.path_join("data/hd"))) return true;
+	for (int up = 0; up < 4 && !P.is_empty(); up++) { // «Извлечь всё» кладёт каждый архив в свою папку: смотрим соседей
+		const PackedStringArray D = DirAccess::get_directories_at(P), F = DirAccess::get_files_at(P); for (int i = 0; i < D.size(); i++) if (D[i].to_lower().begins_with("pyatkoron")) for (const char *in : { "data/hd", "PyatKoron/data/hd", "hd" }) if (good(P.path_join(D[i]).path_join(in))) return true;
+		for (int i = 0; i < F.size(); i++) if (F[i].to_lower().begins_with("pyatkoron") && F[i].to_lower().ends_with(".zip")) { const String p = P.path_join(F[i]); const Ref<RefCounted> z = unzip(p); if (z.is_null()) continue; const bool ok = z->call("file_exists", S(INSIDE) + S("solid_a.top")); z->call("close"); if (ok) { crisp_at() = p.utf8().get_data(); return true; } }
+		const String q = P.get_base_dir(); if (q == P) break; P = q;
+	}
+	return false;
+}
+
+struct Pile { int n = 0, w = 0, h = 0, fmt = 0, size = 0; PackedByteArray raw; };
+static bool read_pile(const PackedByteArray &b, const char *sig, Pile &o) {
+	if (b.size() < 24 || memcmp(b.ptr(), sig, 4) != 0) return false; uint32_t q[5]; memcpy(q, b.ptr() + 4, 20); o.n = int(q[0]); o.w = int(q[1]); o.h = int(q[2]); o.fmt = int(q[3]); o.size = int(q[4]); o.raw = b.slice(24).decompress(int64_t(o.size) * o.n, FileAccess::COMPRESSION_ZSTD); return o.raw.size() == int64_t(o.size) * o.n;
+}
+Ref<Texture2DArray> load_layers(const String &path, bool crisp) {
+	if (!FileAccess::file_exists(path)) { oops("нет файла: ", path); return Ref<Texture2DArray>(); } Pile a, t; if (!read_pile(FileAccess::get_file_as_bytes(path), "PKT1", a)) { oops("испорчен файл: ", path); return Ref<Texture2DArray>(); }
+	const bool top = crisp && has_crisp() && read_pile(crisp_file(path.get_file().get_basename() + S(".top")), "PKT2", t) && t.n == a.n && t.w == a.w * 2 && t.h == a.h * 2 && t.fmt == a.fmt; const int w = top ? t.w : a.w, h = top ? t.h : a.h;
+	TypedArray<Image> list; for (int i = 0; i < a.n; i++) { PackedByteArray b; if (top) { b = t.raw.slice(int64_t(t.size) * i, int64_t(t.size) * (i + 1)); b.append_array(a.raw.slice(int64_t(a.size) * i, int64_t(a.size) * (i + 1))); } else b = a.raw.slice(int64_t(a.size) * i, int64_t(a.size) * (i + 1)); list.push_back(Image::create_from_data(w, h, true, Image::Format(a.fmt), b)); }
+	Ref<Texture2DArray> o; o.instantiate(); o->create_from_images(list); return o;
 }
 
 /** Соседние значения хранятся разностями, младшие и старшие байты — отдельно. */

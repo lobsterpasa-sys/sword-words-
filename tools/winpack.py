@@ -1,24 +1,32 @@
 #!/usr/bin/env python3
-"""Собрать папку игры для Windows в архив.
-python3 tools/winpack.py <папка сборки> <папка данных мира> <архив.zip> [частей]
-Частей больше одной — несколько самостоятельных архивов: все распаковываются в одно место."""
-import os, sys, zipfile
-B, D, OUT = sys.argv[1:4]; N = int(sys.argv[4]) if len(sys.argv) > 4 else 1; ROOT = 'PyatKoron/'
-READ = """ПЯТЬ КОРОН 2.1 — новый движок, заполненный мир
+"""Собрать игру для Windows в два архива.
+python3 tools/winpack.py <папка сборки> <папка данных мира> <начало имени, напр. out/PyatKoron-2.2>
+Первый архив — вся игра. Второй — чёткие материалы: самые подробные уровни текстур (data/hd). Без него игра работает, картинка проще.
+Второй можно распаковать туда же, в соседнюю папку или просто положить архив рядом: игра найдёт его сама (cpp/src/pack.cpp, find_crisp)."""
+import glob, os, sys, zipfile
+B, D, OUT = sys.argv[1:4]; ROOT = 'PyatKoron/'; LIMIT = 419430400
+READ = """ПЯТЬ КОРОН 2.2 — мир ожил: люди живут в столицах, деревнях, лагерях и скитах
 
 КАК ЗАПУСТИТЬ
-1. Распакуй архив целиком в любую папку. Прямо из архива игра не запустится.
-2. Открой папку PyatKoron и запусти PyatKoron.exe.
-3. Если Windows покажет синее окно «Система Windows защитила ваш компьютер»,
+1. Распакуй первый архив (1-igra) в любую папку. Прямо из архива игра не запустится.
+2. Второй архив (2-chetkie-materialy) положи рядом с первым или распакуй туда же.
+   В нём материалы стен, дорог, земли и листвы вдвое чётче. Игра найдёт его сама.
+   Без него всё работает, только картинка проще.
+3. Открой папку PyatKoron и запусти PyatKoron.exe.
+4. Если Windows покажет синее окно «Система Windows защитила ваш компьютер»,
    нажми «Подробнее», потом «Выполнить в любом случае»: у игры нет платной подписи.
 
 УПРАВЛЕНИЕ
 W A S D или стрелки — идти, мышь — смотреть
 Shift — бежать, пробел — прыгать, C — присесть
-E или левая кнопка мыши — открыть дверь, сесть, прочитать, позвонить в колокол
-Правая кнопка мыши — присмотреться
-F — факел, M — карта (с неё можно перенестись в любое место)
-Esc — меню и настройки, F3 — кадры в секунду
+E или левая кнопка мыши — открыть дверь или сундук, заговорить, сесть, прочитать
+Q — второе действие: например, взломать запертую дверь
+Enter — написать словами, что хочешь сказать
+I или Tab — рюкзак, 1–8 и колёсико — пояс
+R — использовать вещь в руке, G — положить её на землю
+J — дневник, M — карта (с неё можно перенестись в любое место)
+T — подождать, F — факел, правая кнопка мыши — присмотреться
+Esc — меню и настройки, H — спрятать подсказки, F3 — кадры в секунду
 
 ЕСЛИ ИГРА ИДЁТ МЕДЛЕННО
 Меню → Настройки → Качество картинки → «Среднее» или «Низкое».
@@ -29,24 +37,22 @@ Esc — меню и настройки, F3 — кадры в секунду
 
 Сохранение лежит в папке %APPDATA%\\PyatKoron.
 """
+READ2 = """Это вторая часть игры «Пять Корон 2.2»: чёткие материалы стен, дорог, земли, листвы и кожи.
+Сама игра — в первом архиве. Этот положи рядом с ним или распакуй в ту же папку: игра найдёт его сама.
+"""
 BAT = '@echo off\r\ncd /d "%~dp0"\r\nstart "" PyatKoron.exe --rendering-method gl_compatibility --rendering-driver opengl3\r\n'
-data = ['places0', 'places1', 'places2', 'places3', 'capital0', 'capital1', 'capital2', 'capital3', 'capital4', 'land0', 'land1', 'land2', 'land3', 'cover0', 'cover1', 'cover2', 'cover3', 'climate', 'parts', 'flora', 'vis', 'sound']
-files = [(f'{B}/PyatKoron.exe', 'PyatKoron.exe', 9), (f'{B}/five.windows.x86_64.dll', 'five.windows.x86_64.dll', 9), (f'{B}/PyatKoron.pck', 'PyatKoron.pck', 0)] + [(f'{D}/{n}.bin', f'data/{n}.bin', 0) for n in data] + [(f'{D}/world.json', 'data/world.json', 9)]
-for p, _, _ in files:
+names = [f'places{i}.bin' for i in range(4)] + [f'capital{i}.bin' for i in range(5)] + [f'land{i}.bin' for i in range(4)] + [f'cover{i}.bin' for i in range(4)] + [f'people{i}.bin' for i in range(5)] + ['folkwild.bin', 'climate.bin', 'parts.bin', 'flora.bin', 'vis.bin', 'sound.bin', 'props.bin', 'folk.bin', 'folk_skin.pkt', 'folk_pore.pkt', 'folk_mark.pkt', 'folk_fold.pkt', 'folk_fab.pkt', 'folk_hair.pkt', 'icons.webp', 'world.json', 'soul.js']
+press = lambda n: 9 if n.endswith(('.json', '.js', '.exe', '.dll')) else 0
+game = [(f'{B}/{n}', n) for n in ('PyatKoron.exe', 'five.windows.x86_64.dll', 'PyatKoron.pck')] + [(f'{D}/{n}', f'data/{n}') for n in names]
+crisp = [(p, 'data/hd/' + os.path.basename(p)) for p in sorted(glob.glob(f'{D}/hd/*.top'))]
+for p, _ in game:
     if not os.path.isfile(p): sys.exit('нет файла ' + p)
-text = [('CHITAJ-MENYA.txt', ('\ufeff' + READ.replace('\n', '\r\n')).encode('utf-8')), ('Slabyj-PK.bat', BAT.encode('ascii'))]
-def add(z, path, name, lev): z.write(path, ROOT + name, zipfile.ZIP_DEFLATED if lev else zipfile.ZIP_STORED, lev or None)
-if N < 2:
-    with zipfile.ZipFile(OUT, 'w', allowZip64=True) as z:
+if not any(n.endswith('solid_a.top') for _, n in crisp): sys.exit('нет чётких материалов: ' + D + '/hd')
+def build(path, files, text):
+    with zipfile.ZipFile(path, 'w', allowZip64=True) as z:
         for n, b in text: z.writestr(ROOT + n, b, zipfile.ZIP_DEFLATED)
-        for f in files: add(z, *f)
-    print(OUT, round(os.path.getsize(OUT) / 1e6, 1), 'МБ')
-else: # самые большие файлы раскладываются по самым пустым частям
-    size = lambda f: os.path.getsize(f[0]) * (.35 if f[1].endswith('.exe') else 1); part = [[0, []] for _ in range(N)]
-    for f in sorted(files, key=lambda f: -size(f)): p = min(part, key=lambda q: q[0]); p[0] += size(f); p[1].append(f)
-    for i, (_, l) in enumerate(part):
-        o = OUT.replace('.zip', f'-chast{i + 1}iz{N}.zip')
-        with zipfile.ZipFile(o, 'w', allowZip64=True) as z:
-            for n, b in text: z.writestr(ROOT + n, b, zipfile.ZIP_DEFLATED)
-            for f in l: add(z, *f)
-        print(o, round(os.path.getsize(o) / 1e6, 1), 'МБ')
+        for p, n in files: z.write(p, ROOT + n, zipfile.ZIP_DEFLATED if press(n) else zipfile.ZIP_STORED, press(n) or None)
+    s = os.path.getsize(path); print(path, round(s / 1e6, 1), 'МБ', '— НЕ ВЛЕЗАЕТ' if s > LIMIT else '')
+txt = lambda s: ('\ufeff' + s.replace('\n', '\r\n')).encode('utf-8')
+build(OUT + '-1-igra.zip', game, [('CHITAJ-MENYA.txt', txt(READ)), ('Slabyj-PK.bat', BAT.encode('ascii'))])
+build(OUT + '-2-chetkie-materialy.zip', crisp, [('CHITAJ-2.txt', txt(READ2))])

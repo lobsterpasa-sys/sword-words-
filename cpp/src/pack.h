@@ -23,8 +23,11 @@ struct In {
 /** Прочесть файл и распаковать (пусто, если файла нет или он испорчен). */
 PackedByteArray load_packed(const String &path);
 
-/** Набор слоёв, приготовленный texpack.gd. */
-Ref<Texture2DArray> load_layers(const String &path);
+/** Набор слоёв, приготовленный texpack.gd. crisp — с самым подробным уровнем из второго архива, если он есть. */
+Ref<Texture2DArray> load_layers(const String &path, bool crisp = true);
+/** Найти второй архив (чёткие материалы) рядом с игрой: распакованный или ещё нет. */
+bool find_crisp(const String &data);
+bool has_crisp();
 
 /** Поверхность в памяти: обычные числа, готовые к отправке на видеокарту. */
 struct Surf {

@@ -18,9 +18,8 @@ void World::setup(const String &d) {
 	for (auto *m : { &solid, &white, &inner, &door }) { m->instantiate(); (*m)->set_shader(shader("solid")); } white->set_shader_parameter("frost", 1.f); inner->set_shader_parameter("room", 1.f); door->set_shader_parameter("door", 1.f); glass.instantiate(); glass->set_shader(shader("glass")); cloth.instantiate(); cloth->set_shader(shader("cloth")); pool.instantiate(); pool->set_shader(shader("pool"));
 	static const float INFO[24][4] = { { 1.0f, 1.0f, 0.0f, 0.35f }, { 1.6f, 1.0f, 0.0f, 1.0f }, { 0.65f, 1.0f, 0.0f, 1.0f }, { 0.9f, 1.0f, 0.0f, 1.0f }, { 1.0f, 1.0f, 0.0f, 1.0f }, { 0.9f, 1.0f, 0.0f, 1.0f }, { 0.6538f, 1.0f, 0.0f, 1.0f }, { 1.0667f, 1.0f, 0.0f, 1.0f }, { 1.3636f, 1.0f, 0.0f, 1.0f }, { 0.95f, 1.0f, 0.0f, 1.0f }, { 1.6425f, 1.0f, 0.0f, 1.0f }, { 1.5f, 1.0f, 0.0f, 1.0f }, { 1.4f, 1.0f, 0.0f, 1.0f }, { 0.5455f, 1.0f, 0.85f, 1.0f }, { 0.55f, 1.0f, 0.0f, 1.0f }, { 1.2f, 1.0f, 0.0f, 1.0f }, { 1.2f, 1.0f, 0.0f, 1.0f }, { 0.6f, 1.0f, 0.0f, 0.75f }, { 1.0714f, 1.0f, 0.0f, 1.0f }, { 0.5f, 1.0f, 0.0f, 1.0f }, { 1.7f, 1.0f, 0.0f, 1.0f }, { 0.5f, 1.0f, 0.0f, 1.0f }, { 1.7981f, 1.0f, 0.0f, 1.0f }, { 1.4074f, 1.0f, 0.0f, 1.0f } }; // во сколько раз чаще повторять скан, шероховатость, металл, сила рисунка
 	PackedVector4Array inf; for (const auto &q : INFO) inf.push_back(Vector4(q[0], q[1], q[2], q[3])); for (auto *m : { &solid, &white, &inner, &door }) (*m)->set_shader_parameter("info", inf);
-	const Variant sa = load_layers("res://tex/solid_a.pkt"), sb = load_layers("res://tex/solid_b.pkt"), ga = load_layers("res://tex/ground_a.pkt"), gb = load_layers("res://tex/ground_b.pkt");
-	for (auto *m : { &solid, &white, &inner, &door }) { (*m)->set_shader_parameter("tex_a", sa); (*m)->set_shader_parameter("tex_b", sb); } cloth->set_shader_parameter("tex_a", sa); cloth->set_shader_parameter("tex_b", sb);
-	land.load(data, jobs); land.setup(this, shader("land"), shader("land_cut"), shader("water"), &jobs); land.set_param("tex_a", ga); land.set_param("tex_b", gb);
+	find_crisp(data); say(has_crisp() ? "чёткие материалы: есть" : "чёткие материалы: второй архив не найден");
+	land.load(data, jobs); land.setup(this, shader("land"), shader("land_cut"), shader("water"), &jobs); { const bool want = crisp; crisp = !want; materials(want); }
 	dyed = inner->duplicate(); dyed->set_shader_parameter("door", 1.f); looks.dyed = dyed; looks.solid = solid; looks.white = white; looks.inner = inner; looks.door = door; looks.glass = glass; looks.cloth = cloth; looks.pool = pool;
 	{ const PackedByteArray raw = load_packed(data + S("/parts.bin")); if (!raw.is_empty()) { In in(raw); in.u32(); const uint32_t n = in.u32(); for (uint32_t i = 0; i < n && i < 3; i++) { Surf s; read_surf(in, s); looks.leaf[i].instantiate(); add_surface(looks.leaf[i], s, door); } } }
 	{ Ref<FontFile> f[2]; TypedArray<Font> more; for (int i = 0; i < 2; i++) { f[i].instantiate(); f[i]->set_data(FileAccess::get_file_as_bytes(S(i ? "res://fonts/alegreya-latin-400-normal.woff2" : "res://fonts/alegreya-cyrillic-400-normal.woff2"))); f[i]->set_generate_mipmaps(true); } more.push_back(f[1]); f[0]->set_fallbacks(more); looks.font = f[0]; }
@@ -36,6 +35,12 @@ void World::setup(const String &d) {
 	env->set_fog_enabled(true); env->set_fog_sky_affect(0.f);
 	auto *we = memnew(WorldEnvironment); we->set_environment(env); add_child(we);
 	props.open(data + S("/props.bin"), &looks); folk.open(data, [this](const char *n) { return shader(n); }); if (folk.ready()) near_looks(); heaven.setup(this, &jobs, shader("sky"), env, low); heaven.clock.start("Аренбург"); heaven.frozen = true; glow.setup(this, [this](const char *n) { return shader(n); });
+}
+
+void World::materials(bool on) {
+	if (on == crisp) return; crisp = on; if (looks.dyed.is_valid() && !has_crisp()) return; // без второго архива набор один
+	const bool q = on && has_crisp(); const Variant sa = load_layers("res://tex/solid_a.pkt", q), sb = load_layers("res://tex/solid_b.pkt", q), ga = load_layers("res://tex/ground_a.pkt", q), gb = load_layers("res://tex/ground_b.pkt", q);
+	for (auto *m : { &solid, &white, &inner, &door, &dyed, &cloth, &hand_out, &hand_in }) if (m->is_valid()) { (*m)->set_shader_parameter("tex_a", sa); (*m)->set_shader_parameter("tex_b", sb); } land.set_param("tex_a", ga); land.set_param("tex_b", gb);
 }
 
 void World::rebase(double x, double z) { ox = std::round(x / 1024) * 1024; oz = std::round(z / 1024) * 1024; RenderingServer::get_singleton()->global_shader_parameter_set("g_origin", Vector2(float(ox), float(oz))); }

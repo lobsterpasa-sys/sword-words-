@@ -2,11 +2,12 @@ import { Rect, Path, spline } from '../../../core/math.js';
 import { guild } from '../../../game/guilds.js';
 import { NAIL, nailRooms } from './nail.js';
 import { GLOVE, gloveRooms } from './glove.js';
+import { OWL, owlRooms } from './owl.js';
 
 // Дома трёх гильдий Аренбурга. Они встают в план последними и ничего не сдвигают: ни домов, ни жителей.
 
-export const HALLS = [NAIL, GLOVE];
-export const guildRooms = { nail: nailRooms, glove: gloveRooms };
+export const HALLS = [NAIL, GLOVE, OWL];
+export const guildRooms = { nail: nailRooms, glove: gloveRooms, owl: owlRooms };
 
 /** Ставит дома гильдий: место, тропа к двери, расчищенный двор. */
 export function placeGuilds(plan, rng) {

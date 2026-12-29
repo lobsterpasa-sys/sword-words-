@@ -1,6 +1,7 @@
 #pragma once
 #include "flora.h"
 #include "folk.h"
+#include "props.h"
 #include "grass.h"
 #include "glow.h"
 #include "heaven.h"
@@ -30,8 +31,8 @@ public:
 	Grass grass;
 	Heaven heaven;
 	Glow glow;
-	Folk folk;
-	void set_room(const Vector3 &c) { inner->set_shader_parameter("room_light", c); }
+	Folk folk; Props props;
+	void set_room(const Vector3 &c) { inner->set_shader_parameter("room_light", c); if (dyed.is_valid()) dyed->set_shader_parameter("room_light", c); }
 	float share[5] = { 1, 0, 0, 0, 0 }; // доли стран под ногами
 	Camera3D *cam = nullptr;
 	double ox = 0, oz = 0; // где в мире находится начало координат сцены
@@ -51,7 +52,7 @@ private:
 	String data;
 	Looks looks;
 	std::vector<PackedVector3Array> soils;
-	Ref<ShaderMaterial> solid, white, inner, door, glass, cloth, pool;
+	Ref<ShaderMaterial> solid, white, inner, dyed, door, glass, cloth, pool;
 	Ref<Shader> shader(const char *name);
 	int lit = -1; float lit_k = 0; // чьим светом сейчас освещено
 	void light(double x, double z, float dt);

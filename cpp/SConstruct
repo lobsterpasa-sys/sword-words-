@@ -1,10 +1,13 @@
 #!/usr/bin/env python
-# Сборка игры: scons platform=linux|windows|android target=template_release GODOT_CPP=<папка godot-cpp>
+# Сборка игры: scons platform=linux|windows|android target=template_release GODOT_CPP=<папка godot-cpp> QUICKJS=<папка quickjs-ng>
 import os
 gc = ARGUMENTS.pop('GODOT_CPP', os.environ.get('GODOT_CPP', '../../godotengine/godot-cpp'))
+qj = os.path.abspath(ARGUMENTS.pop('QUICKJS', os.environ.get('QUICKJS', '../../quickjs-ng/quickjs')))
+if not os.path.exists(qj + '/quickjs.c'): Exit('Нет quickjs-ng (https://github.com/quickjs-ng/quickjs): ' + qj)
 ARGUMENTS.setdefault('api_version', '4.8'); ARGUMENTS.setdefault('build_profile', os.path.abspath('profile.json')); ARGUMENTS.setdefault('debug_symbols', 'no')
 env = SConscript(gc + '/SConstruct', {'profile': []}) if os.path.exists(gc + '/SConstruct') else Exit('Нет godot-cpp: ' + gc)
-env = env.Clone(SHLIBPREFIX=''); env.Append(CPPPATH=['src']); env.Append(CXXFLAGS=['-O2'] if env['platform'] != 'windows' or env.get('use_mingw') else ['/O2'])
+env = env.Clone(SHLIBPREFIX=''); env.Append(CPPPATH=['src', qj]); env.Append(CXXFLAGS=['-O2'] if env['platform'] != 'windows' or env.get('use_mingw') else ['/O2'])
 VariantDir('build/' + env['platform'], 'src', duplicate=0)
 src = Glob('build/' + env['platform'] + '/*.cpp')
+js = env.Clone(CPPDEFINES=['_GNU_SOURCE', 'QUICKJS_NG_BUILD', 'NDEBUG'] + (['WIN32_LEAN_AND_MEAN', '_WIN32_WINNT=0x0601'] if env['platform'] == 'windows' else [])); js['CCFLAGS'] = [f for f in js['CCFLAGS'] if f not in ('-Wall', '-Wextra')]; js.Append(CCFLAGS=['-O2', '-fwrapv', '-w'], CFLAGS=['-std=gnu11']); src += [js.SharedObject('build/' + env['platform'] + '/js_' + n, qj + '/' + n + '.c') for n in ('quickjs', 'libregexp', 'libunicode', 'dtoa')]
 Default(env.SharedLibrary('game/bin/five.' + env['platform'] + '.' + env['arch'] + env['SHLIBSUFFIX'], source=src))

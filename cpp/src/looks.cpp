@@ -38,6 +38,7 @@ Look make_look(const Folk &f, const Who &w) {
 	// ---------- одежда
 	const auto put = [&](const char *n, uint32_t c, int fab, uint32_t trim = 0, int pat = 0, float tw = 0, int dirt = -1) { const int id = f.find(n); if (id < 0) return; Look::Item it; it.id = id; it.main = c; it.trim = trim; it.fabric = uint8_t(fab); it.pattern = uint8_t(pat); it.trimw = uint8_t(clampf(tw / .12f * 255, 0, 255)); it.dirt = uint8_t(dirt >= 0 ? dirt : w.rich == 0 ? 190 : w.rich == 1 ? 110 : w.rich == 2 ? 50 : 12); k.wear.push_back(it); };
 	const uint32_t dye = shade(DYE[R][int(d.f() * 9.99f)], d.r(.85f, 1.12f)), dye2 = shade(DYE[R][int(d.f() * 9.99f)], d.r(.7f, 1.f)), lin = d.pick(LINEN), earth = d.pick(EARTH), hide = d.pick(HIDE), c0 = CREST[R][0], c1 = CREST[R][1]; const int wool = d.chance(.4f) ? 9 : 1, poor = w.rich == 0 ? 8 : 0; const bool noble = w.rich >= 3; k.beltc = hide;
+	if (w.gown) { put(fem ? "dress3" : "longtunic", lin, 11, lin, 0, 0, 0); if (!fem) put("trousers", shade(lin, .92f), 11, 0, 0, 0, 0); k.beltc = lin; if (k.hair >= 0 && fem) k.hair = f.find_hair(child ? "braid01" : "long01"); return k; }
 	if (fem) {
 		if (noble) { put("shoes", hide, 2); put("blouse", 0xe4dccb, 11); put(d.chance(.6f) ? "gown" : "dress3", dye, d.chance(.5f) ? 10 : 6, c1, d.chance(.5f) ? 6 : 1, d.r(.03f, .05f)); k.beltc = c1; }
 		else if (R == 3) { put("shoes", hide, 2); put("blouse", lin, 11); put("dress3", dye, d.chance(.4f) ? 7 : 0, dye2, d.chance(.6f) ? 1 : 2, d.r(.02f, .04f)); k.beltc = dye2; }

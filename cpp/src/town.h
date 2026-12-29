@@ -100,7 +100,7 @@ struct Town {
 	int file = -1;
 };
 
-struct Looks { Ref<ShaderMaterial> solid, white, inner, door, glass, cloth, pool; Ref<ArrayMesh> leaf[3]; Ref<Font> font; };
+struct Looks { Ref<ShaderMaterial> solid, white, inner, door, dyed, glass, cloth, pool; Ref<ArrayMesh> leaf[3]; Ref<Font> font; };
 
 class Towns {
 public:

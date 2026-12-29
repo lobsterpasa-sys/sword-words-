@@ -33,7 +33,7 @@ void fragment() {
 	ro = b.z * f.y; met = f.z; vec2 nq = b.xy * 2.0 - 1.0; NORMAL = normalize(TANGENT * nq.x + BINORMAL * nq.y + NORMAL * sqrt(max(0.08, 1.0 - dot(nq, nq))));
 	}
 	// крупные пятна: стена не бывает одного тона
-	vec3 alb = base * t * (0.80 + 0.38 * big); ro = clamp(ro - gloss * 0.55, 0.08, 1.0);
+	vec3 alb = base * t * (0.80 + 0.38 * big); if (met > 0.5) { float g = dot(alb, vec3(0.2126, 0.7152, 0.0722)); alb = mix(alb, vec3(g * 1.02, g, g * 0.97), 0.85 * smoothstep(0.0, 0.12, (alb.b - alb.r) / max(g, 0.001))); } /* сталь серая, а не голубая */ ro = clamp(ro - gloss * 0.55, 0.08, 1.0);
 	float ao = COLOR.a * mix(0.55, 1.0, b.w); AO = ao; AO_LIGHT_AFFECT = 0.25;
 	EMISSION = vec3(0.0);
 	if (em > 2.5 && em < 3.5) { EMISSION = vec3(1.0, 0.22, 0.03) * mix(5.0, 1.4, lampk) * a.a; }
@@ -47,6 +47,6 @@ void fragment() {
 		vec3 n0 = normalize((INV_VIEW_MATRIX * vec4(Ng, 0.0)).xyz); Amb am = around(wp, n0); float up = open_up(am);
 		if (g_wet > 0.01) { float w = g_wet * smoothstep(0.25, 0.7, up) * smoothstep(-0.35, 0.4, n0.y); ALBEDO *= mix(1.0, 0.64, w); ROUGHNESS = mix(ROUGHNESS, max(0.14, ROUGHNESS * 0.5), w * smoothstep(0.0, 0.8, n0.y + 0.2)); }
 		float gs = max(g_snow, frost); if (gs > 0.01) { float s = smoothstep(0.40, 0.60, gs * smoothstep(0.30, 0.72, up) * smoothstep(0.34, 0.60, n0.y) + (big - 0.5) * 0.45 + (a.a - 0.5) * 0.12); ALBEDO = mix(ALBEDO, vec3(0.80, 0.84, 0.90), s); ROUGHNESS = mix(ROUGHNESS, 0.88, s); METALLIC *= 1.0 - s; NORMAL = normalize(mix(NORMAL, Ng, s * 0.75)); }
-		IRRADIANCE = vec4(ambient(am, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)), 1.0); SPECULAR *= mix(0.12, 1.0, am.v.w); }
+		IRRADIANCE = vec4(ambient(am, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)), 1.0); if (met > 0.5) { vec3 r = IRRADIANCE.rgb * 1.15; RADIANCE = vec4(mix(vec3(dot(r, vec3(0.2126, 0.7152, 0.0722))), r, 0.4), 1.0); } SPECULAR *= mix(0.12, 1.0, am.v.w); }
 	if (room > 0.5) { vec3 nw = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 rl = room_light * (0.86 + 0.22 * nw.y); IRRADIANCE = vec4(rl, 1.0); RADIANCE = vec4(room_light * 0.7, 1.0); }
 }

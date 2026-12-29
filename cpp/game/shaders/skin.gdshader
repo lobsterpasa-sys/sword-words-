@@ -10,7 +10,7 @@ instance uniform vec4 look0 = vec4(0.0); // слой кожи, слой рель
 instance uniform vec4 look1 = vec4(0.1, 0.07, 0.05, 0.0); // цвет бровей, веснушки
 varying vec2 ey; varying vec3 inner;
 void vertex() { LIT ey = CUSTOM0.xy; }
-void fragment() {
+void fragment() { SAFE
 	vec3 n;
 	if (ey.x > 0.5) { // глаз: белок, радужка, зрачок, блик
 		float z = ey.y * 2.0 - 1.0; vec2 q = UV; float r = length(q), a = atan(q.y, q.x); vec3 iris = lin(COLOR.rgb); float fib = vnoise(vec2(a * 9.0, r * 7.0)) * 0.55 + vnoise(vec2(a * 23.0, r * 11.0)) * 0.45, in_i = step(0.0, z) * smoothstep(0.475, 0.445, r), pup = smoothstep(0.185, 0.160, r);
@@ -24,6 +24,6 @@ void fragment() {
 	}
 }
 void light() {
-	float nl = dot(NORMAL, LIGHT), nv = max(dot(NORMAL, VIEW), 1e-3); vec3 w = inner, d = clamp((vec3(nl) + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0); DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI;
-	if (nl > 0.0) { vec3 h = normalize(VIEW + LIGHT); float nh = max(dot(NORMAL, h), 0.0), lh = max(dot(LIGHT, h), 0.0), F = 0.028 + 0.972 * pow(1.0 - lh, 5.0), k = (ROUGHNESS + 1.0) * (ROUGHNESS + 1.0) / 8.0, g = 0.25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)); SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * SPECULAR_AMOUNT * (0.86 * ggx(nh, ROUGHNESS) + 0.14 * ggx(nh, ROUGHNESS * 0.68)) * F * g * nl; }
+	float nl = dot(NORMAL, LIGHT), nv = max(dot(NORMAL, VIEW), 1e-3); vec3 w = inner, d = clamp((vec3(nl) + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0); vec3 lc = near_soft(ATTENUATION, LIGHT_COLOR, LIGHT_IS_DIRECTIONAL); DIFFUSE_LIGHT += d * lc / PI;
+	if (nl > 0.0) { vec3 h = normalize(VIEW + LIGHT); float nh = max(dot(NORMAL, h), 0.0), lh = max(dot(LIGHT, h), 0.0), F = 0.028 + 0.972 * pow(1.0 - lh, 5.0), k = (ROUGHNESS + 1.0) * (ROUGHNESS + 1.0) / 8.0, g = 0.25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)); SPECULAR_LIGHT += lc * SPECULAR_AMOUNT * (0.86 * ggx(nh, ROUGHNESS) + 0.14 * ggx(nh, ROUGHNESS * 0.68)) * F * g * nl; }
 }

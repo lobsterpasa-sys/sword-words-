@@ -1,0 +1,4 @@
+// Собирает ум жителей (src/soul) в один файл для игры на C++: node tools/soul.mjs <куда.js> [min]
+import { build } from 'esbuild'; import { statSync } from 'node:fs';
+const out = process.argv[2] || 'soul.js', none = new Set(['three']), stub = { name: 'stub', setup(b) { b.onResolve({ filter: /^three$|engine\/(materials|geom)\.js$|\/models\.js$|city\/furniture\.js$|realms\/climate\.js$|life\/nav\.js$|\/app\.js$|ui\/layout\.js$/ }, (a) => ({ path: a.path, namespace: 'stub' })); b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'module.exports = new Proxy({}, { get: () => function () {} });', loader: 'js' })); } }; void none; // картинка и звук уму не нужны
+await build({ entryPoints: ['src/soul/main.js'], bundle: true, format: 'iife', target: 'es2022', minify: process.argv[3] === 'min', outfile: out, plugins: [stub], charset: 'utf8', logLevel: 'warning' }); console.log(out, statSync(out).size >> 10, 'К');

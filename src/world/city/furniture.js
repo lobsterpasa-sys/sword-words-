@@ -20,8 +20,7 @@ export function longBench(g, w, c) { wood(g, c); g.box(-w / 2, 0.42, -0.15, w / 
 
 /** Кровать изголовьем к стене. kind: 0 простая, 1 двуспальная, 2 с балдахином. */
 export function bed(g, r, c, kind = 0, cl) {
-  if (g.beds) g.beds.push({ x: g.m[9], y: g.m[10], z: g.m[11], yaw: Math.atan2(g.m[6], g.m[8]), w: kind ? 2 : 1 });
-  const w = kind === 0 ? 0.95 : 1.55, d = 2.05, col = cl || r.pick(['#8c3f3a', '#3f5b7a', '#5f7a4a', '#a8793c', '#6b4a72', '#7a6a58']); beamW(g, c, 0.85); const H = kind === 2 ? 2.15 : 0.62;
+  const w = kind === 0 ? 0.95 : 1.55, d = 2.05, col = cl || r.pick(['#8c3f3a', '#3f5b7a', '#5f7a4a', '#a8793c', '#6b4a72', '#7a6a58']); if (g.beds) g.beds.push({ x: g.m[9], y: g.m[10], z: g.m[11], yaw: Math.atan2(g.m[6], g.m[8]), w: kind ? 2 : 1, c: col }); beamW(g, c, 0.85); const H = kind === 2 ? 2.15 : 0.62;
   for (const x of [-1, 1]) { g.boxc(x * (w / 2 - 0.04), 0, 0.05, 0.09, kind === 2 ? H : 1.0, 0.09, 'y', 0.75); g.boxc(x * (w / 2 - 0.04), 0, d - 0.05, 0.09, H, 0.09, 'y', 0.75); }
   wood(g, c); g.box(-w / 2 + 0.03, 0.3, 0.02, w / 2 - 0.03, 0.92, 0.07); g.box(-w / 2 + 0.03, 0.2, d - 0.08, w / 2 - 0.03, 0.55, d - 0.03); for (const x of [-1, 1]) g.box(x * (w / 2 - 0.02) - 0.02, 0.2, 0.08, x * (w / 2 - 0.02) + 0.02, 0.38, d - 0.08);
   g.mat('fabric', '#d9cba8'); g.box(-w / 2 + 0.037, 0.26, 0.08, w / 2 - 0.037, 0.47, d - 0.09, 'y'); // тюфяк

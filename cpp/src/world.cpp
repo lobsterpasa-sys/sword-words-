@@ -17,7 +17,7 @@ void World::setup(const String &d) {
 	const Variant sa = load_layers("res://tex/solid_a.pkt"), sb = load_layers("res://tex/solid_b.pkt"), ga = load_layers("res://tex/ground_a.pkt"), gb = load_layers("res://tex/ground_b.pkt");
 	for (auto *m : { &solid, &white, &inner, &door }) { (*m)->set_shader_parameter("tex_a", sa); (*m)->set_shader_parameter("tex_b", sb); } cloth->set_shader_parameter("tex_a", sa); cloth->set_shader_parameter("tex_b", sb);
 	land.load(data, jobs); land.setup(this, shader("land"), shader("land_cut"), shader("water"), &jobs); land.set_param("tex_a", ga); land.set_param("tex_b", gb);
-	looks.solid = solid; looks.white = white; looks.inner = inner; looks.door = door; looks.glass = glass; looks.cloth = cloth; looks.pool = pool;
+	dyed = inner->duplicate(); dyed->set_shader_parameter("door", 1.f); looks.dyed = dyed; looks.solid = solid; looks.white = white; looks.inner = inner; looks.door = door; looks.glass = glass; looks.cloth = cloth; looks.pool = pool;
 	{ const PackedByteArray raw = load_packed(data + S("/parts.bin")); if (!raw.is_empty()) { In in(raw); in.u32(); const uint32_t n = in.u32(); for (uint32_t i = 0; i < n && i < 3; i++) { Surf s; read_surf(in, s); looks.leaf[i].instantiate(); add_surface(looks.leaf[i], s, door); } } }
 	{ Ref<FontFile> f[2]; TypedArray<Font> more; for (int i = 0; i < 2; i++) { f[i].instantiate(); f[i]->set_data(FileAccess::get_file_as_bytes(S(i ? "res://fonts/alegreya-latin-400-normal.woff2" : "res://fonts/alegreya-cyrillic-400-normal.woff2"))); f[i]->set_generate_mipmaps(true); } more.push_back(f[1]); f[0]->set_fallbacks(more); looks.font = f[0]; }
 	towns.snow_at = [this](double x, double z) { float o[8]; land.cover(x, z, o); return o[5]; }; towns.open(data, this, &jobs, looks); { const Dictionary w = JSON::parse_string(FileAccess::get_file_as_string(data + S("/world.json"))); paint.load(w); }
@@ -31,7 +31,7 @@ void World::setup(const String &d) {
 	env->set_ssao_enabled(true); env->set_ssao_radius(1.0f); env->set_ssao_intensity(1.0f); env->set_ssao_power(1.1f); env->set_glow_enabled(true); env->set_glow_intensity(0.35f); env->set_glow_bloom(0.02f);
 	env->set_fog_enabled(true); env->set_fog_sky_affect(0.f);
 	auto *we = memnew(WorldEnvironment); we->set_environment(env); add_child(we);
-	folk.open(data, [this](const char *n) { return shader(n); }); heaven.setup(this, &jobs, shader("sky"), env, low); heaven.clock.start("Аренбург"); heaven.frozen = true; glow.setup(this, [this](const char *n) { return shader(n); });
+	props.open(data + S("/props.bin"), &looks); folk.open(data, [this](const char *n) { return shader(n); }); heaven.setup(this, &jobs, shader("sky"), env, low); heaven.clock.start("Аренбург"); heaven.frozen = true; glow.setup(this, [this](const char *n) { return shader(n); });
 }
 
 void World::rebase(double x, double z) { ox = std::round(x / 1024) * 1024; oz = std::round(z / 1024) * 1024; RenderingServer::get_singleton()->global_shader_parameter_set("g_origin", Vector2(float(ox), float(oz))); }

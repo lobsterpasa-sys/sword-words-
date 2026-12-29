@@ -15,6 +15,7 @@ public:
 	void setup(Node3D *parent, const std::function<Ref<Shader>(const char *)> &shader);
 	void set_slots(int n, int s);
 	void update(float dt, World &w, Camera3D *cam);
+	std::vector<std::pair<uint64_t, Lamp>> extra; // огни, которые несут люди: номер и место в сцене
 	Vector3 room_light{ .3f, .27f, .23f };
 private:
 	struct Slot { OmniLight3D *n = nullptr; uint64_t id = 0; Vector3 p; Color c; float r = 8, e = 0, k = 0, want = 0, seed = 0; bool fire = false; }; std::vector<Slot> pool; Node3D *parent = nullptr; OmniLight3D *hand = nullptr; float tick = 0, t = 0;

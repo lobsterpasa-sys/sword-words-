@@ -1,6 +1,9 @@
 #include "figure.h"
+#include <cstdlib>
 
 namespace five {
+
+int Figure::quota = 1000;
 
 namespace {
 RenderingServer *RSrv() { static RenderingServer *r = RenderingServer::get_singleton(); return r; }
@@ -16,7 +19,8 @@ void Figure::dress(const Folk *f_, Jobs *j, RID scenario, const Look &k, float o
 void Figure::adopt(const Folk *f_, RID scenario, const Look &k, const std::shared_ptr<Built> &b_) {
 	f = f_; world_ = scenario; look = k; b = b_; if (!alive) alive = std::make_shared<bool>(true); const int n = f->total(); q.assign(f->nbody, Quaternion()); face.assign(f->nb, Quaternion()); rot.assign(n, Basis()); at.assign(n, Vector3());
 	for (int s = 0; s < 2; s++) { const char *e = s ? ".R" : ".L"; const auto B = [&](const char *a) { return f->bone((std::string(a) + e).c_str()); }; lf[s] = B("foot"); lt[s] = B("toe2-1"); kn[s] = B("lowerleg01"); hp[s] = B("upperleg01"); const int wr = B("wrist"); fingers[s].clear(); axis[s].clear(); const Vector3 pin = b->joint[B("finger5-1")] - b->joint[B("finger2-1")];
-		for (int d = 1; d <= 5; d++) for (int i = 1; i <= 3; i++) { char nm[24]; snprintf(nm, sizeof nm, "finger%d-%d", d, i); const int c = B(nm); fingers[s].push_back(c); const Vector3 a = b->joint[B((std::string("finger") + char('0' + d) + "-1").c_str())], z = b->joint[B((std::string("finger") + char('0' + d) + "-3").c_str())], dir = (z - a).normalized(), palm = (b->joint[B("finger3-1")] - b->joint[wr]).cross(pin).normalized() * (s ? -1.f : 1.f); Vector3 ax = d == 1 ? (dir.cross((b->joint[B("finger5-1")] - a).normalized())).normalized() : palm.cross(dir).normalized(); axis[s].push_back(ax); } }
+		for (int d = 1; d <= 5; d++) for (int i = 1; i <= 3; i++) { char nm[24]; snprintf(nm, sizeof nm, "finger%d-%d", d, i); const int c = B(nm); fingers[s].push_back(c); const Vector3 a = b->joint[B((std::string("finger") + char('0' + d) + "-1").c_str())], z = b->joint[B((std::string("finger") + char('0' + d) + "-3").c_str())], dir = (z - a).normalized(), palm = (b->joint[B("finger3-1")] - b->joint[wr]).cross(pin).normalized() * (s ? -1.f : 1.f); Vector3 ax = d == 1 ? (dir.cross((b->joint[B("finger5-1")] - a).normalized())).normalized() : palm.cross(dir).normalized(); axis[s].push_back(ax); }
+		{ const auto &J = b->joint; const Vector3 k = (J[B("finger2-1")] + J[B("finger3-1")] + J[B("finger4-1")] + J[B("finger5-1")]) * .25f, up = (J[B("finger2-1")] - J[B("finger5-1")]).normalized(); Vector3 fw = k - J[wr]; fw = (fw - up * up.dot(fw)).normalized(); const Vector3 in = -(J[B("finger3-1")] - J[wr]).cross(pin).normalized() * (s ? -1.f : 1.f); gr[s] = Transform3D(Basis(up.cross(fw), up, fw), k + in * .030f * b->height / 1.75f - fw * .012f - J[wr]); } }
 	fresh = true; shown = -1; hr[0] = hr[1] = Quaternion(); if (cur < 0) play("stand1", 0);
 }
 void Figure::instance(int kind) {
@@ -54,16 +58,28 @@ void Figure::pose(float dt) {
 		const float k = smooth(0, 1, vel_k); for (size_t i = 0; i < q.size(); i++) q[i] = mixq(q[i], p[i], k); r = r.lerp(ra, k);
 	}
 	// руки чуть в стороны: под ними одежда; дыхание
-	const float wide = .045f + .05f * clampf(look.weight - .4f, 0, .6f), br = std::sin(clock * (1.5f + vel * .5f)) * .012f; for (int s = 0; s < 2; s++) { const int u = s ? 17 + 2 : 10 + 2; q[u] = Quaternion(Vector3(0, 0, 1), s ? -wide : wide) * q[u]; } q[3] = q[3] * Quaternion(Vector3(1, 0, 0), -br); q[4] = q[4] * Quaternion(Vector3(1, 0, 0), -br * .7f);
+	const float wide = .045f + .05f * clampf(look.weight - .4f, 0, .6f), br = std::sin(clock * (1.5f + vel * .5f)) * .012f; for (int s = 0; s < 2; s++) { const int u = s ? 17 + 2 : 10 + 2; q[u] = Quaternion(Vector3(0, 0, 1), s ? -wide : wide) * q[u]; } q[3] = q[3] * Quaternion(Vector3(1, 0, 0), -br); q[4] = q[4] * Quaternion(Vector3(1, 0, 0), -br * .7f); lean_k = fresh ? lean : damp(lean_k, lean, 12.f, dt); if (std::fabs(lean_k) > .002f) for (int i = 1; i <= 5; i++) q[i] = q[i] * Quaternion(Vector3(1, 0, 0), lean_k * .2f);
+	if (flat) { // лёжа: ноги и спина прямые, руки вдоль тела
+		const Vector3 X(1, 0, 0); q[0] = Quaternion(Vector3(0, 1, 0), PI_F) * Quaternion(X, -PI_F * .5f); for (int i = 1; i < f->nbody; i++) q[i] = Quaternion(); q[3] = Quaternion(X, -br * 2); q[4] = Quaternion(X, -br * 2); for (int i = 6; i <= 8; i++) q[i] = Quaternion(X, .10f); q[8] = q[8] * Quaternion(Vector3(0, 1, 0), roll);
+		for (int s = 0; s < 2; s++) { q[lf[s]] = Quaternion(X, .38f); const int u = s ? 19 : 12; const float e = s ? -1.f : 1.f; const Quaternion U(arc(J[u + 2] - J[u], Vector3(.13f * e, -1, -.02f))), F(arc(J[u + 4] - J[u + 2], Vector3(.10f * e, -1, .10f))); q[u] = U; q[u + 2] = U.inverse() * F; } r = Vector3(0, .5f, 0); }
 	// ---------- места суставов
-	const float hip0 = b->joint[0].y; Vector3 root(r.x * leg, r.y * leg, r.z * leg); (void)hip0; if (seat > 0) root = Vector3(0, seat + .075f * b->height / 1.75f + .02f, -.02f);
+	const float hip0 = b->joint[0].y; Vector3 root(r.x * leg, r.y * leg, r.z * leg); (void)hip0; if (seat > 0) seat_h = seat; seat_k = fresh ? (seat > 0 ? 1.f : 0.f) : clampf(seat_k + (seat > 0 ? dt : -dt) / .5f, 0, 1); const float sk = smooth(0, 1, seat_k); if (sk > 0) root = root.lerp(Vector3(0, seat_h + .075f * b->height / 1.75f + .02f, -.02f), sk);
 	const auto run = [&](const Vector3 &o) { for (int i = 0; i < f->nbody; i++) { const int p = f->parent[i]; if (p < 0) { rot[i] = Basis(q[i]); at[i] = o; } else { rot[i] = rot[p] * Basis(q[i]); at[i] = at[p] + rot[p].xform(J[i] - J[p]); } } }; run(root);
 	// нижняя подошва стоит на земле
-	if (seat <= 0) { float low = 1e9f; for (int s = 0; s < 2; s++) { low = std::min(low, float(at[lf[s]].y - J[lf[s]].y)); low = std::min(low, float(at[lt[s]].y - J[lt[s]].y)); } if (vel > 3.f) low = std::min(low, .02f); drop_y = fresh ? low : damp(drop_y, low, 14.f, dt); root.y -= drop_y; run(root); }
+	if (flat) drop_y = 0; else if (sk < 1) { float low = 1e9f; for (int s = 0; s < 2; s++) { low = std::min(low, float(at[lf[s]].y - J[lf[s]].y)); low = std::min(low, float(at[lt[s]].y - J[lt[s]].y)); } if (vel > 3.f) low = std::min(low, .02f); drop_y = fresh ? low : damp(drop_y, low, 14.f, dt); root.y -= drop_y * (1 - sk); run(root); }
 	// ---------- взгляд: голова поворачивается к цели, шея и грудь помогают; остаток доделывают глаза
 	look_k = damp(look_k, gaze_k, 5.f, dt); { const Basis &H = rot[9]; const Vector3 fw = H.get_column(2), ch = rot[5].get_column(2); const float y0 = std::atan2(float(fw.x), float(fw.z)), p0 = std::asin(clampf(float(fw.y), -1, 1)), yc = std::atan2(float(ch.x), float(ch.z)); Vector2 want(y0, p0); if (gaze_k > .01f) { const Vector3 h = pos + Basis(Vector3(0, 1, 0), yaw).xform(at[9] + rot[9].xform(Vector3(0, .06f, .06f))); const Vector3 d = gaze - h; const float ya = std::atan2(float(d.x), float(d.z)) - yaw, wr = std::remainder(ya - yc, TAU_F); if (std::abs(wr) < 2.3f) want = Vector2(yc + clampf(wr, -1.25f, 1.25f), clampf(std::atan2(float(d.y), std::hypot(float(d.x), float(d.z))), -.75f, .65f)); } if (fresh) look_a = want; look_a = look_a.lerp(want, 1 - std::exp(-6.f * dt));
 		const float yw = lerpf(y0, y0 + std::remainder(float(look_a.x) - y0, TAU_F) * .82f, look_k), pw = lerpf(p0, p0 + (float(look_a.y) - p0) * .85f, look_k); eyes = Vector2(std::remainder(float(look_a.x) - yw, TAU_F), look_a.y - pw) * look_k;
 		if (look_k > .01f) { const Vector3 up = H.get_column(1), to(std::sin(yw) * std::cos(pw), std::sin(pw), std::cos(yw) * std::cos(pw)); const Vector3 rt0 = Vector3(0, 1, 0).cross(to).normalized(), up0 = to.cross(rt0), side = up.cross(fw); const float roll = clampf(std::atan2(float(up.dot(rt0)), float(up.dot(up0))), -.6f, .6f) * (1 - .75f * look_k); (void)side; const Basis G = Basis(rt0, up0, to) * Basis(Vector3(0, 0, 1), -roll); const Quaternion D = (G * H.transposed()).get_quaternion(); const float part[5] = { .10f, .26f, .46f, .70f, 1.f }; for (int i = 5; i <= 9; i++) { const Basis g = Basis(mixq(Quaternion(), D, part[i - 5])) * rot[i]; const Basis pg = i == 5 ? rot[4] : wasr[i - 6]; wasr[i - 5] = g; q[i] = (pg.transposed() * g).get_quaternion(); } run(root); } }
+}
+
+/** Руки тянутся к своим точкам: плечо и предплечье складываются в локте, кость сама не скручивается. */
+void Figure::arms(float dt) {
+	const float h = b->height / 1.75f; for (int s = 0; s < 2; s++) {
+		Reach &R = reach[s]; R.now = fresh ? R.k : damp(R.now, R.k, 9.f, dt); if (R.now < .004f) continue; const int u = s ? 19 : 12, e = u + 2, w_ = u + 4; const Vector3 A = at[u], W0 = at[w_], E0 = at[e]; const float l1 = float(E0.distance_to(A)), l2 = float(W0.distance_to(E0)); Vector3 W = W0.lerp(R.to * h, smooth(0, 1, R.now)); Vector3 d = W - A; float L = float(d.length()); const float M = (l1 + l2) * .995f; if (L > M) { d *= M / L; L = M; W = A + d; } if (L < .05f) continue; const Vector3 n = d / L; const float a = clampf((l1 * l1 - l2 * l2 + L * L) / (2 * L), -l1, l1), r = std::sqrt(std::max(0.f, l1 * l1 - a * a));
+		Vector3 pole = Vector3(s ? -R.out : R.out, -.8f, -.35f); pole = pole.lerp((E0 - (A + n * n.dot(E0 - A))).normalized(), 1 - smooth(0, 1, R.now)); pole -= n * n.dot(pole); if (pole.length_squared() < 1e-5f) continue; const Vector3 E = A + n * a + pole.normalized() * r; const Basis D1(arc(E0 - A, E - A)); for (int i = u; i < e; i++) { at[i] = A + D1.xform(at[i] - A); rot[i] = D1 * rot[i]; }
+		const Vector3 W1 = E + D1.xform(W0 - E0); const Basis D2 = Basis(arc(W1 - E, W - E)) * D1; for (int i = e; i <= w_; i++) { at[i] = E + D2.xform(at[i] - E0); rot[i] = D2 * rot[i]; } if (R.turn) { rot[w_] = Basis(mixq(rot[w_].get_quaternion(), R.way.get_quaternion(), smooth(0, 1, R.now))); const Vector3 ax = (b->joint[w_] - b->joint[w_ - 1]).normalized(); const Quaternion rel = (rot[w_ - 1].transposed() * rot[w_]).get_quaternion(); float tw = 2 * std::atan2(float(Vector3(rel.x, rel.y, rel.z).dot(ax)), float(rel.w)); tw = std::remainder(tw, TAU_F); rot[w_ - 1] = rot[w_ - 1] * Basis(ax, tw * .6f); }
+	}
 }
 
 void Figure::hands() {
@@ -108,9 +124,18 @@ void Figure::send(bool far) {
 }
 
 void Figure::update(float dt, const Vector3 &eye, bool vis) {
-	if (!b || cur < 0) return; const float d = float(eye.distance_to(pos + Vector3(0, 1, 0))); if (!vis || d > hide_d) { if (inst.is_valid()) RSrv()->instance_set_visible(inst, false); clock += dt; t += dt * rate; fresh = true; return; }
-	const int kind = shown == 0 ? (d > far_d + 3 ? 1 : 0) : (d > far_d ? 1 : 0); instance(kind); RSrv()->instance_set_visible(inst, true); pose(dt); if (!kind) { hands(); features(dt); } sway(dt); send(kind == 1); RSrv()->instance_set_transform(inst, body());
+	if (!b || cur < 0) return; const float d = float(eye.distance_to(pos + Vector3(0, 1, 0))); if (!vis || d > hide_d) { if (inst.is_valid()) RSrv()->instance_set_visible(inst, false); lit = false; clock += dt; t += dt * rate; fresh = true; return; }
+	int kind = shown == 0 ? (d > far_d + 3 ? 1 : 0) : (d > far_d ? 1 : 0); if (!(kind ? mfar : mnear).is_valid()) { if (quota <= 0) { if (shown < 0) return; kind = shown; } else quota -= kind ? 1 : 3; } /* новых тел — понемногу за кадр */ instance(kind); RSrv()->instance_set_visible(inst, true); lit = true; pose(dt); arms(dt); if (!kind) { hands(); features(dt); } sway(dt); if (std::getenv("FOLK")) for (size_t i = 0; i < at.size(); i++) if (!at[i].is_finite() || !rot[i].is_finite()) { five::say("НЕ ЧИСЛО: кость ", int(i), " движение ", S(f->clip[cur].name.c_str()), " скорость ", vel, " руки ", reach[0].now, " ", reach[1].now, " сиденье ", seat_k, " место ", pos); break; } send(kind == 1); RSrv()->instance_set_transform(inst, body());
 }
 Transform3D Figure::hand(int s) const { if (!b) return body(); const int w_ = f->bone(s ? "wrist.R" : "wrist.L"), m = f->bone(s ? "finger3-1.R" : "finger3-1.L"); const Vector3 g = at[w_] + rot[w_].xform((b->joint[m] - b->joint[w_]) * .8f); return body() * Transform3D(rot[w_], g); }
+
+void Figure::hold(int s, const Vector3 &p, const Vector3 &up, const Vector3 &way, float k, float out) { const Vector3 Y = up.normalized(), Z = (way - Y * Y.dot(way)).normalized(); Reach &R = reach[s]; R.way = Basis(Y.cross(Z), Y, Z) * gr[s].basis.transposed(); R.turn = true; R.to = p - R.way.xform(gr[s].origin) * (1.75f / height()); R.k = k; R.out = out; }
+Transform3D Figure::grip(int s) const { if (!b) return body(); const int w_ = s ? 23 : 16; return body() * Transform3D(rot[w_] * gr[s].basis, at[w_] + rot[w_].xform(gr[s].origin)); }
+/** Для мастера: где кисти в каждом движении — по этому подбираются орудия. */
+void Figure::study() {
+	const Vector3 p0 = pos; const float y0 = yaw; pos = Vector3(); yaw = 0; for (const auto &c : f->clip) { Vector3 m[2], ax[2]; float dd = 0, d0 = 9, d1 = 0; play(c.name.c_str(), 0, 1, 0); for (int i = 0; i < 24; i++) { fresh = true; t = c.sec * i / 24; pose(0); for (int s = 0; s < 2; s++) { const Transform3D g = grip(s); m[s] += g.origin / 24; ax[s] += g.basis.get_column(1) / 24; } const float d = float(grip(0).origin.distance_to(grip(1).origin)); dd += d / 24; d0 = std::min(d0, d); d1 = std::max(d1, d); }
+		const auto v = [](const Vector3 &a) { return String::num(a.x, 2) + S(" ") + String::num(a.y, 2) + S(" ") + String::num(a.z, 2); }; five::say("  ", S(c.name.c_str()), " | лев ", v(m[0]), " ось ", v(ax[0]), " | прав ", v(m[1]), " ось ", v(ax[1]), " | между ", String::num(dd, 2), " (", String::num(d0, 2), "…", String::num(d1, 2), ") голова ", v(at[9])); }
+	pos = p0; yaw = y0; fresh = true;
+}
 
 } // namespace five

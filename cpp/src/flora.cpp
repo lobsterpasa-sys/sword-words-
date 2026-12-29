@@ -22,7 +22,7 @@ static Ref<ArrayMesh> read_mesh(const Array &lod, const uint8_t *base, const Ref
 	for (int k = 0; k < 2; k++) {
 		if (lod[k].get_type() != Variant::DICTIONARY) continue; const Dictionary d = lod[k]; const int n = d["n"], ni = d["k"], lay = d["l"]; const uint8_t *p = base + int64_t(d["o"]); const Array lo = d["lo"], st = d["st"], ul = d["ul"], us = d["us"]; const Vector3 L(lo[0], lo[1], lo[2]), Q(st[0], st[1], st[2]); const Vector2 UL(ul[0], ul[1]), US(us[0], us[1]);
 		const uint16_t *P = (const uint16_t *)p, *U = P + size_t(n) * 3; const int8_t *N = (const int8_t *)(U + size_t(n) * 2), *G = N + size_t(n) * 4; const uint8_t *C = (const uint8_t *)(G + size_t(n) * 4); const uint8_t *I = C + size_t(n) * 4;
-		PackedVector3Array v, nn; PackedVector2Array uv, uv2; PackedFloat32Array t; PackedColorArray c; PackedInt32Array ix; v.resize(n); nn.resize(n); uv.resize(n); uv2.resize(n); t.resize(n * 4); c.resize(n); ix.resize(ni);
+		PackedVector3Array v, nn; PackedVector2Array uv, uv2; PackedFloat32Array t; PackedColorArray c; PackedInt32Array ix; v.resize(n); nn.resize(n); uv.resize(n); uv2.resize(n); t.resize(n * 4); c.resize(n + 1); c.resize(n); /* запас в один цвет: эмулятор телефона читает чуть дальше конца */ ix.resize(ni);
 		for (int i = 0; i < n; i++) {
 			v.set(i, L + Vector3(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]) * Q); nn.set(i, Vector3(N[i * 4], N[i * 4 + 1], N[i * 4 + 2]).normalized()); uv.set(i, UL + Vector2(U[i * 2], U[i * 2 + 1]) * US); uv2.set(i, Vector2(float(lay), 0));
 			for (int q = 0; q < 4; q++) t.set(i * 4 + q, q < 3 ? G[i * 4 + q] / 127.f : (G[i * 4 + 3] < 0 ? -1.f : 1.f)); c.set(i, Color(C[i * 4] / 255.f, C[i * 4 + 1] / 255.f, C[i * 4 + 2] / 255.f, C[i * 4 + 3] / 255.f));

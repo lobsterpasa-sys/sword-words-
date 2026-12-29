@@ -77,7 +77,7 @@ void read_surf(In &in, Surf &s) {
 
 void add_surface(const Ref<ArrayMesh> &mesh, const Surf &s, const Ref<Material> &material) {
 	const uint32_t n = s.n; PackedVector3Array V, N; PackedVector2Array U; PackedColorArray C; PackedFloat32Array T; PackedByteArray M; PackedInt32Array I;
-	V.resize(n); N.resize(n); U.resize(n); C.resize(n); T.resize(n * 4); M.resize(n * 4); I.resize(s.ni);
+	V.resize(n); N.resize(n); U.resize(n); C.resize(n + 1); C.resize(n); T.resize(n * 4); M.resize(n * 4); I.resize(s.ni);
 	Vector3 *v = V.ptrw(), *nn = N.ptrw(); Vector2 *u = U.ptrw(); Color *c = C.ptrw(); float *t = T.ptrw(); uint8_t *m = M.ptrw(); int32_t *idx = I.ptrw();
 	memcpy((void *)v, s.P.data(), sizeof(Vector3) * n); memcpy((void *)u, s.T.data(), sizeof(Vector2) * n); memcpy(m, s.M.data(), n * 4);
 	std::vector<Vector3> tu(n), tv(n);

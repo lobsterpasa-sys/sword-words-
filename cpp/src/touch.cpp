@@ -21,7 +21,7 @@ Touch::Place Touch::base(int p) {
 	switch (p) { case STICK: return { 0, 1, 168, -176 }; case USE: return { 1, 1, -128, -246 }; case ALT: return { 1, 1, -262, -222 }; case JUMP: return { 1, 1, -92, -106 }; case CROUCH: return { 1, 1, -204, -92 }; case ITEM: return { 1, 1, -230, -342 }; case TORCH: return { 1, 1, -72, -372 }; case CHAT: return { 0, 1, 70, -372 }; case BELT: return { .5f, 1, 0, 0 }; case MENU: return { 1, 0, -50, 48 }; case MAP: return { 1, 0, -126, 48 }; case BOOK: return { 1, 0, -202, 48 }; case WAIT: return { 1, 0, -278, 48 }; default: return Place(); }
 }
 void Touch::reset() { for (int i = 0; i < PARTS; i++) lay[i] = base(i); }
-void Touch::mirror() { for (Place &q : lay) if (&q != &lay[BELT]) { q.ax = 1 - q.ax; q.x = -q.x; } }
+void Touch::mirror() { for (Place &q : lay) if (&q != &lay[BELT] && q.ay > 0) { /* верхний ряд остаётся: слева часы */ q.ax = 1 - q.ax; q.x = -q.x; } }
 String Touch::pack() const { String s; for (int i = 0; i < PARTS; i++) { const Place &q = lay[i]; s += String(P[i].id) + " " + String::num(q.ax, 1) + " " + String::num(q.ay, 1) + " " + String::num(q.x, 0) + " " + String::num(q.y, 0) + " " + String::num(q.s, 2) + " " + itos(q.off) + ";"; } return s; }
 void Touch::load(const String &s) {
 	reset(); const PackedStringArray a = s.split(";", false); const auto edge = [](float v) { return v < .25f ? 0.f : v > .75f ? 1.f : .5f; }; for (int k = 0; k < a.size(); k++) { const PackedStringArray w = a[k].split(" ", false); if (w.size() < 7) continue; for (int i = 0; i < PARTS; i++) if (w[0] == String(P[i].id)) { Place &q = lay[i]; q.ax = edge(w[1].to_float()); q.ay = edge(w[2].to_float()); q.x = clampf(w[3].to_float(), -3000, 3000); q.y = clampf(w[4].to_float(), -3000, 3000); q.s = clampf(w[5].to_float(), .5f, 2); q.off = P[i].hide && w[6].to_int() > 0; } }
@@ -51,7 +51,7 @@ void Touch::put(int p, const Vector2 &c) {
 }
 /** Пояс: место, размер. Середина пояса — его нижний край. */
 void Touch::place_belt() {
-	if (!belt) return; const Vector2 V = get_size(); belt->k = lay[BELT].s * size; const float w = belt->width() * .5f, h = belt->height(), a = ui->safe[0] + 8, b = float(V.x) - ui->safe[1] - 8; Vector2 c = pos(BELT); if (lay[BELT].ay == 0) c.y = std::max(float(c.y), h + 6); c.x = b - a > w * 2 ? clampf(float(c.x), a + w, b - w) : (a + b) / 2; c.y = clampf(float(c.y), h, float(V.y)); belt->shift = Vector2(c.x - V.x * .5f, c.y - V.y); belt->queue_redraw();
+	if (!belt) return; const Vector2 V = get_size(); belt->k = lay[BELT].s * size; const float w = belt->width() * .5f, h = belt->height(), a = std::max(ui->safe[0] + 8, talk && lay[BELT].ay > 0 ? wide + 12 : 0.f), b = float(V.x) - ui->safe[1] - 8; Vector2 c = pos(BELT); if (lay[BELT].ay == 0) c.y = std::max(float(c.y), h + 6); c.x = b - a > w * 2 ? clampf(float(c.x), a + w, b - w) : (a + b) / 2; c.y = clampf(float(c.y), h, float(V.y)); belt->shift = Vector2(c.x - V.x * .5f, c.y - V.y); belt->queue_redraw();
 }
 
 // ---------- пальцы ----------
@@ -79,7 +79,7 @@ bool Touch::event(const Ref<InputEvent> &e) {
 	} return false;
 }
 void Touch::update(float dt) {
-	if (belt && seen != double(get_size().x) * 10000 + get_size().y + size + ui->safe[0] * .01) { seen = double(get_size().x) * 10000 + get_size().y + size + ui->safe[0] * .01; place_belt(); queue_redraw(); } if (!live && !F.empty() && !editing) lift(); bool on = false; for (float &g : glow) if (g > 0) { g = std::max(0.f, g - dt * 4.5f); on = true; } for (Finger &f : F) { f.t += dt; if (f.part == ITEM && !f.far && !f.held && f.t > .55f) { f.held = true; if (tap) tap(ITEM, true); } if (f.part > STICK && f.part != BELT) { glow[f.part] = std::max(glow[f.part], .6f); on = true; } }
+	if (const double q = double(get_size().x) * 10000 + get_size().y + size + ui->safe[0] * .01 + (talk ? wide * 1e8 : 0); belt && seen != q) { seen = q; place_belt(); queue_redraw(); } if (!live && !F.empty() && !editing) lift(); bool on = false; for (float &g : glow) if (g > 0) { g = std::max(0.f, g - dt * 4.5f); on = true; } for (Finger &f : F) { f.t += dt; if (f.part == ITEM && !f.far && !f.held && f.t > .55f) { f.held = true; if (tap) tap(ITEM, true); } if (f.part > STICK && f.part != BELT) { glow[f.part] = std::max(glow[f.part], .6f); on = true; } }
 	if (editing) { const Vector2 V = get_size(), m = bar->get_combined_minimum_size(); bar->set_size(m); bar->set_position(Vector2((V.x - m.x) / 2, V.y * .32f)); } if (on || is_visible_in_tree()) queue_redraw();
 }
 

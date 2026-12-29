@@ -70,6 +70,7 @@ class ChatBox : public Control {
 protected:
 	static void _bind_methods() {}
 public:
+	float edge() const { return on && panel ? float(panel->get_position().x + panel->get_size().x) : 0; } /* правый край окна: до него пояс не доходит */
 	std::function<void(const char *fn, const Variant &arg)> call; std::function<void()> focus; bool on = false, soft = false; /* soft — телефон: клавиатура только по просьбе */ int who = -1; Speech *in = nullptr; Ref<Font> bold, text;
 	void build(Ui *u); void cmd(const Array &a); void update(float dt);
 	bool typing() const { return on && in->has_focus(); } bool typed() const { return typing() && !in->get_text().strip_edges().is_empty(); }

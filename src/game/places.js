@@ -30,6 +30,9 @@ export const PLACES = {
   chapel: ['Лесная часовня', 'Маленькая, тихая, забытая почти всеми.'],
   camp: ['Лагерь охотников', 'Костёр, палатка и охотник из Тирнвальда.'],
   light: ['Старый маяк', 'Край земли. Дальше только море.'],
+  nail: ['Гильдия «Медный Гвоздь»', 'Самая старая и самая шумная из трёх. В зале горячий суп, посередине столб, в котором у каждого свой гвоздь.'],
+  glove: ['Гильдия «Белая Перчатка»', 'Тихие голоса, белые скатерти и поединки по утрам. Здесь судят не по силе, а по слову.'],
+  owl: ['Гильдия «Сова и Фонарь»', 'Картографы, следопыты и звездочёты. Огонь в верхнем окне не гаснет никогда.'],
 };
 /** Список мест вокруг действующей столицы. key — имя места внутри страны, id — единственный на весь мир (в сохранении). */
 export function makePlaces(city) {
@@ -37,6 +40,7 @@ export function makePlaces(city) {
   if (R.marks) R.marks(city, add, room); else {
   add('square', 0, 0, 19, { top: 5 }); for (const k of ['tavern', 'hall', 'cathedral', 'smithy', 'barracks', 'stable']) { const m = P.marks[k]; if (m) add(k, m.rect.x, m.rect.z, Math.hypot(m.rect.hx, m.rect.hz) + 3, { top: { cathedral: 34, hall: 22, tavern: 14 }[k] || 9, rect: m.rect }); }
   const c = P.castle; add('castle', c.x, c.z + 6, 27, { top: 24 }); for (const [id, top] of [['belfry', 20], ['throne', 14], ['keep', 26], ['library', 8]]) { const o = city.interiors.find((i) => i.id === id); if (o) add(id, o.rect.x, o.rect.z, 0, { room: id, top, y: o.y0 }); }
+  for (const k of ['nail', 'glove', 'owl']) { const m = P.marks[k]; if (m) add(k, m.rect.x, m.rect.z, Math.hypot(m.rect.hx, m.rect.hz) + 4, { top: k === 'owl' ? 20 : 12, rect: m.rect, y: m.y }); }
   if (P.park) add('park', P.park.x, P.park.z, Math.min(P.park.hx, P.park.hz) + 1, { top: 4, rect: P.park }); if (P.graveyard) add('graveyard', P.graveyard.x, P.graveyard.z, Math.min(P.graveyard.hx, P.graveyard.hz) + 1, { top: 4, rect: P.graveyard });
   for (const G of city.gates) { const id = { S: 'gateS', W: 'gateW', E: 'gateE' }[G.id]; if (id) add(id, G.rect.x, G.rect.z, 11, { top: 13 }); } add('wall', 0, 0, 0, { wall: true, hide: true });
   if (city.bridge) add('bridge', city.bridge.rect.x, city.bridge.rect.z, 15, { top: 5, y: 7 }); if (city.dock) add('dock', city.dock.rect.x, city.dock.rect.z, 9, { top: 3, y: city.dock.y });

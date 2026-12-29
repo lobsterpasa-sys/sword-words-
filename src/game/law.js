@@ -1,4 +1,5 @@
 import { openTo } from '../world/names.js';
+import { guild } from './guilds.js';
 import { KNOCK, THIEF, THIEF_SEEN } from '../life/lines.js';
 import { hash01, hashStr } from '../core/rng.js';
 import { hhmm } from './time.js';
@@ -16,7 +17,7 @@ export class Law {
   h() { return this.g.clock.min / 60; }
   /** Открыто ли здание для всех прямо сейчас. */
   free(o) {
-    const q = o.house, t = this.h(); if (!q) return o.id !== 'royal'; if (q.open) return t >= q.open[0] && t < q.open[1]; if (q.id === 'royal') return false; if (q.id === 'library') return t >= 7 && t < 20; if (q.id === 'tavern') return true; if (q.id === 'hall') return t >= 7 && t < 19; if (q.id === 'smithy') return t >= 6.5 && t < 20; if (q.id === 'barracks') return t >= 6 && t < 22;
+    const q = o.house, t = this.h(); if (!q) return o.id !== 'royal'; if (q.open) return t >= q.open[0] && t < q.open[1]; if (q.id === 'royal') return false; if (q.id === 'library') return t >= 7 && t < 20; if (q.id === 'tavern' || q.guild || guild(q.id)) return true; if (q.id === 'hall') return t >= 7 && t < 19; if (q.id === 'smithy') return t >= 6.5 && t < 20; if (q.id === 'barracks') return t >= 6 && t < 22;
     return !!worksIn(q) && !q.outside && t >= 8 && t < 19;
   }
   /** Ключ дома; у каждой страны свои. */

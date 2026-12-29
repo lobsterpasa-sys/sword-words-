@@ -34,7 +34,7 @@ protected:
 public:
 	const Brush *b = nullptr; Cell cells[8]; int sel = -1, coins = 0; float need[4] = { 100, 100, 100, 100 }; String held; float held_t = 0; double t = 0; std::function<void(int)> pick; std::function<void()> bag; bool loose = false; // loose — мышь на экране
 	void _draw() override; bool _has_point(const Vector2 &p) const override; void _gui_input(const Ref<InputEvent> &e) override; void update(float dt);
-	static constexpr float C = 62, G = 6; Rect2 at(int i) const; // 8 — рюкзак
+	static constexpr float C = 62, G = 6; float k = 1; Vector2 shift; Rect2 at(int i) const; /* 8 — рюкзак */ float width() const { return (C * 10 + G * 9 + 144) * k; } float height() const { return (C + 14 + 26) * k; }
 };
 
 /** Реплики над головами, компас и метка. */
@@ -62,13 +62,13 @@ class ChatBox : public Control {
 protected:
 	static void _bind_methods() {}
 public:
-	std::function<void(const char *fn, const Variant &arg)> call; std::function<void()> focus; bool on = false; int who = -1; Speech *in = nullptr; Ref<Font> bold, text;
+	std::function<void(const char *fn, const Variant &arg)> call; std::function<void()> focus; bool on = false, soft = false; /* soft — телефон: клавиатура только по просьбе */ int who = -1; Speech *in = nullptr; Ref<Font> bold, text;
 	void build(Ui *u); void cmd(const Array &a); void update(float dt);
 	bool typing() const { return on && in->has_focus(); } bool typed() const { return typing() && !in->get_text().strip_edges().is_empty(); }
 	/** Начать писать; отвлечься и смотреть по сторонам. */
-	void take(); void look(); int lines() const { return int(L.size()); } String last(int k = 0) const { return k < int(L.size()) ? L[L.size() - 1 - k].text : String(); } std::vector<String> chips_now;
+	void take(bool force = false); void look(); int lines() const { return int(L.size()); } String last(int k = 0) const { return k < int(L.size()) ? L[L.size() - 1 - k].text : String(); } std::vector<String> chips_now;
 private:
-	struct Line { String who, text; int k = 0; bool by = false; float t = 0; }; std::deque<Line> L; Ui *ui = nullptr; Control *panel = nullptr, *feed = nullptr, *chips = nullptr; Label *name = nullptr, *sub = nullptr, *dots = nullptr; RichTextLabel *log = nullptr, *old[3] = {}; float sway = 0, dot_t = 0, W = 450, H = 400; int sway_to = 0, shown = 0; Color tone; bool wait = false; String fmt(const Line &l) const; void line(const Array &a); void set_chips(const Array &a); void people(const Array &a); Array last_chips;
+	struct Line { String who, text; int k = 0; bool by = false; float t = 0; }; std::deque<Line> L; Ui *ui = nullptr; Control *panel = nullptr, *chips = nullptr; BoxContainer *feed = nullptr; Label *name = nullptr, *sub = nullptr, *dots = nullptr; RichTextLabel *log = nullptr, *old[3] = {}; float sway = 0, dot_t = 0, W = 450, H = 400; int sway_to = 0, shown = 0; Color tone; bool wait = false; String fmt(const Line &l) const; void line(const Array &a); void set_chips(const Array &a); void people(const Array &a); Array last_chips;
 };
 
 } // namespace five

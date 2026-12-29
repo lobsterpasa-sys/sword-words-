@@ -47,6 +47,10 @@ g_night={
 "type": "float",
 "value": 0.0
 }
+g_expo={
+"type": "float",
+"value": 1.0
+}
 g_relief={
 "type": "float",
 "value": 0.0

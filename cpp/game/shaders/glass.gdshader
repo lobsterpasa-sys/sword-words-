@@ -11,5 +11,5 @@ void fragment() {
 	vec3 N = normalize(NORMAL + (TANGENT * r.x + BINORMAL * r.y) * 0.05 * (1.0 - lead)); NORMAL = N;
 	float lit = step(mt.w / 255.0, 0.62) * g_night;
 	ALBEDO = mix(vec3(0.03, 0.035, 0.035), vec3(0.055, 0.05, 0.045), lead); ROUGHNESS = mix(0.12, 0.6, lead); METALLIC = mix(0.0, 0.5, lead); SPECULAR = 0.7;
-	EMISSION = vec3(1.0, 0.5, 0.17) * lit * (1.0 - lead) * (0.42 + 0.25 * hash12(id));
+	EMISSION = vec3(1.0, 0.5, 0.17) * lit * (1.0 - lead) * (0.42 + 0.25 * hash12(id)) * g_expo;
 }

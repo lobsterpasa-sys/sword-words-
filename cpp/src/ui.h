@@ -35,7 +35,7 @@ public:
 };
 
 /** Настройки игрока; лежат отдельно от сохранения. */
-struct Prefs { int quality = -1; float fov = 72, sens = 1, view = 1, volume = .8f, music = .5f, day = 30; bool full = true, vsync = true, bob = true, invert = false, stats = false, hints = true; int real = 2, feed = 0; // real — качество, которое сейчас стоит; feed — чьи слова попадают в ленту: рядом, все, никакие
+struct Prefs { int quality = -1; float fov = 72, sens = 1, view = 1, volume = .8f, music = .5f, day = 30; bool full = true, vsync = true, bob = true, invert = false, stats = false, hints = true; float pad = 1, dim = .85f, scale = 1; String lay; /* телефон: размер и яркость кнопок, крупность надписей, расстановка */ int real = 2, feed = 0; // real — качество, которое сейчас стоит; feed — чьи слова попадают в ленту: рядом, все, никакие
 	void load(); void save() const; };
 
 /** Подписи мест поверх картинки: осмотреться с высоты. */
@@ -55,7 +55,7 @@ protected:
 
 public:
 	enum Screen { PLAY, LOAD, TITLE, PAUSE, SETTINGS, MAP, READ, JOURNAL, MENU, LIFE };
-	Screen screen = LOAD; Prefs *prefs = nullptr; Atlas *atlas = nullptr; Tags *tags = nullptr; Ref<Font> head, text, bold, book;
+	bool touch = false; float safe[2] = { 0, 0 }, kb_test = 0; int dpi = 0; /* телефон; отступы от выреза камеры; для проверки: высота клавиатуры и плотность экрана */ float keyboard() const; std::function<void()> on_layout; Screen screen = LOAD; Prefs *prefs = nullptr; Atlas *atlas = nullptr; Tags *tags = nullptr; Ref<Font> head, text, bold, book;
 	std::function<void()> on_resume, on_quit, on_title, on_prefs, on_journal; std::function<void(Town *)> on_travel; bool has_save = false;
 	std::function<void(const String &name, int she)> on_new; std::function<void(const String &tab)> on_tab; std::function<void(const Variant &)> on_mark; std::function<void(double x, double z, const String &name)> on_pin; std::function<void(const String &k, int minutes)> on_choice; Control *hud = nullptr, *root = nullptr; Ref<Theme> theme;
 	void build(Prefs *p, Towns *towns, const Land *land, const Paint *paint);
@@ -68,7 +68,7 @@ public:
 	Label *label(Node *to, const String &s, const Ref<Font> &f, int size, const Color &c); Tap *button(Node *to, const String &s, std::function<void()> go, bool main = false); VBoxContainer *panel(Control *to, float w, const String &title); Control *sheet(); Tap *small(Node *to, const String &s, std::function<void()> go, bool main = false); // small — кнопка пониже
 private:
 	Control *mjour = nullptr, *mmenu = nullptr, *mlife = nullptr; VBoxContainer *jrows = nullptr, *opts = nullptr; Control *jtabs = nullptr; Label *mhead = nullptr, *mtext = nullptr; LineEdit *lbox = nullptr; int she = -1; String jtab; void build_pages(); struct Note { PanelContainer *q = nullptr; Label *l = nullptr; float t = 0; } notes[3];
-	Label *time = nullptr, *date = nullptr, *title = nullptr, *sub = nullptr, *what = nullptr, *dbg = nullptr, *lname = nullptr, *mnote = nullptr; RichTextLabel *key = nullptr; ProgressBar *bar = nullptr; ColorRect *veil = nullptr; Control *dot = nullptr, *box = nullptr, *mload = nullptr, *mtitle = nullptr, *mpause = nullptr, *mset = nullptr, *mmap = nullptr, *mread = nullptr; Label *mname = nullptr, *mkind = nullptr; Tap *mgo = nullptr, *mcont = nullptr; VBoxContainer *rows = nullptr; RichTextLabel *page = nullptr; Label *ptitle = nullptr; Tap *pnext = nullptr; Array pages; int pi = 0; Screen from = TITLE; float fade_k = 1, fade_to = 1, fade_v = 2, place_t = 0, place_T = 5, scale_was = 0; String last_prompt;
+	Label *time = nullptr, *date = nullptr, *title = nullptr, *sub = nullptr, *what = nullptr, *dbg = nullptr, *lname = nullptr, *mnote = nullptr; RichTextLabel *key = nullptr; ProgressBar *bar = nullptr; ColorRect *veil = nullptr; Control *dot = nullptr, *box = nullptr, *mload = nullptr, *mtitle = nullptr, *mpause = nullptr, *mset = nullptr, *mmap = nullptr, *mread = nullptr; Label *mname = nullptr, *mkind = nullptr; Tap *mgo = nullptr, *mcont = nullptr; VBoxContainer *rows = nullptr; RichTextLabel *page = nullptr; Label *ptitle = nullptr; Tap *pnext = nullptr; Array pages; int pi = 0; Screen from = TITLE; float fade_k = 1, fade_to = 1, fade_v = 2, place_t = 0, place_T = 5, scale_was = 0; String last_prompt; ScrollContainer *sset = nullptr, *sjour = nullptr, *sread = nullptr; Control *ptime = nullptr; Vector2 size_was; void fit();
 	void row(const String &name, Control *c); void fill_settings(); Control *seg(const std::vector<String> &names, int cur, std::function<void(int)> go); Control *slide(double a, double b, double st, double v, std::function<String(double)> show, std::function<void(double)> go); void turn_page(int d);
 };
 String kind_name(const Town &t);

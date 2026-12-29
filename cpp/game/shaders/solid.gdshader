@@ -38,11 +38,11 @@ void fragment() {
 	vec3 alb = base * t * (0.80 + 0.38 * big); if (met > 0.5) { float g = dot(alb, vec3(0.2126, 0.7152, 0.0722)); alb = mix(alb, vec3(g * 1.02, g, g * 0.97), 0.85 * smoothstep(0.0, 0.12, (alb.b - alb.r) / max(g, 0.001))); } /* сталь серая, а не голубая */ ro = clamp(ro - gloss * 0.55, 0.08, 1.0);
 	float ao = COLOR.a * mix(0.55, 1.0, b.w); AO = ao; AO_LIGHT_AFFECT = 0.25;
 	EMISSION = vec3(0.0);
-	if (em > 2.5 && em < 3.5) { EMISSION = vec3(1.0, 0.22, 0.03) * mix(5.0, 1.4, lampk) * a.a; }
-	else if (em > 4.5 && em < 5.5) { EMISSION = base * mix(4.0, 1.2, lampk); }
-	else if (em > 1.5 && em < 2.5) { EMISSION = vec3(1.0, 0.55, 0.2) * 1.6 * lampk; }
-	else if (em > 9.5 && em < 10.5) { EMISSION = base * base * mix(2.2, 0.75, lampk); } // грибы и кристаллы
-	else if ((em > 6.5 && em < 7.5) || (em > 10.5 && em < 11.5)) { float k = em > 9.0 ? 1.0 : g_night, p = sin(g_time * (0.9 + mt.w * 0.005) + mt.w); EMISSION = base * 3.2 * k * smoothstep(-0.2, 0.9, p); if (k * p < -0.15) discard; }
+	if (em > 2.5 && em < 3.5) { EMISSION = vec3(1.0, 0.22, 0.03) * mix(5.0, 1.4, lampk) * a.a * g_expo; }
+	else if (em > 4.5 && em < 5.5) { EMISSION = base * mix(4.0, 1.2, lampk) * g_expo; }
+	else if (em > 1.5 && em < 2.5) { EMISSION = vec3(1.0, 0.55, 0.2) * 1.6 * lampk * g_expo; }
+	else if (em > 9.5 && em < 10.5) { EMISSION = base * base * mix(2.2, 0.75, lampk) * g_expo; } // грибы и кристаллы
+	else if ((em > 6.5 && em < 7.5) || (em > 10.5 && em < 11.5)) { float k = em > 9.0 ? 1.0 : g_night, p = sin(g_time * (0.9 + mt.w * 0.005) + mt.w); EMISSION = base * 3.2 * k * smoothstep(-0.2, 0.9, p) * g_expo; if (k * p < -0.15) discard; }
 	else if (em > 5.5 && em < 6.5) { EMISSION = (g_sky0 * 1.5 + g_sky1 * 0.4) * 1.3; }
 	ALBEDO = clamp(alb, 0.0, 0.92); ROUGHNESS = ro; METALLIC = met; SPECULAR = 0.42;
 	if (room < 0.5) {

@@ -3,6 +3,7 @@ shader_type sky;
 render_mode use_quarter_res_pass;
 #endif
 // Небо: воздух из готовой картинки, солнце, луна, звёзды и объёмные облака.
+global uniform float g_expo;
 uniform sampler2D air : filter_linear, repeat_disable;
 uniform sampler3D vapor : filter_linear, repeat_enable;
 uniform vec3 sun = vec3(0.0, 1.0, 0.0); uniform vec3 moon = vec3(0.0, -1.0, 0.0); uniform vec3 sun_col = vec3(20.0); uniform vec3 up_col = vec3(0.2, 0.35, 0.7);
@@ -47,6 +48,6 @@ void sky() {
 					float band = texture(vapor, vec3(d.xz * 0.8, d.y * 0.5 + 0.3)).r; vec3 mw = normalize(vec3(0.5, 0.35, 0.8)); float m = exp(-pow(dot(d, mw) * 4.2, 2.0)); c += vec3(0.0016, 0.0018, 0.0026) * m * smoothstep(0.35, 0.9, band) * weather.w * smoothstep(0.0, 0.3, d.y); }
 				float y = acos(clamp(dot(d, moon), -1.0, 1.0)); if (y < 0.03 && moon.y > -0.05) { float dk = smoothstep(0.0125, 0.0117, y); vec3 u = normalize(cross(moon, vec3(0.0, 1.0, 0.1))), v = cross(u, moon); vec2 p = vec2(dot(d, u), dot(d, v)) / 0.012; vec3 n = vec3(p, sqrt(max(0.0, 1.0 - dot(p, p)))); float mar = texture(vapor, vec3(p * 0.22 + 0.4, 0.5)).r; float lit = clamp(dot(normalize(vec3(dot(sun, u), dot(sun, v), -dot(sun, moon))), n) * 1.6 + 0.06, 0.02, 1.0); c = mix(c, vec3(0.62, 0.64, 0.66) * mix(0.55, 1.1, smoothstep(0.25, 0.75, mar)) * lit * mix(0.30, 0.9, 1.0 - weather.w) + c * 0.3, dk); c += vec3(0.02, 0.025, 0.035) * exp(-y * 90.0) * weather.w; } }
 		}
-		COLOR = c * (1.0 - k.a) + k.rgb;
+		COLOR = (c * (1.0 - k.a) + k.rgb) * g_expo;
 	}
 }

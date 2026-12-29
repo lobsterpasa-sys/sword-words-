@@ -7,6 +7,7 @@
 global uniform vec3 g_eye;
 global uniform vec2 g_origin;
 global uniform float g_time;
+global uniform float g_expo; // выдержка заранее: у телефонов узкий диапазон яркости кадра
 global uniform float g_night;   // 0 — день, 1 — ночь: светятся окна и фонари
 global uniform float g_wet;     // мокро после дождя
 global uniform float g_snow;    // лежит снег

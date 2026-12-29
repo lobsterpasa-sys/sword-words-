@@ -28,7 +28,7 @@ void World::setup(const String &d) {
 
 	env.instantiate(); env->set_tonemapper(Environment::TONE_MAPPER_AGX);
 	env->set_sdfgi_enabled(gi); env->set_sdfgi_use_occlusion(true); env->set_sdfgi_read_sky_light(true); env->set_sdfgi_cascades(5); env->set_sdfgi_min_cell_size(0.25f); env->set_sdfgi_bounce_feedback(0.45f); env->set_sdfgi_energy(1.35f);
-	env->set_ssao_enabled(true); env->set_ssao_radius(1.2f); env->set_ssao_intensity(1.15f); env->set_ssao_power(1.2f); env->set_glow_enabled(true); env->set_glow_intensity(0.35f); env->set_glow_bloom(0.02f);
+	env->set_ssao_enabled(true); env->set_ssao_radius(1.0f); env->set_ssao_intensity(1.0f); env->set_ssao_power(1.1f); env->set_glow_enabled(true); env->set_glow_intensity(0.35f); env->set_glow_bloom(0.02f);
 	env->set_fog_enabled(true); env->set_fog_sky_affect(0.f);
 	auto *we = memnew(WorldEnvironment); we->set_environment(env); add_child(we);
 	heaven.setup(this, &jobs, shader("sky"), env, low); heaven.clock.start("Аренбург"); heaven.frozen = true; glow.setup(this, [this](const char *n) { return shader(n); });

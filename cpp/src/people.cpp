@@ -17,7 +17,8 @@ Color wool(uint32_t k) { static const Color C[7] = { Color(.46f, .20f, .16f), Co
 
 void People::setup(World *w_, Body *b, const String &d) { w = w_; body = b; data = d; const String js = d + S("/soul.js"), bin = d + S("/soul.bin"); mind.start(FileAccess::file_exists(js) ? js : bin); }
 void People::clear() { mind.stop(); list.clear(); shown.clear(); old.clear(); }
-void People::quality(int q) { static const int C[4] = { 16, 28, 44, 64 }; static const float RR[4] = { 46, 60, 78, 95 }, F[4] = { 14, 20, 27, 34 }; const int K = q < 0 ? 0 : q > 3 ? 3 : q; cap = C[K]; R = RR[K]; far_d = F[K]; }
+String People::tally() const { int n[2] = { 0, 0 }; int64_t t[2] = { 0, 0 }; for (const auto &q : shown) if (q.second->f) { const int k = q.second->f->kind(); if (k >= 0) { n[k]++; t[k] += q.second->f->weight(); } } return S("люди: подробных ") + itos(n[0]) + S(" по ") + itos(t[0] / 1000) + S("т, дальних ") + itos(n[1]) + S(" по ") + itos(t[1] / 1000) + S("т"); }
+void People::limits(int most, float seen, float close) { cap = most; R = seen; far_d = close; for (auto &l : list) for (auto &m : l->men) if (m->f) m->f->far_d = close; }
 Life *People::here() const { for (auto &l : list) if (l->ready && l->t == w->towns.here) return l.get(); return nullptr; }
 bool People::ready() const { for (auto &l : list) if (!l->ready) return false; return true; }
 

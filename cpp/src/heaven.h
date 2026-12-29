@@ -34,6 +34,7 @@ public:
 	Vector3 sun_dir{ 0, 1, 0 }, moon_dir{ 0, -1, 0 }; Color sun_col, zenith, horizon; float night = 0, day_k = 1, exposure = 1, pre = 1; bool narrow = false; /* телефонный рендер: выдержка до записи кадра */
 	void setup(Node3D *parent, Jobs *jobs, const Ref<Shader> &sky, const Ref<Environment> &env, bool low);
 	void update(double dt, const float share[5], const Vector3 &eye, float height);
+	void steps(int n) { mat->set_shader_parameter("steps", n); } /* подробность облаков */
 	void set_time(int day, float hour) { clock.day = day; clock.min = hour * 60.; force = true; }
 	DirectionalLight3D *sun = nullptr, *moon = nullptr; Ref<ShaderMaterial> mat; Ref<Environment> env;
 	float inside = 0; // 1 — игрок в помещении: глаз привыкает к темноте

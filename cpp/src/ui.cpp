@@ -18,7 +18,7 @@ const Color GOLD(.953f, .863f, .627f), CREAM(.957f, .910f, .804f), DIM(.765f, .6
 std::function<void()> Tap::click;
 
 void Prefs::load() {
-	Ref<ConfigFile> c; c.instantiate(); if (c->load("user://settings.cfg") != OK) return; const String s = "игра"; const auto f = [&](const char *k, float v) { return float(c->get_value(s, S(k), v)); }; const auto b = [&](const char *k, bool v) { return bool(c->get_value(s, S(k), v)); };
+	Ref<ConfigFile> c; c.instantiate(); if (c->load("user://settings.cfg") != OK) return; fresh = false; const String s = "игра"; const auto f = [&](const char *k, float v) { return float(c->get_value(s, S(k), v)); }; const auto b = [&](const char *k, bool v) { return bool(c->get_value(s, S(k), v)); };
 	quality = int(c->get_value(s, "quality", quality)); real = std::max(0, std::min(3, int(c->get_value(s, "real", real)))); fov = clampf(f("fov", fov), 55, 105); sens = clampf(f("sens", sens), .1f, 4); view = clampf(f("view", view), .4f, 1.6f); volume = clampf(f("volume", volume), 0, 1); music = clampf(f("music", music), 0, 1); day = clampf(f("day", day), 10, 120); full = b("full", full); vsync = b("vsync", vsync); bob = b("bob", bob); invert = b("invert", invert); stats = b("stats", stats); hints = b("hints", hints); pad = clampf(f("pad", pad), .6f, 1.6f); dim = clampf(f("dim", dim), .2f, 1); scale = clampf(f("scale", scale), .75f, 1.35f); lay = c->get_value(s, "lay", String()); feed = std::max(0, std::min(2, int(c->get_value(s, "feed", feed))));
 }
 void Prefs::save() const {

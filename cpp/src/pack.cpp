@@ -39,10 +39,11 @@ struct Pile { int n = 0, w = 0, h = 0, fmt = 0, size = 0; PackedByteArray raw; }
 static bool read_pile(const PackedByteArray &b, const char *sig, Pile &o) {
 	if (b.size() < 24 || memcmp(b.ptr(), sig, 4) != 0) return false; uint32_t q[5]; memcpy(q, b.ptr() + 4, 20); o.n = int(q[0]); o.w = int(q[1]); o.h = int(q[2]); o.fmt = int(q[3]); o.size = int(q[4]); o.raw = b.slice(24).decompress(int64_t(o.size) * o.n, FileAccess::COMPRESSION_ZSTD); return o.raw.size() == int64_t(o.size) * o.n;
 }
+static bool thin_ = false; void thin_layers(bool on) { thin_ = on; }
 Ref<Texture2DArray> load_layers(const String &path, bool crisp) {
 	if (!FileAccess::file_exists(path)) { oops("нет файла: ", path); return Ref<Texture2DArray>(); } Pile a, t; if (!read_pile(FileAccess::get_file_as_bytes(path), "PKT1", a)) { oops("испорчен файл: ", path); return Ref<Texture2DArray>(); }
-	const bool top = crisp && has_crisp() && read_pile(crisp_file(path.get_file().get_basename() + S(".top")), "PKT2", t) && t.n == a.n && t.w == a.w * 2 && t.h == a.h * 2 && t.fmt == a.fmt; const int w = top ? t.w : a.w, h = top ? t.h : a.h;
-	TypedArray<Image> list; for (int i = 0; i < a.n; i++) { PackedByteArray b; if (top) { b = t.raw.slice(int64_t(t.size) * i, int64_t(t.size) * (i + 1)); b.append_array(a.raw.slice(int64_t(a.size) * i, int64_t(a.size) * (i + 1))); } else b = a.raw.slice(int64_t(a.size) * i, int64_t(a.size) * (i + 1)); list.push_back(Image::create_from_data(w, h, true, Image::Format(a.fmt), b)); }
+	const bool top = crisp && has_crisp() && read_pile(crisp_file(path.get_file().get_basename() + S(".top")), "PKT2", t) && t.n == a.n && t.w == a.w * 2 && t.h == a.h * 2 && t.fmt == a.fmt; int w = top ? t.w : a.w, h = top ? t.h : a.h; const int64_t cut = thin_ && !top && w >= 512 && (a.fmt == 19 || a.fmt == 21 || a.fmt == 22 || a.fmt == 35) ? int64_t((w + 3) / 4) * ((h + 3) / 4) * 16 : 0; if (cut) { w /= 2; h /= 2; }
+	TypedArray<Image> list; for (int i = 0; i < a.n; i++) { PackedByteArray b; if (top) { b = t.raw.slice(int64_t(t.size) * i, int64_t(t.size) * (i + 1)); b.append_array(a.raw.slice(int64_t(a.size) * i, int64_t(a.size) * (i + 1))); } else b = a.raw.slice(int64_t(a.size) * i + cut, int64_t(a.size) * (i + 1)); list.push_back(Image::create_from_data(w, h, true, Image::Format(a.fmt), b)); }
 	Ref<Texture2DArray> o; o.instantiate(); o->create_from_images(list); return o;
 }
 

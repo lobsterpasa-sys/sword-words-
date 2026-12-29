@@ -116,6 +116,7 @@ public:
 	bool gates_open = true; float room_far = 42; // дальше этого убранство комнат выгружается (проверки держат всё)
 	float reach = 1500.f, detail = 125.f, fine = 62.f;
 	bool open(const String &dir, Node3D *parent, Jobs *jobs, const Looks &looks);
+	void ranges(float detail, float fine, float reach); // докуда видно подробности: меняется и у того, что уже стоит
 	/** ex, ez — где игрок в мире; ey — высота ног. */
 	void update(double ex, double ey, double ez, double ox, double oz, float dt);
 	bool ready() const { return busy == 0 && !more; }
@@ -133,7 +134,7 @@ private:
 	PackedByteArray fetch(int id, int sub) const;
 	void read_room(int id, int sub, RoomData &d) const;
 	void build_step(Town &t); void drop(Town &t); void rooms(Town &t, float x, float y, float z); void open_room(Town &t, int i); void close_room(Town &t, int i);
-	MeshInstance3D *piece(const Part &p, Node3D *to); void hang(Door &d, Node3D *to, Town &t, int room);
+	void spread(MeshInstance3D *m, int kind) const; MeshInstance3D *piece(const Part &p, Node3D *to); void hang(Door &d, Node3D *to, Town &t, int room);
 	std::vector<std::pair<Town *, std::pair<int, int>>> moving; // двери в движении: город, (комната или −1, номер)
 	Door *door(Town &t, int room, int i) { return room < 0 ? &t.d->doors[i] : &t.d->rooms[room].doors[i]; }
 	friend class World;

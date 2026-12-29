@@ -35,7 +35,7 @@ public:
 };
 
 /** Настройки игрока; лежат отдельно от сохранения. */
-struct Prefs { int quality = -1; float fov = 72, sens = 1, view = 1, volume = .8f, music = .5f, day = 30; bool full = true, vsync = true, bob = true, invert = false, stats = false, hints = true; float pad = 1, dim = .85f, scale = 1; String lay; /* телефон: размер и яркость кнопок, крупность надписей, расстановка */ int real = 2, feed = 0; // real — качество, которое сейчас стоит; feed — чьи слова попадают в ленту: рядом, все, никакие
+struct Prefs { bool fresh = true; /* настроек ещё не было: телефон сам выберет уровень */ int quality = -1; float fov = 72, sens = 1, view = 1, volume = .8f, music = .5f, day = 30; bool full = true, vsync = true, bob = true, invert = false, stats = false, hints = true; float pad = 1, dim = .85f, scale = 1; String lay; /* телефон: размер и яркость кнопок, крупность надписей, расстановка */ int real = 2, feed = 0; // real — качество, которое сейчас стоит; feed — чьи слова попадают в ленту: рядом, все, никакие
 	void load(); void save() const; };
 
 /** Подписи мест поверх картинки: осмотреться с высоты. */

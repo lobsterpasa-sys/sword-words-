@@ -13,7 +13,7 @@ class Glow {
 public:
 	float torch = 0; bool torch_on = false; int slots = 10, shadows = 2; // сколько огней светят по-настоящему и у скольких есть тени
 	void setup(Node3D *parent, const std::function<Ref<Shader>(const char *)> &shader);
-	void set_slots(int n, int s);
+	String tally() const; void set_slots(int n, int s);
 	void update(float dt, World &w, Camera3D *cam);
 	std::vector<std::pair<uint64_t, Lamp>> extra; // огни, которые несут люди: номер и место в сцене
 	Vector3 torch_at; bool torch_seen = false; /* где пламя факела, если он виден в руке */ void spot(const Vector3 &p, float s);

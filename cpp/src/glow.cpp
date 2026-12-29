@@ -1,3 +1,4 @@
+#include <godot_cpp/classes/viewport.hpp>
 #include "glow.h"
 #include "world.h"
 #include <godot_cpp/classes/quad_mesh.hpp>
@@ -11,6 +12,7 @@ void Glow::setup(Node3D *p, const std::function<Ref<Shader>(const char *)> &shad
 	Ref<ShaderMaterial> a, b; mesh("flame", fmm, fire, a); { Ref<ShaderMaterial> c; mesh("flame", bmm, brand, c); bmm->set_instance_count(1); brand->set_visible(false); } mesh("smoke", smm, smoke, b);
 	Ref<MultiMesh> rm, sm; mesh("rain", rm, rain, rmat); mesh("snow", sm, snow, snmat); for (int k = 0; k < 2; k++) { Ref<MultiMesh> &m = k ? sm : rm; const int n = k ? 5200 : 4200; m->set_instance_count(n); PackedFloat32Array f; f.resize(n * 16); float *q = f.ptrw(); uint32_t s = 12345 + k; const auto rnd = [&] { s = s * 1664525u + 1013904223u; return float(s >> 8) / 16777216.f; }; for (int i = 0; i < n; i++, q += 16) { memset(q, 0, 64); q[0] = q[5] = q[10] = 1; q[12] = rnd(); q[13] = rnd(); q[14] = rnd(); q[15] = rnd(); } m->set_buffer(f); (k ? snow : rain)->set_visible(false); }
 }
+String Glow::tally() const { String s = S("огни:"); for (const Slot &q : pool) if (q.n->is_visible()) s += S(" ") + String::num(q.p.distance_to(hand->get_viewport()->get_camera_3d()->get_position()), 1) + S("м/r") + String::num(q.r, 1) + S("/e") + String::num(q.n->get_param(Light3D::PARAM_ENERGY), 2) + S(q.fire ? "огонь" : "окно"); return s; }
 void Glow::set_slots(int n, int s) {
 	slots = n; shadows = s; while (int(pool.size()) > n) { pool.back().n->queue_free(); pool.pop_back(); } while (int(pool.size()) < n) { Slot q; q.n = memnew(OmniLight3D); q.n->set_param(Light3D::PARAM_ATTENUATION, 1.25f); q.n->set_param(Light3D::PARAM_SPECULAR, .35f); q.n->set_param(Light3D::PARAM_SHADOW_BLUR, .9f); q.n->set_shadow_caster_mask(~LEAF_SHADE); q.n->set_visible(false); q.seed = float(pool.size()) * 1.7f; parent->add_child(q.n); pool.push_back(q); }
 	for (int i = 0; i < int(pool.size()); i++) { pool[i].n->set_shadow(i < s); pool[i].n->set_param(Light3D::PARAM_SHADOW_BIAS, .06f); pool[i].n->set_param(Light3D::PARAM_SHADOW_NORMAL_BIAS, 1.4f); } if (hand) hand->set_shadow(s > 0);

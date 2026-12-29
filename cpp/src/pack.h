@@ -24,7 +24,7 @@ struct In {
 PackedByteArray load_packed(const String &path);
 
 /** Набор слоёв, приготовленный texpack.gd. crisp — с самым подробным уровнем из второго архива, если он есть. */
-Ref<Texture2DArray> load_layers(const String &path, bool crisp = true);
+Ref<Texture2DArray> load_layers(const String &path, bool crisp = true); void thin_layers(bool on); // слабому телефону — без самого подробного уровня
 /** Найти второй архив (чёткие материалы) рядом с игрой: распакованный или ещё нет. */
 bool find_crisp(const String &data);
 bool has_crisp();

@@ -28,7 +28,7 @@ struct Man {
 	// ---------- разговор и чувства
 	float talk = 0, mood = 0, anger = 0, fear = 0, clap = 0, bow = 0, joy = 0, wave = 0; String line; float line_t = 0, line_n = 1; std::string emo; float emo_t = 0;
 	/** Просьба героя: стоять рядом, идти следом, вести. */
-	struct Ask { bool on = false, go = false; Vector3 p; float yaw = 0, sp = 1.4f; } ask;
+	struct Ask { bool on = false, go = false; Vector3 p; float yaw = 0, sp = 1.4f; std::vector<int> doors; } ask; // doors — наружные двери на его дороге
 	Gear gear[2]; Held held[2], quilt; std::string tool; bool gown = false; std::unique_ptr<Figure> f, dressing; float idle = 0, gone = 0, skip = 0; int seen = 0; uint8_t pose = 255, pick = 0; float pose_t = 0, flip = 0;
 	Vector3 at() const { return Vector3(x, y, z); }
 };
@@ -52,7 +52,10 @@ public:
 	bool asleep(const Man &p, double T, bool plan = false) const; Home *home_of(const Room &r); void doors(float dt); std::function<void(Door &, bool)> on_door; int budget = 4; bool frozen = false;
 	int next_day = INT32_MIN, asked = INT32_MIN; // какой день уже посчитан и какой заказан
 private:
-	bool locate(Man &p); bool indoor(Man &p, const Goal &g); void follow(Man &p, float dt, const Vector3 &me, bool skip); void warp(Man &p); void floor_of(Home &h); std::vector<std::vector<Stop>> next; std::vector<Vector2> next_wb; std::map<Door *, float> held; Room *room_at(float x, float y, float z) const;
+	bool locate(Man &p); bool indoor(Man &p, const Goal &g); void follow(Man &p, float dt, const Vector3 &me, bool skip); void warp(Man &p); void floor_of(Home &h); std::vector<std::vector<Stop>> next; std::vector<Vector2> next_wb; std::map<Door *, float> held; public:
+	Room *room_at(float x, float y, float z) const;
+	/** Где человек должен быть сейчас по распорядку: место, идёт ли он; false — неизвестно (тогда to — дверь дома, если дом есть). */
+	bool due(Man &p, Vector3 &to, bool &moving, bool &door);
 };
 
 const char *role_name(uint8_t r); uint8_t role_id(const String &s);

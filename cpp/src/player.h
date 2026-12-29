@@ -10,10 +10,11 @@ struct Wish { float mx = 0, mz = 0, dx = 0, dy = 0; bool run = false, jump = fal
 
 class Player {
 public:
-	Body body; float yaw = 0, pitch = 0, eye = BODY_STAND - .13f, fov = 70, base_fov = 70; bool bob_on = true, crouch = false, seated = false; double walked = 0;
+	Body body; float yaw = 0, pitch = 0, eye = BODY_STAND - .13f, fov = 70, base_fov = 70; bool bob_on = true, crouch = false, seated = false; double walked = 0; float pace = 1, tipsy = 0; // pace — усталость и голод замедляют; tipsy — земля качается
 	std::function<void(int surface, float k)> on_step; std::function<void(float h, int surface)> on_land; std::function<void(float k)> on_splash; std::function<void()> on_jump;
 	void place(double x, float y, double z, float yaw_, float pitch_ = 0);
 	void sit(double x, float y, double z, float yaw_); void stand();
+	void face(float yaw_, float pitch_) { turn_y = yaw_; turn_p = pitch_; turn_t = .55f; } // мягко повернуться
 	void climb(double x, float y, double z); bool climbing() const { return clm; }
 	Body::Ev update(float dt, const Wish &w, Camera3D *cam, double ox, double oz);
 	Vector3 look() const { const float c = std::cos(pitch); return Vector3(-std::sin(yaw) * c, std::sin(pitch), -std::cos(yaw) * c); }

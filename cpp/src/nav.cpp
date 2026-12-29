@@ -23,7 +23,8 @@ Route::Step Route::walk(float s, float side, int way) const {
 bool Nav::read(In &in) {
 	if (!in.left(8) || in.u32() != 0x3156414e) return false; const uint32_t n = in.u32(); X.resize(n); Y.resize(n); Z.resize(n); W.resize(n); leaf.resize(n); for (uint32_t i = 0; i < n; i++) { X[i] = in.f32(); Y[i] = in.f32(); Z[i] = in.f32(); W[i] = in.f32(); } for (uint32_t i = 0; i < n; i++) leaf[i] = in.u8();
 	const uint32_t m = in.u32(); std::vector<std::array<int, 2>> e(m); std::vector<float> d(m); from.assign(n + 1, 0); for (uint32_t i = 0; i < m; i++) { e[i][0] = int(in.u32()); e[i][1] = int(in.u32()); d[i] = in.f32(); from[e[i][0] + 1]++; from[e[i][1] + 1]++; } for (uint32_t i = 0; i < n; i++) from[i + 1] += from[i];
-	std::vector<int> k(from.begin(), from.end() - 1); to.resize(m * 2); cost.resize(m * 2); for (uint32_t i = 0; i < m; i++) for (int s = 0; s < 2; s++) { const int a = e[i][s], b = e[i][1 - s]; to[k[a]] = b; cost[k[a]++] = d[i]; } return true;
+	std::vector<int> k(from.begin(), from.end() - 1); to.resize(m * 2); cost.resize(m * 2); for (uint32_t i = 0; i < m; i++) for (int s = 0; s < 2; s++) { const int a = e[i][s], b = e[i][1 - s]; to[k[a]] = b; cost[k[a]++] = d[i]; }
+	comp.assign(n, -1); int c = 0, best = 0; std::vector<int> q; for (uint32_t i = 0; i < n; i++) { if (comp[i] >= 0) continue; q.assign(1, int(i)); comp[i] = c; for (size_t h = 0; h < q.size(); h++) for (int j = from[q[h]]; j < from[q[h] + 1]; j++) if (comp[to[j]] < 0) { comp[to[j]] = c; q.push_back(to[j]); } if (int(q.size()) > best) { best = int(q.size()); main = c; } c++; } return true;
 }
 float Nav::path(int a, int b, std::vector<int> &out) const {
 	out.clear(); const int n = int(X.size()); if (a < 0 || b < 0 || a >= n || b >= n) return -1; if (a == b) { out.push_back(a); return 0; }

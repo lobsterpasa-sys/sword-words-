@@ -7,7 +7,7 @@ import { DEED } from './mind.js';
 import { like } from '../world/names.js';
 import { ITEMS, coins } from '../game/items.js';
 import { WEAK, read } from './intents.js';
-import { guessShe, NAMES } from './who.js';
+import { NAMES } from './who.js';
 
 // Что житель делает с каждым намерением собеседника. t — разговор, c — нить с этим человеком, q — намерение, T — фраза.
 // H — ясные намерения (null или '' — «не ко мне, ищи дальше»); G — общий ответ, когда предмет не найден.
@@ -53,8 +53,8 @@ export function show(t, c, o) {
   }
 }
 const near = (t, L) => L.slice().sort((a, b) => t.lore.dist(a) - t.lore.dist(b))[0];
-function goEat(t, c) { const I = inn(t); if (!I) return ''; if (t.g.city.rooms.cur?.id === 'tavern' && c.p.job && ['innkeeper', 'maid'].includes(c.p.job)) return H.trade(t, c); t.mark(I.x, I.z, I.name, I.id); return t.pick(c, 'ihungry_go', { way: wayTo(t, c, { ...I, q: I }) }); }
-function goDrink(t, c) { const P = t.g.player, W = t.g.city.wells.map((w) => ({ x: w[0], z: w[1] })).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0]; if (!W) return goEat(t, c); t.mark(W.x, W.z, 'Колодец'); return t.pick(c, 'ithirst_go', { way: t.lore.way(W.x, W.z, c.vy) }); }
+function goEat(t, c) { const W = t.lore.wares(c.p); if (W?.some((k) => FOOD.has(k)) && openShop(t, c.p) === 'yes') return H.trade(t, c); const I = inn(t); if (!I) return ''; if (t.g.city.rooms.cur?.id === 'tavern' && c.p.job && ['innkeeper', 'maid'].includes(c.p.job)) return H.trade(t, c); t.mark(I.x, I.z, I.name, I.id); return t.pick(c, 'ihungry_go', { way: wayTo(t, c, { ...I, q: I }) }); }
+function goDrink(t, c) { const S = t.lore.wares(c.p); if (S?.some((k) => DRINK.has(k)) && openShop(t, c.p) === 'yes') return H.trade(t, c); const P = t.g.player, W = t.g.city.wells.map((w) => ({ x: w[0], z: w[1] })).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0]; if (!W) return goEat(t, c); t.mark(W.x, W.z, 'Колодец'); return t.pick(c, 'ithirst_go', { way: t.lore.way(W.x, W.z, c.vy) }); }
 /** Кто продаёт вещь. */
 function buyAt(t, c, o) { const w = t.lore.wares(c.p); if (w?.includes(o.k)) return H.trade(t, c, o.k); if (o.p === c.p) return H.trade(t, c, o.k); c.who = o.p.i; t.mark(o.x, o.z, o.name); return t.pick(c, 'buy_other', { ...t.vq(c, o.p), who: `${cap(low(t.g.people.title(o.p)))} ${o.p.name}`, what: o.what, way: wayTo(t, c, o) }); }
 /** При них о краденом лучше не спрашивать. */
@@ -91,7 +91,7 @@ function dicePlay(t, c, bet) { const r = () => 1 + Math.floor(t.r.next() * 6) + 
 
 /** Герой назвал имя. */
 function meet(t, c, name) {
-  name = name.replace(/[^А-ЯЁа-яёA-Za-z' -]/g, '').trim().slice(0, 28); if (!name) return ''; if (t.g.she === undefined && NAMES.has(name.split(/\s/)[0].toLowerCase().replace(/ё/g, 'е'))) t.g.she = guessShe(name); if (FOULWORD.test(name)) return t.pick(c, 'swear'); const hn = name.split(/\s+/).slice(0, 2).map((w) => cap(w)).join(' '), K = c.R.k, old = K.n, one = hn.split(' ')[0]; if (old === hn) return t.pick(c, 'myname_same', { hn }); K.n = hn; if (old) return t.pick(c, 'myname_other', { hn, old }); rel(t, c, 2); if (one.toLowerCase() === c.p.name.split(' ').pop().toLowerCase()) return t.pick(c, 'myname_namesake', { hn });
+  name = name.replace(/[^А-ЯЁа-яёA-Za-z' -]/g, '').trim().slice(0, 28); if (!name) return ''; if (FOULWORD.test(name)) return t.pick(c, 'swear'); const hn = name.split(/\s+/).slice(0, 2).map((w) => cap(w)).join(' '), K = c.R.k, old = K.n, one = hn.split(' ')[0]; if (old === hn) return t.pick(c, 'myname_same', { hn }); K.n = hn; if (old) return t.pick(c, 'myname_other', { hn, old }); rel(t, c, 2); if (one.toLowerCase() === c.p.name.split(' ').pop().toLowerCase()) return t.pick(c, 'myname_namesake', { hn });
   const odd = !/[аеёиоуыэюяaeiouy]/i.test(one) || /[a-z]/i.test(one) || one.length > 13 || (t.lib.nom.get(stem(one.toLowerCase())) && !NAMES.has(one.toLowerCase())), fame = hn.split(' ')[0] === String(t.g.name || '').split(' ')[0] && t.g.minds.fame(c.p); if (fame) { const w = t.list[fame.v] || t.list[fame.w[0]]; return t.pick(c, 'hear_name', { hn, srcG: w && w !== c.p ? nameIn(w.name, w.female, 1) : undefined }); } return t.pick(c, odd ? 'myname_odd' : 'myname_new', { hn });
 }
 /** Герой сказал, кто он. */

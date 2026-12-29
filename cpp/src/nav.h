@@ -21,7 +21,7 @@ private:
 
 class Nav {
 public:
-	std::vector<float> X, Y, Z, W; std::vector<uint8_t> leaf; std::vector<int> from, to; std::vector<float> cost;
+	std::vector<float> X, Y, Z, W; std::vector<uint8_t> leaf; std::vector<int> from, to, comp; std::vector<float> cost; int main = 0; // comp — номер связного куска сети, main — самый большой
 	bool read(In &in);
 	/** Узлы кратчайшей дороги и её длина (−1 — прохода нет). Можно звать из любого потока. */
 	float path(int a, int b, std::vector<int> &out) const;

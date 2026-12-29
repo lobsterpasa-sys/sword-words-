@@ -24,6 +24,7 @@ bool Body::push() {
 			if (d2 > 1e-8f) { const float d = std::sqrt(d2), k = (BODY_R - d) / d; pu = du * k; pv = dv * k; } else { const float a = q.hx - std::fabs(u), b = q.hz - std::fabs(v); if (c.t == 1 || a < b) { pu = (u < 0 ? -1 : 1) * (a + BODY_R); pv = 0; } else { pu = 0; pv = (v < 0 ? -1 : 1) * (b + BODY_R); } }
 			x += pu * q.c + pv * q.s; z += -pu * q.s + pv * q.c; moved = true;
 		});
+		for (const Vector4 &f : folk) if (std::fabs(f.w - y) < 1.3f) cyl(f.x, f.y, f.z);
 		for (const Vector4 &t : trunk) if (t.w > lo && t.w < roof + .3f) cyl(t.x, t.y, t.z); if (!moved) break; hit = true;
 	}
 	return hit;

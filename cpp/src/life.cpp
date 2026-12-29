@@ -75,6 +75,10 @@ bool Life::locate(Man &p) {
 		case TO_ROOM: p.in = to.i; p.since = d / vm; return indoor(p, to); default: return false;
 	}
 }
+bool Life::due(Man &p, Vector3 &to, bool &moving, bool &door) {
+	const Man::Ask a = p.ask; p.ask.on = false; const int was = budget; budget = std::max(budget, 2); const bool ok = locate(p); budget = was; to = Vector3(p.tx, p.ty, p.tz); moving = p.walk; door = false; p.ask = a; if (ok) return true;
+	const Goal g = p.si < int(p.stops.size()) ? p.stops[p.si].to : Goal(); if (g.k != TO_ROOM || g.i < 0 || g.i >= int(rooms.size())) return false; const int n = rooms[g.i].n; if (n < 0) return false; to = Vector3(nav.X[n], nav.Y[n], nav.Z[n]); door = true; return false;
+}
 /** Место в комнате: кровать, стол, рабочее место. Только если комната уже построена. */
 bool Life::indoor(Man &p, const Goal &g) {
 	Home &h = rooms[g.i]; if (h.room < 0 || h.room >= int(t->d->rooms.size())) return false; const Room &r = t->d->rooms[h.room]; if (r.state != 2) return false; if (inside != &r && r.rect.dist(eye.x, eye.z) > 10) return false;
@@ -125,6 +129,10 @@ void Life::doors(float dt) {
 	if (door_i.empty()) { int m = 0; for (const Door &d : t->d->doors) m = std::max(m, d.id); door_i.assign(m + 1, -1); for (size_t i = 0; i < t->d->doors.size(); i++) door_i[t->d->doors[i].id] = int(i); }
 	const auto touch = [&](Door &d) { if (d.open < .5f) { if (held.count(&d)) return; held[&d] = 2.4f; if (on_door) on_door(d, true); } else if (auto it = held.find(&d); it != held.end()) it->second = 2.4f; };
 	for (Man *p : shown) { if (p->d > 40) break; if (p->walk && p->on_way) { const Goal *g = p->end < 2.2f && p->goal.k == TO_ROOM ? &p->goal : p->beg < 2.4f && p->was.k == TO_ROOM ? &p->was : nullptr; if (g) for (int id : rooms[g->i].doors) if (id >= 0 && id < int(door_i.size()) && door_i[id] >= 0) touch(t->d->doors[door_i[id]]); } else if (p->path) { const Room *r = room_at(p->x, p->y + 1, p->z); if (r) for (Door &d : const_cast<Room *>(r)->doors) { const Route::At a = p->path->at(p->ps + .9f); if (std::fabs(d.y - p->y) < 1 && (std::hypot(d.cx - p->x, d.cz - p->z) < .9f || std::hypot(d.cx - a.x, d.cz - a.z) < .8f)) touch(d); } } }
+	for (Man *p : shown) if (p->ask.on && p->ask.go && p->d < 60) { // идёт по просьбе: двери на его дороге
+		for (int id : p->ask.doors) if (id >= 0 && id < int(door_i.size()) && door_i[id] >= 0) { Door &d = t->d->doors[door_i[id]]; if (std::hypot(d.cx - p->x, d.cz - p->z) < 2.6f) touch(d); }
+		if (const Room *r = room_at(p->x, p->y + 1, p->z)) for (Door &d : const_cast<Room *>(r)->doors) if (std::fabs(d.y - p->y) < 1 && std::min(std::hypot(d.cx - p->x, d.cz - p->z), std::hypot(d.cx - float(p->ask.p.x), d.cz - float(p->ask.p.z))) < .9f) touch(d);
+	}
 	for (auto it = held.begin(); it != held.end();) { it->second -= dt; if (it->second > 0) { ++it; continue; } Door *d = it->first; bool there = false; for (const auto &e : t->d->doors) if (&e == d) there = true; if (!there) for (const Room &r : t->d->rooms) if (r.state == 2) for (const Door &e : r.doors) if (&e == d) there = true; if (there && d->open > .5f) { bool busy = std::hypot(d->cx - float(eye.x), d->cz - float(eye.z)) < 1.1f; for (Man *p : shown) if (std::hypot(d->cx - p->x, d->cz - p->z) < .95f && std::fabs(d->y - p->y) < 1.5f) { busy = true; break; } if (busy) { it->second = .6f; ++it; continue; } if (on_door) on_door(*d, false); } it = held.erase(it); }
 }
 

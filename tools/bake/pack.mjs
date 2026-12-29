@@ -23,9 +23,9 @@ const bytes = (A, n, k) => { const a = new Uint8Array(n * k); for (let c = 0; c 
 /**
  * Поверхность: g — Geom. Положение — шаг 1/500 м от угла ящика, текстура — 1/1024 плитки, целые плитки отброшены (рисунок всё равно повторяется).
  */
-export function surface(out, g, kind, a = 0, b = 0) {
+export function surface(out, g, kind, a = 0, b = 0, fine = 0.002) {
   const n = g.n, ni = g.ni, P = g.P, T = g.T, I = g.I; let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity; for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; if (x < x0) x0 = x; if (y < y0) y0 = y; if (z < z0) z0 = z; if (x > x1) x1 = x; if (y > y1) y1 = y; if (z > z1) z1 = z; }
-  const step = Math.max(0.002, Math.max(x1 - x0, y1 - y0, z1 - z0) / 65530);
+  const step = Math.max(fine, Math.max(x1 - x0, y1 - y0, z1 - z0) / 65530);
   // связные куски сетки: у каждого своя целая прибавка к текстуре
   const F = new Int32Array(n).map((_, i) => i), top = (i) => { while (F[i] !== i) i = F[i] = F[F[i]]; return i; }; for (let i = 0; i < ni; i += 3) { const p = top(I[i]), q = top(I[i + 1]), r = top(I[i + 2]); if (p !== q) F[q] = p; const s = top(p); if (s !== r) F[r] = s; }
   const U = new Float64Array(n).fill(Infinity), V = new Float64Array(n).fill(Infinity); for (let i = 0; i < n; i++) { const r = top(i); if (T[i * 2] < U[r]) U[r] = T[i * 2]; if (T[i * 2 + 1] < V[r]) V[r] = T[i * 2 + 1]; }

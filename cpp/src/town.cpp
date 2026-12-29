@@ -99,6 +99,7 @@ void Towns::read_room(int id, int sub, RoomData &d) const {
 	const PackedByteArray raw = fetch(id, sub); if (raw.is_empty()) return; In in(raw); in.u32(); const Dictionary m = read_json(in);
 	{ const Array a = arr(m, "doors"); for (int i = 0; i < a.size(); i++) { Door q = read_door(a[i]); q.inner = true; d.doors.push_back(q); } } { const Array a = arr(m, "acts"); for (int i = 0; i < a.size(); i++) d.acts.push_back(read_act(a[i])); } { const Array a = arr(m, "lamps"); for (int i = 0; i < a.size(); i++) d.lamps.push_back(read_lamp(a[i], true)); } { const Array a = arr(m, "flames"); for (int i = 0; i < a.size(); i++) d.flames.push_back(read_fire(a[i])); }
 	{ const Array a = arr(m, "boxes"); for (int i = 0; i < a.size(); i++) { const Dictionary q = a[i]; Act c; c.type = S("box"); c.label = S("Открыть"); c.title = word(q, "k"); c.p = vec(q); c.R = 2.1f; c.d = q; d.acts.push_back(c); } }
+	{ const Array a = arr(m, "beds"); for (int i = 0; i < a.size(); i++) { const Dictionary q = a[i]; Act c; c.type = S("bed"); c.label = S("Лечь спать"); c.yaw = num(q, "yaw"); c.p = vec(q) + Vector3(std::sin(c.yaw) * 1.f, .5f, std::cos(c.yaw) * 1.f); c.R = 2.7f; c.d = q; d.acts.push_back(c); } }
 	const uint32_t n = in.u32(); for (uint32_t i = 0; i < n; i++) { Surf s; read_surf(in, s); if (!s.ni) continue; Part p; p.kind = 8; p.mesh.instantiate(); add_surface(p.mesh, s, looks.inner); d.parts.push_back(p); } read_solids(in, d.solids);
 }
 

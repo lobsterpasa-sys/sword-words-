@@ -13,6 +13,7 @@ class Body {
 public:
 	Towns *towns = nullptr; const Land *land = nullptr; const Flora *flora = nullptr; const Paint *paint = nullptr;
 	double x = 0, z = 0; float y = 0, vx = 0, vy = 0, vz = 0, h = BODY_STAND, deep = 0, speed = 0, water = 0; bool ground = true, swim = false, crouch = false, over = false, cave = false; int surface = ON_GRASS;
+	std::vector<Vector4> folk; // люди вокруг: x, z, радиус, высота ног — сквозь них не пройти
 	struct Ev { bool jumped = false; float landed = 0, splash = 0; };
 	void place(double X, float Y, double Z) { x = X; y = Y; z = Z; vx = vy = vz = 0; ground = true; swim = false; top = -1e9f; gather(); }
 	/** wx, wz — желаемая скорость. */

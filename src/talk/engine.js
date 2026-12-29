@@ -7,7 +7,6 @@ import { mood, traits } from './persona.js';
 import { Lore, LANDS } from './lore.js';
 import { DEED } from './mind.js';
 import { library } from './lib.js';
-import { guessShe } from './who.js';
 import { H, G, reply as answerTo, openShop } from './handlers.js';
 import './lively.js';
 import { like } from '../world/names.js';
@@ -46,17 +45,19 @@ export class Talk {
   /** Прогреть заранее, пока идёт загрузка: иначе первая фраза на телефоне ждёт сборки всех образцов. */
   warm() { const T = parse('как дела и что нового', this.lib.V); read(T); this.topic(T); void this.lore.L; }
   get list() { return this.g.people.list; }
-  get she() { return this.g.she ?? guessShe(this.g.name || ''); }
+  /** Как к герою обращаться, не сказано: тогда все на «вы», без угадывания. */
+  get plain() { return this.g.she === undefined; }
+  get she() { return !!this.g.she; }
   /** Нить разговора с человеком. */
   ctx(p) {
-    void this.lib; let c = this.C.get(p.i); if (!c) this.C.set(p.i, c = { p, n: 0, at: -1e9, q: null, who: null, topic: null, last: '', id: '', parts: null, said: [], asked: {}, log: [], rage: 0, rep: 0, prev: '', first: true, again: false, day: -1 }); c.M = this.g.minds.man(p); c.R = this.g.minds.of(p); c.vy = c.M.vy && c.R.r < 50; return c;
+    void this.lib; let c = this.C.get(p.i); if (!c) this.C.set(p.i, c = { p, n: 0, at: -1e9, q: null, who: null, topic: null, last: '', id: '', parts: null, said: [], asked: {}, log: [], rage: 0, rep: 0, prev: '', first: true, again: false, day: -1 }); c.M = this.g.minds.man(p); c.R = this.g.minds.of(p); c.vy = this.plain || (c.M.vy && c.R.r < 50); return c;
   }
   state(c) { const g = this.g, p = c.p, h = g.clock.min / 60, M = c.M, R = c.R; return { rel: R.r, angry: R.r <= -25 || c.rage > 0, mood: mood(p, g.clock), night: h < 6 || h >= 21.5, female: p.female, first: c.first, again: c.again, kid: M.kid, old: M.old, rich: p.rich ?? 0.4, realm: g.realm.i, inside: !!p.room, st: M.st, jobs: [p.trade, like(p.trade), p.job] }; }
 
   // ---------- выбор и сборка реплик ----------
   /** Как житель обращается к герою. */
   hero(c) {
-    const p = c.p, R = c.R, M = c.M, r = this.r, n = R.k.n, she = this.she; if (M.kid) return n && r.chance(0.5) ? `${she ? 'тётя' : 'дядя'} ${n}` : she ? 'тётя' : 'дядя'; if (n && (R.r >= 12 || r.chance(0.65))) return n; if (R.r >= 45) return she ? 'подруга' : 'друг'; if (c.vy) return she ? 'сударыня' : 'сударь'; if (p.job === 'guard') return she ? 'путница' : 'путник'; if (M.old) return she ? 'дочка' : 'сынок'; return r.pick(she ? ['путница', 'странница', 'красавица'] : ['путник', 'странник', 'приятель']);
+    const p = c.p, R = c.R, M = c.M, r = this.r, n = R.k.n, she = this.she; if (this.plain) return n && (R.r >= 12 || r.chance(0.65)) ? n : M.old && !p.child ? 'дитя моё' : r.pick(['добрый человек', 'добрая душа', 'мой друг']); if (M.kid) return n && r.chance(0.5) ? `${she ? 'тётя' : 'дядя'} ${n}` : she ? 'тётя' : 'дядя'; if (n && (R.r >= 12 || r.chance(0.65))) return n; if (R.r >= 45) return she ? 'подруга' : 'друг'; if (c.vy) return she ? 'сударыня' : 'сударь'; if (p.job === 'guard') return she ? 'путница' : 'путник'; if (M.old) return she ? 'дочка' : 'сынок'; return r.pick(she ? ['путница', 'странница', 'красавица'] : ['путник', 'странник', 'приятель']);
   }
   /** Подстановки, которые есть всегда. */
   base(c, k) {

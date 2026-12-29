@@ -52,7 +52,7 @@ export class Room {
     }
     return null;
   }
-  act(P, a) { const p = P.at(a.x || 0, a.y ?? 0.9, a.z ?? 0.4); return this.K.act(p[0], p[1], p[2], { ...a, ry: P.ry + (a.turn || 0) }); }
+  act(P, a) { const { x, y, z, ...b } = a, p = P.at(x || 0, y ?? 0.9, z ?? 0.4); return this.K.act(p[0], p[1], p[2], { ...b, ry: P.ry + (a.turn || 0) }); } // свои x, y, z — от стены, наружу их не выносим
   /** Предмет посреди комнаты: ищет самое свободное место. */
   center(w, d, h, draw, o = {}) {
     const { x0, x1, z0, z1 } = this, pad = o.pad ?? 0.5, C = []; let best = null;

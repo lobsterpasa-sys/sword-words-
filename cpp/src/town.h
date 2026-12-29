@@ -109,7 +109,7 @@ public:
 	std::function<void(Town &, bool)> on_town;	// место встало (true) или убрано
 	std::function<void(Town &, Room &, bool)> on_room;
 	std::function<void(Town &, Gate &)> on_gate; // решётка тронулась
-	bool gates_open = true;
+	bool gates_open = true; float room_far = 42; // дальше этого убранство комнат выгружается (проверки держат всё)
 	float reach = 1500.f, detail = 125.f, fine = 62.f;
 	bool open(const String &dir, Node3D *parent, Jobs *jobs, const Looks &looks);
 	/** ex, ez — где игрок в мире; ey — высота ног. */

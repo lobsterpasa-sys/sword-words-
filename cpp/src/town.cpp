@@ -144,7 +144,7 @@ void Towns::open_room(Town &t, int i) {
 }
 void Towns::close_room(Town &t, int i) { Room &r = t.d->rooms[i]; if (r.state != 2) return; if (on_room) on_room(t, r, false); if (inside == &r) inside = nullptr; moving.erase(std::remove_if(moving.begin(), moving.end(), [&](const auto &m) { return m.first == &t && m.second.first == i; }), moving.end()); for (int k : r.solids) t.col.remove(k); r.solids.clear(); r.node->queue_free(); r.node = nullptr; r.lamps.clear(); r.flames.clear(); r.acts.clear(); r.doors.clear(); r.state = 0; }
 void Towns::rooms(Town &t, float x, float y, float z) {
-	auto &R = t.d->rooms; Room *in = nullptr; for (size_t i = 0; i < R.size(); i++) { Room &r = R[i]; const float d = r.rect.dist(x, z) - r.far; if (r.state == 0 && d < 17) open_room(t, int(i)); else if (r.state == 2 && d > 42) close_room(t, int(i)); if (r.state == 2 && y > r.y0 - 0.3f && y < r.y1 && r.rect.contains(x, z, -0.12f) && r.has(x, z)) { if (!in || r.rect.hx * r.rect.hz < in->rect.hx * in->rect.hz) in = &r; } } inside = in;
+	auto &R = t.d->rooms; Room *in = nullptr; for (size_t i = 0; i < R.size(); i++) { Room &r = R[i]; const float d = r.rect.dist(x, z) - r.far; if (r.state == 0 && d < 17) open_room(t, int(i)); else if (r.state == 2 && d > room_far) close_room(t, int(i)); if (r.state == 2 && y > r.y0 - 0.3f && y < r.y1 && r.rect.contains(x, z, -0.12f) && r.has(x, z)) { if (!in || r.rect.hx * r.rect.hz < in->rect.hx * in->rect.hz) in = &r; } } inside = in;
 }
 
 void Towns::update(double ex, double ey, double ez, double nox, double noz, float dt) {

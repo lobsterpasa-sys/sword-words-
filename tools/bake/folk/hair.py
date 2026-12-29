@@ -43,13 +43,26 @@ def sample(V, ok, n, seed=1):
     return I[o]
 
 
+def dense_on(P, T, uv, al, V, N, near=.012, wide=.013, full=26):
+    """Насколько густо волосы лежат на каждой вершине кожи (0…1): по точкам, набросанным на непрозрачные места карточек."""
+    rnd = np.random.default_rng(5); e = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); ar = np.linalg.norm(e, axis=1); n = 60000; t = rnd.choice(len(T), n, p=ar / ar.sum()); a, b = rnd.random(n), rnd.random(n); f = a + b > 1; a[f], b[f] = 1 - a[f], 1 - b[f]; w = np.stack([1 - a - b, a, b], 1)[:, :, None]; Q = (P[T[t]] * w).sum(1); u = (uv[T[t]] * w).sum(1) % 1; h = al.shape[0]; Q = Q[al[np.minimum((u[:, 1] * h).astype(int), h - 1), np.minimum((u[:, 0] * h).astype(int), h - 1)] > .4]
+    dens = len(Q) / max(ar.sum() / 2, 1e-6); c = np.array([len(q) for q in cKDTree(Q).query_ball_point(V + N * near, wide)]) / (dens * np.pi * wide ** 2); return np.clip(c * 1.6, 0, 1)
+
+
 def put(R, X, J):
     A = files(); F = fit.Fit(R, .5); V = F.V; full = R['base'].V + mh.body(*mh.macros(), sex=.5); B = R['W'].shape[1]; skin = np.zeros(len(V), bool); skin[np.unique(R['src'])] = True; y = V[:, 1]; hd = R['head'] > .5
-    dense = np.nonzero(skin)[0]; ctl = np.concatenate([sample(V, skin & hd, 420), sample(V, skin & ~hd & (y > .1) & (R['hand'] < .1) & (np.abs(V[:, 0]) < .3), 120)]); T0 = R['cage']['skin']; body = (V, T0); layers = []; seen = {}; J['hair'] = []; jh = F.J['neck03'][1]; sh = F.J['clavicle.L'][1]
+    dense = np.nonzero(skin)[0]; ctl = np.concatenate([sample(V, skin & hd, 420), sample(V, skin & ~hd & (y > .1) & (R['hand'] < .1) & (np.abs(V[:, 0]) < .3), 120)]); T0 = R['cage']['skin']; body = (V, T0); layers = []; seen = {}; J['hair'] = []; SN = F.normal(); hs = np.nonzero(skin & (y > F.J['neck01'][1] - .02))[0]; zone = None; sm = net.smoother(T0, len(V)); jh = F.J['neck03'][1]; sh = F.J['clavicle.L'][1]
     for n, (count, who, kind) in STYLES.items():
         c = clo.Clo(A[n]); P = c.fit(full); _, a, b = np.unique(np.round(np.concatenate([P * 1e5, c.uv * 1e5], 1)).astype(np.int64), axis=0, return_index=True, return_inverse=True); P = P[a]; c.uv = c.uv[a]; T = b.ravel()[c.T]; t = c.tex['diffuseTexture']; key = {'bob_curled_under_bangs': 'bob', 'bob_inverted': 'bob', 'bob_blunt': 'bob', 'unkempt_mhbraidfr': 'braid', 'rev_fr_braidbun1': 'braid', 'braid01': 'braid'}.get(n, n)
         if key not in seen: tx, ang = strands(t, lash=kind == 2); seen[key] = (len(layers), ang); layers.append(small(tx))
         lay, ang = seen[key]; uv = np.stack([c.uv[:, 0], 1 - c.uv[:, 1]], 1)
+        # кожа под волосами: у корней темнее, как настоящая голова
+        root = np.zeros(len(V))
+        if kind < 2:
+            root[hs] = dense_on(P, T, uv, layers[lay][..., 1], V[hs], SN[hs])
+            for _ in range(2): root = root * .5 + (sm @ root) * .5
+            if zone is None: zone = np.clip(root * 1.5, 0, 1) # первая причёска — самая короткая: по ней и граница волос
+            if kind == 0: root = root * zone
         # нормали: карточка плюс «наружу от головы» — свет ложится мягко
         N = sew.smooth_normals(P, T); q = V[dense]; nd, ni = cKDTree(q).query(P, k=12); out = P - q[ni].mean(1); out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-9; ctr = np.array([0, full[R['base'].body][:, 1].max() - .13, F.J['head'][2]]); rad = P - ctr; rad[:, 1] *= .55; rad /= np.linalg.norm(rad, axis=1, keepdims=True) + 1e-9; k = np.clip((.10 - np.abs(P[:, 1] - ctr[1])) / .06, 0, 1)[:, None]; g = rad * k + out * (1 - k); s = np.sign((N * g).sum(1, keepdims=True)); N = N * s * .55 + g; N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
         # направление прядей
@@ -68,10 +81,10 @@ def put(R, X, J):
             if len(cur) > want: cur = net.simplify(P, cur, want, at, np.ones(5) * (.5 if f > .3 else .2), None, err=.5)
             L.append(cur)
         u = np.unique(np.concatenate([l.ravel() for l in L])); m = -np.ones(len(P), int); m[u] = np.arange(len(u)); L = [m[l] for l in L]
-        J['hair'].append(dict(name=n, who=who, kind=kind, layer=lay, n=len(u), h=round(float(F.height), 4), at=X.add(I[u], 'u2'), w=X.add(q8[u], 'u1'), off=X.add(np.round(off[u] * 8192), 'i2'), uv=X.add(np.round(uv[u] * 4096), 'i2'), nor=X.add(np.round(N[u] * 127), 'i1'), tan=X.add(np.round(D[u] * 127), 'i1'), ao=X.add(np.clip(shade[u], 0, 1) * 255, 'u1'), bone=X.add(bi[u], 'u1'), bw=X.add(bw[u], 'u1'), lods=[X.add(l, 'u2') for l in L])); print(n, len(u), [len(l) for l in L], 'слой', lay, 'свет', np.round(np.percentile(shade, [10, 50, 90]), 2), flush=True)
+        J['hair'].append(dict(name=n, who=who, kind=kind, layer=lay, n=len(u), h=round(float(F.height), 4), at=X.add(I[u], 'u2'), w=X.add(q8[u], 'u1'), off=X.add(np.round(off[u] * 8192), 'i2'), uv=X.add(np.round(uv[u] * 4096), 'i2'), nor=X.add(np.round(N[u] * 127), 'i1'), tan=X.add(np.round(D[u] * 127), 'i1'), ao=X.add(np.clip(shade[u], 0, 1) * 255, 'u1'), rootat=X.add(np.nonzero(root > .04)[0], 'u2'), root=X.add(root[root > .04] * 255, 'u1'), bone=X.add(bi[u], 'u1'), bw=X.add(bw[u], 'u1'), lods=[X.add(l, 'u2') for l in L])); print(n, len(u), [len(l) for l in L], 'слой', lay, 'корни', int((root > .3).sum()), 'свет', np.round(np.percentile(shade, [10, 50, 90]), 2), flush=True)
     os.makedirs(mh.OUT + '/tex', exist_ok=True); np.save(mh.OUT + '/tex/hair.npy', np.round(np.stack(layers) * 255).astype(np.uint8)); print('картинок прядей', len(layers))
 
 
 if __name__ == '__main__':
     import person, folk
-    R = person.build(); X = folk.Box(); new, par, m0, m1, m2, nb, nf = folk.bones(R); W = np.zeros((len(R['use']), len(new))); np.add.at(W.T, np.array(m0), R['W'].T); R['W'] = W; put(R, X, X.J); print(len(X.b))
+    R = person.build(); X = folk.Box(); new, par, m0, m1, m2, nb, nf = folk.bones(R); W = np.zeros((len(R['use']), len(new))); np.add.at(W.T, np.array(m0), R['W'].T); R['W'] = W; R['order'] = new; put(R, X, X.J); print(len(X.b))

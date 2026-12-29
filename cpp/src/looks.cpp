@@ -1,0 +1,75 @@
+#include "looks.h"
+
+namespace five {
+
+namespace {
+struct Dice { uint32_t s; uint32_t next() { s += 0x6D2B79F5u; uint32_t t = s; t = (t ^ (t >> 15)) * (t | 1u); t ^= t + (t ^ (t >> 7)) * (t | 61u); return t ^ (t >> 14); } float f() { return float(next() / 4294967296.0); } float r(float a, float b) { return a + (b - a) * f(); } bool chance(float p) { return f() < p; } template <size_t N> uint32_t pick(const uint32_t (&a)[N]) { return a[size_t(f() * N) % N]; } float bell() { return (f() + f() + f()) / 1.5f - 1.f; } };
+uint32_t shade(uint32_t c, float k) { const auto g = [&](int s) { return uint32_t(clampf(float((c >> s) & 255) * k, 0, 255)) << s; }; return g(16) | g(8) | g(0); }
+uint32_t blend(uint32_t a, uint32_t b, float t) { const auto g = [&](int s) { return uint32_t(lerpf(float((a >> s) & 255), float((b >> s) & 255), t)) << s; }; return g(16) | g(8) | g(0); }
+// краски, которые умели делать: марена, вайда, резеда, орех, ольха, шафран
+const uint32_t DYE[5][10] = {
+	{ 0x8c3b2a, 0x3f5878, 0xa8843a, 0x5c6b3a, 0x6e4a30, 0x7a6a50, 0x54606a, 0x9a5a34, 0x4a5a48, 0x8a7a5c },
+	{ 0x34506e, 0x5a6068, 0x7a3a28, 0x3c4a3a, 0x6a5038, 0x8a8474, 0x2f3f54, 0x74563c, 0x545048, 0x84583a },
+	{ 0x46603a, 0x5e7044, 0x6e5334, 0x3e4e36, 0x8a7446, 0x566048, 0x7c5a3a, 0x3a5450, 0x70683c, 0x5a4632 },
+	{ 0xc8b48c, 0xd8cdb4, 0x2f6a78, 0xb8762c, 0x7a3040, 0x3c4a7c, 0xa89468, 0xc49a4a, 0x4a7a6a, 0x9c5638 },
+	{ 0x9a2f34, 0x2c6670, 0xc09038, 0x3c4878, 0x6a3458, 0x4e7250, 0xb06a3c, 0x7c2c3c, 0xa89a78, 0x355a5e },
+};
+const uint32_t LINEN[6] = { 0xd8ccb0, 0xc8b898, 0xe0d8c4, 0xb8a888, 0xcfc4a8, 0xd6cdb8 }, EARTH[8] = { 0x5c4632, 0x4a3c2e, 0x6a5a44, 0x54504a, 0x3e342a, 0x6e5a3c, 0x484440, 0x5a4a3a }, HIDE[5] = { 0x4a3222, 0x5c3e28, 0x3a2a1e, 0x6a4a30, 0x2e2420 };
+const uint32_t CREST[5][2] = { { 0x7e2a26, 0xc09a40 }, { 0x2c4258, 0xa8adb0 }, { 0x2f4f34, 0xb09a50 }, { 0x1f5a66, 0xd0aa50 }, { 0x3a2c62, 0xc8a444 } }; // цвета стран
+} // namespace
+
+Look make_look(const Folk &f, const Who &w) {
+	Look k; Dice d{ w.seed * 2654435761u + 7 }; const int R = clampf(w.realm, 0, 4); const bool fem = w.female, child = w.age < 16; const auto has = [&](std::initializer_list<const char *> l) { for (const char *s : l) if (w.job == s) return true; return false; };
+	// ---------- сложение
+	k.sex = fem ? d.r(0, .12f) : d.r(.86f, 1); k.age = w.age; const bool strong = has({ "smith", "miner", "guard", "sergeant", "knight", "haul", "fisher" }); k.muscle = clampf((strong ? .74f : .52f) + d.bell() * .16f - (w.age > 60 ? .16f : 0), .12f, .95f); k.weight = clampf(.47f + d.bell() * .24f + (w.rich > 1 && !strong ? .07f : 0) + (has({ "innkeeper", "mayor" }) ? .18f : 0) + (w.rich == 0 ? -.10f : 0), .12f, .92f); k.height = clampf(.5f + d.bell() * .20f, .3f, .7f); k.prop = d.r(.5f, .95f);
+	// ---------- происхождение и кожа
+	float cau = 1, asi = 0, afr = 0; int race = 0; const float o = d.f(); if (R == 3) { cau = .72f; asi = .14f; afr = .14f; if (o < .16f) race = 2; else if (o < .24f) race = 1; } else if (R == 4) { if (o < .07f) race = 2; else if (o < .10f) race = 1; } else if (o < .015f) race = 2; else if (o < .03f) race = 1; if (race == 1) { cau = .12f; asi = .88f; } if (race == 2) { cau = .12f; afr = .88f; } k.race[0] = cau; k.race[1] = asi; k.race[2] = afr;
+	const int band = w.age < 32 ? 0 : w.age < 57 ? 1 : 2; if (race == 0) { k.skin = band * 2 + (fem ? 1 : 0); if (band == 0 && d.chance(.45f)) k.skin = fem ? 15 : 14; } else if (race == 2) k.skin = fem ? 7 : band == 0 ? 6 : band == 1 ? 8 : 9; else k.skin = (band == 0 ? 10 : 12) + (fem ? 1 : 0);
+	{ float tan = R == 3 ? d.r(.45f, .9f) : R == 4 ? d.r(.15f, .5f) : R == 1 ? d.r(0, .12f) : d.r(0, .28f); if (has({ "farmer", "fisher", "shepherd", "miner" })) tan += .15f; if (w.rich > 2) tan *= .5f; if (race) tan *= .3f; k.tint = blend(0xfff8f2, R == 3 ? 0xc9a27e : 0xe0bd9c, clampf(tan, 0, 1)); }
+	// ---------- лицо: каждая черта чуть своя
+	for (size_t i = 0; i < f.trait.size(); i++) { const std::string &n = f.trait[i].name; float a = d.bell() * .62f; if (n.compare(0, 4, "neck") == 0 || n.compare(0, 5, "mouth") == 0) a *= .55f; if (n.find("cleft") != std::string::npos) a = d.chance(.2f) ? d.r(0, .6f) : 0; if (n.compare(0, 4, "head") == 0) a *= .45f; if (n.find("epicanthus") != std::string::npos) a *= race == 1 ? 1.f : .4f; if (n.compare(0, 4, "ears") == 0 || n.compare(0, 3, "ear") == 0) a *= .7f; if (child) a *= .4f; if (std::abs(a) > .05f) k.face.push_back({ int(i), clampf(a, -.8f, .8f) }); }
+	{ static const uint32_t e[] = { 0x5f86a0, 0x6d8f9c, 0x7a8f6a, 0x8a7a4a, 0x6a4a2a, 0x4a3018, 0x3a2412 }; const float p = d.f(); k.eye = R == 3 || race ? e[4 + int(d.f() * 2.99f)] : R == 1 ? e[int(p * 3.4f)] : R == 4 ? e[2 + int(p * 4.99f)] : e[int(p * 5.99f)]; }
+	k.freckle = race == 0 && R != 3 && d.chance(fem || child ? .35f : .2f) ? d.r(.25f, .9f) : 0; k.brow = fem ? 4 + int(d.f() * 3.99f) : int(d.f() * 3.99f);
+	// ---------- волосы
+	{ static const uint32_t blond[] = { 0xb8935a, 0xa07c48, 0xc8a870, 0x8a683c }, brown[] = { 0x5a3e26, 0x45301e, 0x6a4a2c, 0x382618 }, dark[] = { 0x1e1814, 0x241a14, 0x16120f, 0x2c2018 }, red[] = { 0x8a4422, 0x9a5228, 0x74381c }; const float p = d.f(); k.hairc = R == 3 || race ? d.pick(dark) : R == 1 ? (p < .55f ? d.pick(blond) : p < .72f ? d.pick(red) : d.pick(brown)) : R == 4 ? (p < .55f ? d.pick(dark) : p < .92f ? d.pick(brown) : d.pick(red)) : (p < .25f ? d.pick(blond) : p < .80f ? d.pick(brown) : p < .90f ? d.pick(red) : d.pick(dark)); k.grey = clampf((w.age - d.r(38, 54)) / 24.f, 0, 1); }
+	{ static const char *m[] = { "short01", "short02", "short04", "short_messy", "hair_05", "long01", "bob02", "hair1", "short02" }, *n[] = { "long01", "scalpviking", "hair1", "bob02", "short_messy" }, *g[] = { "long01", "ponytail01", "braid01", "bob_curled_under_bangs", "Messy_Bun", "unkempt_mhbraidfr", "rev_fr_braidbun1", "bob_blunt" }, *gm[] = { "ponytail01", "braid01", "long01", "short_messy" }, *bm[] = { "short_messy", "short02", "straight_bangs", "short01" }; const char *h = child ? (fem ? gm[int(d.f() * 3.99f)] : bm[int(d.f() * 3.99f)]) : fem ? g[int(d.f() * 7.99f)] : race == 2 ? "afro01" : R == 1 && d.chance(.6f) ? n[int(d.f() * 4.99f)] : m[int(d.f() * 8.99f)]; if (fem && race == 2) h = d.chance(.5f) ? "afro01" : "braid01"; k.hair = f.find_hair(h); }
+	if (!fem && !child) { const float p = d.f(), full = R == 1 ? .55f : R == 3 ? .5f : .25f; if (w.age > 20) { if (p < full) { k.beard = f.find_hair("beardviking"); k.stubble = .9f; } else if (p < full + .12f) { k.beard = f.find_hair("moustacheviking"); k.stubble = .3f; } else k.stubble = d.chance(.6f) ? d.r(.25f, .95f) : .08f; } }
+	if (w.age > 19) f.stretch(k, clampf((fem ? 1.61f : 1.73f) + d.bell() * .11f + (R == 1 ? .03f : R == 3 ? -.01f : 0) + (strong ? .02f : 0) - (w.age > 62 ? .04f : 0), fem ? 1.47f : 1.58f, fem ? 1.78f : 1.93f));
+	// ---------- одежда
+	const auto put = [&](const char *n, uint32_t c, int fab, uint32_t trim = 0, int pat = 0, float tw = 0, int dirt = -1) { const int id = f.find(n); if (id < 0) return; Look::Item it; it.id = id; it.main = c; it.trim = trim; it.fabric = uint8_t(fab); it.pattern = uint8_t(pat); it.trimw = uint8_t(clampf(tw / .12f * 255, 0, 255)); it.dirt = uint8_t(dirt >= 0 ? dirt : w.rich == 0 ? 190 : w.rich == 1 ? 110 : w.rich == 2 ? 50 : 12); k.wear.push_back(it); };
+	const uint32_t dye = shade(DYE[R][int(d.f() * 9.99f)], d.r(.85f, 1.12f)), dye2 = shade(DYE[R][int(d.f() * 9.99f)], d.r(.7f, 1.f)), lin = d.pick(LINEN), earth = d.pick(EARTH), hide = d.pick(HIDE), c0 = CREST[R][0], c1 = CREST[R][1]; const int wool = d.chance(.4f) ? 9 : 1, poor = w.rich == 0 ? 8 : 0; const bool noble = w.rich >= 3; k.beltc = hide;
+	if (fem) {
+		if (noble) { put("shoes", hide, 2); put("blouse", 0xe4dccb, 11); put(d.chance(.6f) ? "gown" : "dress3", dye, d.chance(.5f) ? 10 : 6, c1, d.chance(.5f) ? 6 : 1, d.r(.03f, .05f)); k.beltc = c1; }
+		else if (R == 3) { put("shoes", hide, 2); put("blouse", lin, 11); put("dress3", dye, d.chance(.4f) ? 7 : 0, dye2, d.chance(.6f) ? 1 : 2, d.r(.02f, .04f)); k.beltc = dye2; }
+		else if (R == 4 || d.chance(.45f)) { put("shoes", hide, 2); put("blouse", lin, poor ? 8 : 11); put("skirt", dye, wool, dye2, d.chance(.3f) ? 2 : 0, d.chance(.5f) ? .025f : 0); if (!child && w.rich > 0) put("bodice", d.chance(.5f) ? hide : dye2, d.chance(.5f) ? 2 : wool, lin, 0, .006f); }
+		else { put("shoes", hide, 2); put("blouse", lin, 0); put(d.chance(.5f) ? "kirtle" : "dress3", dye, wool, dye2, d.chance(.35f) ? 1 : 0, d.chance(.6f) ? d.r(.015f, .035f) : 0); }
+		if (has({ "innkeeper", "maid", "cook", "washer", "shop", "spouse", "miller" }) && d.chance(.7f)) put("wapron", d.pick(LINEN), 0);
+	} else {
+		const bool warm = R == 1 || R == 2; const uint32_t leg = R == 4 && w.rich > 0 ? dye2 : earth; if (R == 3 && !has({ "guard", "sergeant" })) put("salvar", d.pick(LINEN), 0); else if ((R == 4 || noble) && w.rich > 0 && !child) put("hose", leg, wool); else put("trousers", leg, poor ? 8 : wool);
+		put(has({ "guard", "sergeant", "knight", "fisher", "miner", "keeper" }) || warm ? "boots" : d.chance(.5f) ? "ankle" : "shoes", hide, 2);
+		if (has({ "guard", "sergeant", "knight" })) { put("gambeson", R == 3 ? 0xc0ae88 : 0x9a8c70, 4, 0x5a4a34, 0, .012f); if (!has({ "guard" }) || d.chance(.75f)) put("mail", 0x9a9c9e, 3, 0, 0, 0, 20); put(d.chance(.5f) ? "tabard" : "surcoat", c0, 9, c1, d.chance(.5f) ? 4 : 0, .02f, 40); }
+		else if (has({ "king", "prince" }) || noble) { put(d.chance(.5f) ? "longtunic" : "robe", dye, d.chance(.5f) ? 10 : 6, c1, d.chance(.5f) ? 6 : 1, d.r(.035f, .055f)); if (has({ "king" }) || d.chance(.4f)) put("cloak", c0, 6, 0xd8d0c0, 0, .05f); }
+		else if (has({ "priest", "librarian", "teacher" })) { put("robe", has({ "priest" }) ? 0x4a3c34 : dye2, 1, lin, 0, .012f); }
+		else if (R == 3) { put("shirt", lin, 0); put(d.chance(.55f) ? "kaftan" : "robe", d.chance(.5f) ? d.pick(LINEN) : dye, d.chance(.3f) ? 7 : 0, dye2, d.chance(.4f) ? 1 : d.chance(.3f) ? 2 : 0, d.r(.015f, .035f)); k.beltc = dye2; }
+		else if (has({ "smith", "miner" })) { put("shirt", lin, poor ? 8 : 0); put("bib", d.pick(HIDE), 2, 0x2a1e16, 0, .006f, 160); }
+		else if (R == 4 && w.rich > 0) { put("shirt", lin, 11); if (d.chance(.5f)) put("cote", dye, d.chance(.4f) ? 6 : wool, dye2, d.chance(.3f) ? 2 : 0, d.chance(.6f) ? .018f : 0); else put("vest", dye, d.chance(.5f) ? 2 : 6, hide, 0, .01f); }
+		else { const float p = d.f(); if (p < .22f) { put("shirt", lin, poor); if (d.chance(.6f)) put("vest", d.chance(.5f) ? hide : dye2, d.chance(.5f) ? 2 : wool, 0x2a2018, 0, .008f); } else put(p < .62f ? "tunic" : p < .82f ? "longtunic" : "cote", dye, poor ? 8 : wool, dye2, d.chance(.4f) && w.rich > 0 ? 1 : 0, d.chance(.65f) ? d.r(.012f, .035f) : 0); if (has({ "cook", "innkeeper", "miller", "shop" }) && d.chance(.8f)) put("apron", lin, 0); }
+		if (warm && !child && !has({ "smith" }) && d.chance(.28f)) put("cloak", d.chance(.5f) ? earth : dye2, 1, R == 1 ? 0x6a5a48 : dye, 0, R == 1 ? .05f : .015f);
+	}
+	// ---------- голова
+	{
+		const float p = d.f(); const uint32_t steel = 0xaeb2b6, gold = 0xd8ac4a; if (has({ "king", "queen" })) put("crown", gold, 7, gold, 7, 0, 0); else if (has({ "prince", "princess" })) put("circlet", gold, 7, gold, 7, 0, 0);
+		else if (has({ "guard", "sergeant", "knight" })) { const bool coif = d.chance(.7f); if (R == 3) put(coif ? "turban" : "nasal", coif ? c0 : steel, coif ? 0 : 7, 0, coif ? 0 : 7, 0, 10); else { if (coif) put("coifmail", 0x9a9c9e, 3, 0, 0, 0, 10); if (!has({ "knight" }) || d.chance(.3f)) put(R == 1 || (R == 2 && d.chance(.5f)) || d.chance(.3f) ? "nasal" : "kettle", steel, 7, steel, 7, 0, 10); } }
+		else if (fem && !child) { if (w.rich < 3 && p < (R == 3 ? .7f : w.age > 45 ? .8f : w.age > 26 ? .5f : .2f)) put(d.chance(w.age > 45 || R == 3 ? .55f : .25f) ? "wimple" : "kerchief", d.chance(.6f) ? lin : dye2, 0, dye, d.chance(.25f) ? 1 : 0, d.chance(.4f) ? .014f : 0); else if (w.rich >= 3 && p < .5f) put("circlet", gold, 7, gold, 7, 0, 0); }
+		else if (!fem && R == 3) { if (p < (child ? .25f : .68f)) put("turban", d.chance(.5f) ? d.pick(LINEN) : dye2, 0, 0, 0, 0, 30); else if (p < .82f) put("roundcap", dye, 1, dye2, d.chance(.5f) ? 1 : 0, .018f); }
+		else if (!fem) {
+			if (has({ "farmer", "gardener", "fisher", "vendor" }) && p < .5f) put("straw", 0xb8975a, 8, 0x5a4028, 0, 0, 60); else if (has({ "smith", "miner", "miller", "cook", "innkeeper", "washer" }) && p < .6f) put(d.chance(.5f) ? "coif" : "roundcap", has({ "smith", "miner" }) ? hide : lin, has({ "smith", "miner" }) ? 2 : 0, 0, 0, 0, 60);
+			else if (has({ "priest", "librarian", "teacher" }) && p < .8f) put("roundcap", 0x2c2824, 1, 0, 0, 0, 10); else if (R == 1 && p < .30f) put("furhat", d.pick(EARTH), 5, 0, 0, 0, 30); else if ((R == 1 && p < .5f) || (R == 2 && p < .42f) || (R == 0 && p < .16f)) put("hood", d.chance(.5f) ? earth : dye2, wool, dye, 0, d.chance(.5f) ? .02f : 0);
+			else if (p < (R == 4 ? .55f : .38f)) put(d.chance(.55f) ? "felt" : "roundcap", d.chance(.5f) ? dye2 : earth, 1, dye, 0, d.chance(.4f) ? .012f : 0, 40); else if (p < .50f && R != 4) put("coif", lin, 0, 0, 0, 0, 60);
+		}
+		if (!k.wear.empty()) { const std::string &h = f.wear[k.wear.back().id].name; if ((h == "hood" || h == "coifmail" || h == "wimple") && !fem) k.hair = d.chance(.5f) ? f.find_hair("short02") : f.find_hair("short04"); if (fem && (h == "wimple" || h == "kerchief")) k.hair = f.find_hair("Messy_Bun"); if (h == "coifmail" && k.beard >= 0 && d.chance(.5f)) k.beard = -1; }
+	}
+	return k;
+}
+
+} // namespace five

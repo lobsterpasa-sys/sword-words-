@@ -31,7 +31,7 @@ void World::setup(const String &d) {
 	env->set_ssao_enabled(true); env->set_ssao_radius(1.0f); env->set_ssao_intensity(1.0f); env->set_ssao_power(1.1f); env->set_glow_enabled(true); env->set_glow_intensity(0.35f); env->set_glow_bloom(0.02f);
 	env->set_fog_enabled(true); env->set_fog_sky_affect(0.f);
 	auto *we = memnew(WorldEnvironment); we->set_environment(env); add_child(we);
-	heaven.setup(this, &jobs, shader("sky"), env, low); heaven.clock.start("Аренбург"); heaven.frozen = true; glow.setup(this, [this](const char *n) { return shader(n); });
+	folk.open(data, [this](const char *n) { return shader(n); }); heaven.setup(this, &jobs, shader("sky"), env, low); heaven.clock.start("Аренбург"); heaven.frozen = true; glow.setup(this, [this](const char *n) { return shader(n); });
 }
 
 void World::rebase(double x, double z) { ox = std::round(x / 1024) * 1024; oz = std::round(z / 1024) * 1024; RenderingServer::get_singleton()->global_shader_parameter_set("g_origin", Vector2(float(ox), float(oz))); }

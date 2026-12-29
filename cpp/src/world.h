@@ -1,5 +1,6 @@
 #pragma once
 #include "flora.h"
+#include "folk.h"
 #include "grass.h"
 #include "glow.h"
 #include "heaven.h"
@@ -29,6 +30,7 @@ public:
 	Grass grass;
 	Heaven heaven;
 	Glow glow;
+	Folk folk;
 	void set_room(const Vector3 &c) { inner->set_shader_parameter("room_light", c); }
 	float share[5] = { 1, 0, 0, 0, 0 }; // доли стран под ногами
 	Camera3D *cam = nullptr;

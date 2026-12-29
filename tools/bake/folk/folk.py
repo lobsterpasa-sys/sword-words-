@@ -2,14 +2,15 @@
 import json, os, subprocess, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
-import mh, net, person, fit, sew, look, skin as skins
+import mh, net, person, fit, sew, look, skin as skins, hats
 
 OUT = mh.OUT; WEAR = OUT + '/wear'
 # порядок костей: тело, потом пальцы, потом лицо (дальним людям последние не нужны)
 BODY = ['root', 'spine05', 'spine04', 'spine03', 'spine02', 'spine01', 'neck01', 'neck02', 'neck03', 'head'] + [n + s for s in ('.L', '.R') for n in ('clavicle', 'shoulder01', 'upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist')] + [n + s for s in ('.L', '.R') for n in ('upperleg01', 'upperleg02', 'lowerleg01', 'lowerleg02', 'foot', 'toe2-1')]
 # вещь → (основа для привязки, юбка с какой силой, запас закрытия, число треугольников, размер картинки)
 KIND = dict(tunic=('tights skirt', 1), shirt=('tights skirt', 1), longtunic=('tights skirt', 1), robe=('tights skirt', 1), gambeson=('tights skirt', 1), mail=('tights skirt', 1), vest=('tights skirt', 1), tabard=('tights skirt', 1), kaftan=('tights skirt', 1), cote=('tights skirt', 1), surcoat=('tights skirt', 1), kirtle=('tights skirt', 1), gown=('tights skirt', 1), blouse=('tights skirt', 1), skirt=('tights skirt', 1), bodice=('tights', 0), dress3=('tights skirt', 1), cloak=('tights skirt', 1), apron=('tights skirt', 1), bib=('tights skirt', 1), wapron=('tights skirt', 1), trousers=('tights', 0), salvar=('tights', 0), hose=('tights', 0), shoes=('skin', 0), boots=('skin tights', 0), ankle=('skin tights', 0))
-COUNT = dict(shoes=900, ankle=1000, boots=1300, hose=900, trousers=2200, salvar=2600, bodice=700, vest=1100, apron=700, bib=900, wapron=900, robe=3600, gown=3800, kirtle=3400, dress3=3600, kaftan=3400, cloak=2600)
+KIND.update({n: ('skin tights', 0) for n in hats.SOFT}); KIND.update({n: ('skin', 0) for n in hats.RIGID})
+COUNT = dict(straw=760, felt=700, furhat=700, turban=900, kettle=640, nasal=700, crown=620, circlet=300, roundcap=420, coif=620, kerchief=900, wimple=1100, hood=1200, coifmail=1100, shoes=900, ankle=1000, boots=1300, hose=900, trousers=2200, salvar=2600, bodice=700, vest=1100, apron=700, bib=900, wapron=900, robe=3600, gown=3800, kirtle=3400, dress3=3600, kaftan=3400, cloak=2600)
 
 
 BELT = dict(tunic=1.04, longtunic=1.02, robe=1.03, gambeson=1.03, mail=1.03, tabard=1.03, kaftan=1.04, cote=.98, surcoat=1.02, gown=.96, dress3=.98) # высота пояса над полом у манекена
@@ -66,7 +67,7 @@ def eyeball(R, X, fitm):
 
 def main(D):
     from PIL import Image
-    R = person.build(); X = Box(); J = X.J; new, par, m0, m1, m2, nb, nf = bones(R); B = len(new); J.update(bones=new, parent=par, nbody=nb, nfing=nf, far1=m1, far2=m2, K=person.K); use = R['use']; W = np.zeros((len(use), B)); np.add.at(W.T, np.array(m0), R['W'].T); R['W'] = W
+    R = person.build(); X = Box(); J = X.J; new, par, m0, m1, m2, nb, nf = bones(R); R['order'] = new; B = len(new); J.update(bones=new, parent=par, nbody=nb, nfing=nf, far1=m1, far2=m2, K=person.K); use = R['use']; W = np.zeros((len(use), B)); np.add.at(W.T, np.array(m0), R['W'].T); R['W'] = W
     J['mean'] = X.add(R['mean'], 'f4'); sc = np.abs(R['basis']).max((1, 2)) / 32000; J['bscale'] = X.add(sc, 'f4'); J['basis'] = X.add(np.round(R['basis'] / sc[:, None, None]), 'i2'); J['coef'] = X.add(R['coef'], 'f4'); J['n'] = len(use)
     names = sorted({t for _, q in R['tags'] for t in q}); J['factors'] = names; J['tags'] = [[names.index(t) for t in q] for _, q in R['tags']]
     # суставы — средние точки своих вершин, поэтому тоже складываются из форм
@@ -88,16 +89,42 @@ def main(D):
     src = R['src']; R['uv'] = skins.remap_tri(np.stack([R['uv'][:, 0], 1 - R['uv'][:, 1]], 1), R['lods'][0]); at = np.load(OUT + '/tex/skin.npy'); q = np.clip((R['uv'] * at.shape[1]).astype(int), 2, at.shape[1] - 3); tone = sum(at[:, q[:, 1] + i, q[:, 0] + j].astype(np.float32) for i in (-2, 0, 2) for j in (-2, 0, 2)) / 9; J['tone'] = X.add(np.round(tone), 'u1'); J['skins'] = skins.SKINS; J['faceuv'] = [float(v) for v in skins.remap(np.array([[skins.FACE[0], skins.FACE[1]], [skins.FACE[2] - 1e-6, skins.FACE[3]]])).ravel()]; J['skin'] = dict(n=len(src), at=X.add(src, 'u2'), uv=X.add(np.clip(R['uv'], 0, 1) * 65535, 'u2'), lods=[X.add(l, 'u2') for l in R['lods']]); J['eyes'] = [dict(at=X.add(a, 'u2'), d=X.add(np.concatenate([d, z[:, None]], 1) * 127, 'i1'), tri=X.add(t, 'u2'), n=len(a)) for a, d, t, z in eyeball(R, X, None)]
     b = R['base']; feet = b.V[b.body][:, 1].argmin(); J['sole'] = int(np.argmin(np.where(R['foot'] > .5, R['mean'][:, 1], 9))); top = R['mean'][:, 1].argmax(); J['crown'] = int(top); void = feet
     # одежда
+    F = fit.Fit(R, .5); ca = np.unique(R['cage']['tights']); ft, fw, _ = fit.closest(F.V[ca], F.V, R['cage']['skin']); J['over'] = [X.add(ca, 'u2'), X.add(R['cage']['skin'][ft], 'u2'), X.add(np.round(fw * 255), 'u1')] # где у основы ближайшая кожа
+    J['cage'] = X.add(np.concatenate([R['cage'][c] for c in ('skin', 'tights', 'skirt')]), 'u2')
     layers = []; J['wear'] = []; fits = {}
     for n in sorted(KIND):
         if not os.path.exists(f'{WEAR}/{n}.npz'): print('нет', n); continue
-        z = sewn(n); sex = float(z['sex']); F = fits.setdefault(sex, fit.Fit(R, sex)); P, T = z['P'], z['L0']; cage, sk1 = KIND[n]; first, inv = sew.weld(P, T); I, w, off, Bw = F.bind(P[first], inv[T], cage.split()); I, w, off, Bw = I[inv], w[inv], off[inv], Bw[inv]; Bw = F.skirt(P, Bw, B) if sk1 else Bw; bi, bw = fit.four(Bw); q = np.round(w * 255).astype(int); q[:, 0] += 255 - q.sum(1)
+        z = sewn(n); sex = float(z['sex']); F = fits.setdefault(sex, fit.Fit(R, sex)); P, T = z['P'], z['L0']; cage, sk1 = KIND[n]; first, inv = sew.weld(P, T); part = pieces(n, z['src']); I, w, off, Bw = seat(F, P[first]) if n in hats.RIGID else F.bind(P[first], inv[T], cage.split(), smooth=24 if n in hats.SOFT else 10, part=part[first]); I, w, off, Bw = I[inv], w[inv], off[inv], Bw[inv]; Bw = F.skirt(P, Bw, B, hang=(part != 1).astype(float)) if sk1 else Bw; bi, bw = fit.four(Bw); q = np.round(w * 255).astype(int); q[:, 0] += 255 - q.sum(1)
         src = np.load(f'{WEAR}/{n}.npz'); sx = z['tex'].shape[0]; ti = np.clip((z['uv'] % 1 * sx).astype(int), 0, sx - 1); tv = z['tex'][ti[:, 1], ti[:, 0]]; more = dict(ao=X.add(np.clip(tv[:, 2], 0, 1) * 255, 'u1'), edge=X.add(np.clip(tv[:, 3] / .12, 0, 1) * 255, 'u1'))
-        if n in BELT: bi2, bw2 = ring(P, T, BELT[n] + F.floor); more['belt'] = X.add(np.concatenate([bi2, np.round(bw2 * 1000).astype(int)], 1), 'u2')
-        cv = F.covers(src['P'], src['T'], reach=.22 if sk1 else .06, margin=.035 if n not in ('shoes', 'boots', 'ankle', 'hose', 'trousers', 'salvar') else .012, low=.10 if sk1 else None); layers.append(sew.picture(z['tex'])); e = np.clip(z['tex'][..., 3] / .12, 0, 1); layers[-1][..., 3] = e * 255
-        J['wear'].append(dict(name=n, sex=sex, n=len(P), h=round(float(F.height), 4), at=X.add(I, 'u2'), w=X.add(q, 'u1'), off=X.add(np.round(off * 8192), 'i2'), uv=X.add(np.clip(z['uv'], 0, 1) * 65535, 'u2'), bone=X.add(bi, 'u1'), bw=X.add(bw, 'u1'), weld=X.add(first[inv], 'u2'), lods=[X.add(z[f'L{i}'], 'u2') for i in range(4)], cover=X.add(np.packbits(cv, bitorder='little'), 'u1'), metres=round(float(z['metres']), 4), layer=len(layers) - 1, **more)); print(n, len(P), [len(z[f'L{i}']) for i in range(4)], 'закрыто', int(cv.sum()), flush=True)
+        if n in BELT: bi2, bw2 = ring(P, T[(part[T] != 1).all(1)], BELT[n] + F.floor); more['belt'] = X.add(np.concatenate([bi2, np.round(bw2 * 1000).astype(int)], 1), 'u2')
+        cv = F.covers(src['P'], src['T'], reach=.22 if sk1 else .06, low=.10 if sk1 else None) if n not in hats.RIGID else under(F, n); cv = ears_in(F, cv) if n in hats.SOFT else cv; layers.append(sew.picture(z['tex'])); e = np.clip(z['tex'][..., 3] / .12, 0, 1); layers[-1][..., 3] = e * 255
+        J['wear'].append(dict(name=n, sex=sex, n=len(P), h=round(float(F.height), 4), at=X.add(I, 'u2'), w=X.add(q, 'u1'), off=X.add(np.round(off * 8192), 'i2'), uv=X.add(np.clip(z['uv'], 0, 1) * 65535, 'u2'), bone=X.add(bi, 'u1'), bw=X.add(bw, 'u1'), weld=X.add(first[inv], 'u2'), lods=[X.add(z[f'L{i}'], 'u2') for i in range(4)], cover=X.add(np.where(cv > 0, np.clip(np.round(cv / .12 * 255), 1, 255), 0), 'u1'), hat=1 if n in hats.SOFT else .6 if n in hats.RIGID and hats.BAND[n] < 1 else 0, margin=.020 if n not in ('shoes', 'boots', 'ankle', 'hose', 'trousers', 'salvar') else .014, metres=round(float(z['metres']), 4), layer=len(layers) - 1, **more)); print(n, len(P), [len(z[f'L{i}']) for i in range(4)], 'закрыто', int((cv > .034).sum()), flush=True)
     os.makedirs(OUT + '/tex', exist_ok=True); np.save(OUT + '/tex/fold.npy', np.stack(layers)); extra(R, X, J)
     j = json.dumps(J, ensure_ascii=False, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4); raw = np.array([0x314b4c46, len(j)], '<u4').tobytes() + j + bytes(X.b); open(D + '/folk.raw', 'wb').write(raw); subprocess.run(['node', '-e', "const z=require('zlib'),f=require('fs'),b=f.readFileSync(process.argv[1]),c=z.zstdCompressSync(b,{params:{[z.constants.ZSTD_c_compressionLevel]:19}}),h=Buffer.alloc(8);h.write('PKZ1',0);h.writeUInt32LE(b.length,4);f.writeFileSync(process.argv[2],Buffer.concat([h,c]));console.log('folk.bin',(b.length/1e6).toFixed(1),'→',(c.length/1e6).toFixed(1),'МБ')", D + '/folk.raw', D + '/folk.bin'], check=True); os.remove(D + '/folk.raw')
+
+
+def seat(F, P):
+    """Жёсткий убор сидит на черепе: шесть редких держателей, одна кость — голова."""
+    import hair
+    I, w = hair.grip(P, hats.scalp(F), F.V); B = np.zeros((len(P), F.R['W'].shape[1])); B[:, F.R['order'].index('head')] = 1; return I, w, P - (F.V[I] * w[:, :, None]).sum(1), B
+
+
+def under(F, n):
+    """Под жёстким убором закрыто всё выше его линии."""
+    top = F.V[np.unique(F.R['src'])][:, 1].max(); y = F.V[:, 1] - (top - .118); return np.where((F.R['head'] > .5) & (y > hats.BAND[n] + .010), np.clip((y - hats.BAND[n] - .010) * 1.6 + .012, 0, .12), 0.)
+
+
+def ears_in(F, cv):
+    top = F.V[np.unique(F.R['src'])][:, 1].max(); C = np.array([0, top - .118, F.J['head'][2]]); return np.where(hats.ears(F.V, C) & (F.R['head'] > .5), .12, cv)
+
+
+def pieces(name, src):
+    """Рукав (1) или стан (2) у каждой вершины; 0 — вещь из одного куска."""
+    z = np.load(f'{WEAR}/{name}.npz')
+    if 'lab' not in z.files or len(np.unique(z['lab'])) != 3 or len(z['lab']) != len(z['T']): return np.zeros(len(src), int)
+    L = np.zeros(len(z['P']), int)
+    for l in (1, 2, 0): L[z['T'][z['lab'] == l].ravel()] = 1 if l else 2
+    return L[src]
 
 
 def extra(R, X, J):

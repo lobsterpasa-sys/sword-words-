@@ -14,7 +14,7 @@ const TOOL = { carpenter: 'saw', shipwright: 'saw', cooper: 'mallet', mason: 'ma
 const five = {
   raw: null,
   /** Место построено: кто здесь живёт. */
-  town(w) { const F = g.town(w).F; return F.list.map((p) => ({ n: p.name || '', full: F.fullTitle(p), t: F.title(p), f: p.female ? 1 : 0, age: p.age, job: p.job, look: look(p), tool: TOOL[p.trade] || TOOL[p.job], rich: rich(p), key: p.key, v: p.v, side: p.side, k: p.k, night: p.night ? 1 : 0, first: p.first ? 1 : 0, home: p.home.i, met: p.met ? 1 : 0, fix: p.fix ? [p.fix.x, p.fix.y, p.fix.z, p.fix.yaw, p.fix.act || 'stand', p.fix.low ? 1 : 0] : undefined })); },
+  town(w) { const F = g.town(w).F; return F.list.map((p) => ({ n: p.name || '', full: F.fullTitle(p), t: F.title(p), f: p.female ? 1 : 0, age: p.age, job: p.job, look: look(p), tool: TOOL[p.trade] || TOOL[p.job], rich: rich(p), key: p.key, v: p.v, side: p.side, k: p.k, night: p.night ? 1 : 0, first: p.first ? 1 : 0, home: p.home.k === 'slot' ? -1 : p.home.i, cot: p.cot, met: p.met ? 1 : 0, fix: p.fix ? [p.fix.x, p.fix.y, p.fix.z, p.fix.yaw, p.fix.act || 'stand', p.fix.low ? 1 : 0] : undefined })); },
   gone(id) { g.gone(id); },
   /** Что все решили делать в этот день. */
   day({ id, day, len, cold }) { const F = g.places_.get(id)?.F; if (!F) return null; F.len = len || 30; F.cold = cold || 0; return F.planDay(day); },

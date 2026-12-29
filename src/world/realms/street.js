@@ -19,6 +19,7 @@ export class Street {
       box: (a, b, hx, hz, h, k = {}) => { const [X, Z] = at(a, b); env.col.box(new Rect(X, Z, hx, hz, ry + (k.r || 0)), y + (k.y0 ?? -0.6), y + h, k.y0 === undefined ? k : { ...k, y0: y + k.y0 }); },
       cyl: (a, b, R, h, k = {}) => { const [X, Z] = at(a, b); env.col.cyl(X, Z, R, y + (k.y0 ?? -0.6), y + h, k.y0 === undefined ? k : { ...k, y0: y + k.y0 }); },
       act: (a, v, b, k) => { const [X, Z] = at(a, b); env.acts.push({ x: X, y: y + v, z: Z, ...k, yaw: ry + (k.ry || 0) }); },
+      job: (a, b, role, act, r2 = 0, k = {}) => { if (!env.acts.folk) return; const [X, Z] = at(a, b); env.acts.folk.push({ x: X, y: y + (k.v ?? 0), z: Z, free: k.v === undefined, yaw: ry + r2, role, act, ...k }); }, // рабочее место жителя
       sit: (a, v, b, k = {}) => q.act(a, v, b, { type: 'sit', label: 'Сесть на скамью', ...k }),
       light: (a, v, b, k = {}) => { const [X, Z] = at(a, b); env.lights.push({ x: X, y: y + v, z: Z, r: 9, k: 0.7, ...k }); },
       flame: (a, v, b, s2, k = {}) => { const [X, Z] = at(a, b); env.flames.push({ x: X, y: y + v, z: Z, s: s2, ...k }); },

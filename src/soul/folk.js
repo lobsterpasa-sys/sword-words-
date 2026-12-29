@@ -1,5 +1,6 @@
 import { RNG, hash01, hashStr } from '../core/rng.js';
 import { TRADES as TR, like } from '../world/names.js';
+import { RURAL, SHARED2, STAY2, rural } from './rural.js';
 
 // Жители одного места: кто они и что решили делать сегодня. Где человек сейчас и как он идёт, знает тело игры (cpp/src/life.cpp);
 // сюда приходят готовые положения, отсюда уходят намерения.
@@ -10,17 +11,18 @@ const STAY = { guest: 75, pray: 40, chat: 34, bench: 34, fountain: 30, stroll: 2
 const SHARED = new Set(['chat', 'bench', 'stroll', 'stall', 'fountain', 'well', 'garden', 'yard', 'field', 'fish', 'wash', 'lesson', 'play', 'spar', 'watch']);
 /** Номера, которые понимает тело: куда идти и с чем. */
 const KIND = { slot: 0, in: 1, route: 2, play: 3, haul: 4 }, DUE = 1, BASKET = 2;
+const MINE = new Set(SHARED2);
 const THEATRE = new Set(['shop', 'spouse', 'child', 'teen', 'clerk', 'teacher', 'vendor', 'gardener', 'widow', 'washer', 'haul', 'fisher', 'post', 'court']);
 const TITLES = { guard: ['Стражник', 'Стражница'], vendor: ['Торговец', 'Торговка'], child: ['Мальчик', 'Девочка'], teen: ['Юноша', 'Девушка'], spouse: ['Горожанин', 'Горожанка'], haul: ['Грузчик', 'Грузчица'], farmer: ['Крестьянин', 'Крестьянка'], knight: ['Рыцарь', 'Дама рыцарского рода'] };
 const up = (t) => t[0].toUpperCase() + t.slice(1);
 
 export class Folk {
   constructor(w) {
-    this.w = w; this.id = w.id; this.show = w.show; this.stage = w.stage; this.heirs = w.heirs; this.titles = { ...TITLES, ...w.titles }; this.says = w.says; this.len = 30; this.cold = 0;
-    this.slots = w.slots.map((q, i) => ({ k: 'slot', i, kind: q.kind, x: q.x, z: q.z, n: q.n, act: q.act, book: [], low: !!(q.f & 1), show: !!(q.f & 2), far: !!(q.f & 4), teacher: !!(q.f & 8), ar: !!(q.f & 16), kind2: q.kind2, side: q.side, farm: q.farm, v: q.v, mate: q.mate }));
+    this.w = w; this.id = w.id; this.show = w.show; this.stage = w.stage; this.heirs = w.heirs; this.wild = !!w.wild; this.titles = { ...TITLES, ...(w.wild ? RURAL : {}), ...w.titles }; this.says = w.says; this.len = 30; this.cold = 0;
+    this.slots = w.slots.map((q, i) => ({ k: 'slot', i, kind: q.kind, x: q.x, z: q.z, n: q.n, act: q.act, book: [], low: !!(q.f & 1), show: !!(q.f & 2), far: !!(q.f & 4), teacher: !!(q.f & 8), ar: !!(q.f & 16), kind2: q.kind2, side: q.side, farm: q.farm, house: q.house, v: q.v, mate: q.mate }));
     this.routes = w.routes.map((q, i) => ({ k: q.k, i, x: q.x, z: q.z, n: q.n, book: [], many: q.k === 'play' ? 4 : 1 })); this.S = {}; for (const k of w.kinds) this.S[k] = []; for (const q of this.slots) this.S[q.kind].push(q); this.S.play = this.routes.filter((q) => q.k === 'play');
     this.houses = w.houses.map((h) => ({ ...h, folk: [] })); this.byI = new Map(this.houses.map((h) => [h.i, h])); this.rooms = {}; this.inn = w.rooms.map((r, i) => { const o = { k: 'in', i, id: r.id, o: r, x: r.x, z: r.z, y: r.y, n: r.n, book: [], many: 40, folk: [], house: r.house === undefined ? null : this.byI.get(r.house) }; this.rooms[r.house === undefined ? r.id : this.byI.get(r.house)?.id || 'h' + r.house] = o; return o; }); this.farms = w.farms; this.hauls = w.hauls;
-    const place = (q) => (!q ? null : q.k === 's' ? this.slots[q.i] : q.k === 'r' ? this.routes[q.i] : { ...this.inn[q.i], role: q.role }); this.list = w.people.map((q, i) => { const home = this.inn[q.home], house = q.house === undefined ? null : this.byI.get(q.house), p = { ...q, i, female: !!q.f, child: !!q.child, night: !!q.night, home, house, post: place(q.post), stall: q.stall === undefined ? null : this.slots[q.stall], x: 0, y: 0, z: 0, d: 1e9, act: '', met: false, said: 0, bed: 1290, wake: 340 }; home.folk.push(p); if (house) { home.house = house; house.folk.push(p); } return p; });
+    const place = (q) => (!q ? null : q.k === 's' ? this.slots[q.i] : q.k === 'r' ? this.routes[q.i] : { ...this.inn[q.i], role: q.role }); this.list = w.people.map((q, i) => { const home = this.inn[q.home] || this.slots[q.bed], house = q.house === undefined ? null : this.byI.get(q.house), p = { ...q, i, female: !!q.f, child: !!q.child, night: !!q.night, home, house, post: place(q.post), stall: q.stall === undefined ? null : this.slots[q.stall], x: 0, y: 0, z: 0, d: 1e9, act: '', met: false, said: 0, bed: 1290, wake: 340, cot: q.home === undefined ? q.bed : undefined }; (home.folk ||= []).push(p); if (house) { home.house = house; house.folk.push(p); } return p; });
     for (const id of ['royal', 'library']) if (!this.rooms[id] && this.rooms.throne && w.rooms.some((r) => r.id === id)) this.rooms[id] = this.inn[w.rooms.findIndex((r) => r.id === id)];
   }
 
@@ -37,6 +39,8 @@ export class Folk {
   free(q, a, b) { let c = 0; for (const k of q.book) if (k[0] < b && k[1] > a) c++; return c < (q.many || 1); }
   /** Сколько минут идти: на глаз. Точную дорогу знает тело и само выходит пораньше, если к сроку. */
   walkMin(p, a, b) { return a === b || (a.k === 'in' && b.k === 'in' && a.i === b.i) ? 0 : (Math.hypot(a.x - b.x, a.z - b.z) * 1.5 + 6) / (p.v * this.len / 24); }
+  /** Свободное место рядом, когда занять нечего: просто постоять. */
+  near(home, r) { const L = [...(this.S.stroll || []), ...(this.S.chat || []), ...(this.S.seat || [])]; return L.length ? r.pick(L) : home; }
   farmOf(p) { if (p.farm === undefined) { let b = 0, bd = 1e9; this.farms.forEach((f, i) => { const d = Math.hypot(f.x - p.home.x, f.z - p.home.z); if (d < bd) { bd = d; b = i; } }); p.farm = b; } return p.farm; }
   /** Что каждый решил делать в этот день: [когда, что за место, номер, зачем, как]. */
   planDay(day) {
@@ -46,7 +50,7 @@ export class Folk {
       const r = new RNG(hashStr(p.key + ':' + day)), L = [], j = (k = 18) => r.range(-k, k), home = p.home, put = (t, pl, o = {}) => { if (pl && pl.n >= 0) L.push({ t: Math.round(t), pl, fl: 0, ...o }); }, sl = (kind, a, b, ok) => this.take(S[kind], r, a, b, ok, home), due = (t, pl) => { if (!pl || !(pl.n >= 0)) return; const d = t - this.walkMin(p, home, pl); put(d, pl, { fl: DUE, at: t }); if (d < 700 && !p.night) p.wake = Math.min(p.wake, d - 8); }, close = (q, d) => Math.hypot(q.x - home.x, q.z - home.z) < d;
       const rest = (a, b) => { const q = r.next(); return (q < 0.34 ? sl('chat', a, b) : null) || (q < 0.6 ? sl('bench', a, b) : null) || (q < 0.72 && M.cathedral ? room('cathedral', 'pray') : null) || (q < 0.78 && M.bath && p.age > 13 ? room('bath', 'read') : null) || (q < 0.86 ? sl('stroll', a, b) : null) || sl('fountain', a, b) || sl('chat', a, b); };
       p.wake = 330 + r.range(0, 95) + (p.child ? 45 : 0); p.bed = 1290 + r.range(0, 80) - (p.age < 13 ? 70 : 0); const tav = (pr) => { if (!M.tavern || p.age < 16 || !r.chance(pr)) return; const a = 1130 + j(30); put(a, room('tavern', 'guest')); put(a + r.range(80, 150), home); };
-      switch (p.job) {
+      if (this.wild) rural(this, p, { r, home, put, due, sl, M, haul, day }); else switch (p.job) {
         case 'shop': if (r.chance(0.5)) { const a = p.wake + 25; put(a, r.chance(0.5) ? sl('well', a, a + 90, (q) => !q.far) : sl('stall', a, a + 90), { fl: BASKET }); put(a + 55 + j(), home); } if (r.chance(0.55)) { const a = 730 + j(25); put(a, rest(a, a + 90)); put(a + 60 + j(12), home); } if (r.chance(0.55)) { const a = 1050 + j(25); put(a, rest(a, a + 110)); put(a + 75 + j(), home); } tav(0.35); break;
         case 'spouse': { const a = 440 + j(60); if (r.chance(0.7)) { put(a, r.chance(0.7) ? sl('stall', a, a + 100) : sl('well', a, a + 100, (q) => !q.far), { fl: BASKET }); if (r.chance(0.4)) put(a + 60, rest(a + 60, a + 150)); put(a + 105 + j(), home); } if (r.chance(0.6)) { const b = 860 + j(80); put(b, rest(b, b + 120)); put(b + 80 + j(), home); } if (r.chance(0.3)) { const b = 1080 + j(30); put(b, rest(b, b + 100)); put(b + 60 + j(), home); } else tav(0.15); break; }
         case 'child': case 'teen': { if (p.age >= 6 && r.chance(0.5)) { const q = sl('lesson', 620, 780, (c) => !c.teacher && close(c, 215)); if (q) { due(626 + j(12), q); put(775 + j(5), home); } } else if (r.chance(0.8)) { const a = 500 + j(40); put(a, (p.job === 'child' ? sl('play', a, a + 170) : null) || sl('stroll', a, a + 170) || sl('fountain', a, a + 160)); put(a + 150 + j(), home); } if (r.chance(0.85)) { const a = 840 + j(40); put(a, (p.age < 14 ? sl('play', a, a + 230) : null) || rest(a, a + 200)); put(a + 190 + j(30), home); } break; }
@@ -79,10 +83,10 @@ export class Folk {
         case 'farmer': due(400 + j(), sl('field', 390, 730, (q) => this.farmOf(p) === q.farm) || home); put(720 + j(), home); due(830 + j(), sl('field', 820, 1090, (q) => this.farmOf(p) === q.farm) || home); put(1080 + j(), home); break;
       }
       const SH = this.show; if (SH && this.stage && p.age > 5 && !p.night && THEATRE.has(p.job) && r.chance(0.22)) { const q = sl('bench', SH.from, SH.to, (c) => c.show); if (q) { for (let i = L.length - 1; i >= 0; i--) if (L[i].t > 850) L.splice(i, 1); if (L.length) put(850, home); due(SH.from - 8 + j(8), q); put(SH.to + 2 + j(3), home); } } // вечером часть горожан идёт в театр
-      if (cold > 0.5) for (const s of L) if (!s.pl.show && ['bench', 'stroll', 'fountain', 'field'].includes(s.pl.kind) && r.chance(0.55)) s.pl = home; L.sort((a, b) => a.t - b.t); for (let i = 0; i < L.length; i++) if (L[i].at) while (L[i + 1] && L[i + 1].t < L[i].at) L.splice(i + 1, 1); /* домой уже не успеть: сразу туда, где ждут */
+      if (cold > 0.5 && !this.wild) for (const s of L) if (!s.pl.show && ['bench', 'stroll', 'fountain', 'field'].includes(s.pl.kind) && r.chance(0.55)) s.pl = home; L.sort((a, b) => a.t - b.t); for (let i = 0; i < L.length; i++) if (L[i].at) while (L[i + 1] && L[i + 1].t < L[i].at) L.splice(i + 1, 1); /* домой уже не успеть: сразу туда, где ждут */
       // дорога занимает время: следующее дело начинается, когда человек дошёл и побыл на месте; занятое место меняем на соседнее
-      { let from = p.night ? p.post || home : home; for (let i = 0; i < L.length; i++) { const s = L[i], nx = L[i + 1], K = s.pl.kind; s.a = s.t + this.walkMin(p, from, s.pl); const need = s.a + (s.pl === home ? 8 : STAY[s.pl.role || K] || 26); if (nx && nx.t < need) { nx.t = need; nx.at = undefined; } if (s.pl !== home && s.t > 1395) { L.splice(i--, 1); continue; }
-        if (SHARED.has(K)) { const e = nx ? nx.t : s.a + 60; if (!this.free(s.pl, s.a, e)) { const o = s.pl; let b = null, bd = 90; for (const q of S[K]) { const d = Math.hypot(q.x - o.x, q.z - o.z); if (d < bd && q.teacher === o.teacher && q.farm === o.farm && q.far === o.far && this.free(q, s.a, e)) { b = q; bd = d; } } if (!b) { L.splice(i--, 1); continue; } s.pl = b; } s.pl.book.push([s.a, e]); } from = s.pl; } }
+      { let from = p.night ? p.post || home : home; for (let i = 0; i < L.length; i++) { const s = L[i], nx = L[i + 1], K = s.pl.kind; s.a = s.t + this.walkMin(p, from, s.pl); const need = s.a + (s.pl === home ? 8 : (this.wild ? STAY2 : STAY)[s.pl.role || K] || STAY[K] || 26); if (nx && nx.t < need) { nx.t = need; nx.at = undefined; } if (s.pl !== home && s.t > 1395 && !this.wild) { L.splice(i--, 1); continue; }
+        if (SHARED.has(K) || (this.wild && MINE.has(K))) { const e = nx ? nx.t : s.a + 60; if (!this.free(s.pl, s.a, e)) { const o = s.pl; let b = null, bd = 90; for (const q of S[K]) { const d = Math.hypot(q.x - o.x, q.z - o.z); if (d < bd && q.teacher === o.teacher && q.farm === o.farm && q.far === o.far && this.free(q, s.a, e)) { b = q; bd = d; } } if (!b && this.wild) b = (S.stroll || []).find((q) => this.free(q, s.a, e)); if (!b) { L.splice(i--, 1); continue; } s.pl = o.role && b.kind === o.kind ? { ...b, role: o.role } : b; } s.pl.book.push([s.a, e]); } from = s.pl; } }
       out[p.i] = [Math.round(p.wake), Math.round(p.bed), L.map((s) => { const q = s.pl, due1 = s.fl & DUE && s.at !== undefined; return [Math.round(due1 ? s.at : s.t) + day * D1, KIND[q.k], q.k === 'haul' ? q.a : q.i, q.k === 'haul' ? q.b : q.role || '', (s.fl & ~DUE) | (due1 ? DUE : 0)]; })];
     }
     return out;

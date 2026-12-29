@@ -46,6 +46,8 @@ export class Kit {
     if (o.nx !== undefined) { l.nx = o.nx * R.c + o.nz * R.s; l.nz = -o.nx * R.s + o.nz * R.c; }
     this.lights.push(l);
   }
+  /** Рабочее место жителя: роль и дело. Слушает только тот, кто расселяет людей (tools/bake/folkwild.mjs). */
+  job(x, y, z, role, act, ry = 0, o) { this.acts?.folk?.push({ x: this.rect.wx(x, z), y: this.y + y, z: this.rect.wz(x, z), yaw: this.rect.r + ry, role, act, ...o }); }
   act(x, y, z, o) { if (this.acts) { const a = { x: this.rect.wx(x, z), y: this.y + y, z: this.rect.wz(x, z), yaw: this.rect.r + (o.ry || 0), ...o }; this.acts.push(a); return a; } return null; }
 
   /**

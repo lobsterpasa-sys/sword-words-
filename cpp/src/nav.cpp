@@ -11,7 +11,7 @@ Route::At Route::at(float s) const {
 int Route::climb(float s, size_t *seg) const { if (p.size() < 2) return 0; s = clampf(s, 0, len); size_t i = std::upper_bound(l.begin(), l.end(), s) - l.begin(); i = std::max<size_t>(1, std::min(i, p.size() - 1)); const At &a = p[i - 1], &b = p[i]; if (!steep(std::hypot(b.x - a.x, b.z - a.z), b.y - a.y)) return 0; if (seg) *seg = i; return b.y > a.y ? 1 : -1; }
 float Route::off(float q, float side, float *A, float *B) const {
 	const float w = at(q).w, e = std::min(1.f, std::min(q, len - q) / 2.6f); float o = side * std::max(0.f, w - .55f) * e;
-	if (lo.size() > 1) { const float t = clampf(q / ds, 0, float(lo.size()) - 1.001f); const int i = int(t); const float f = t - i, a = lerpf(lo[i], lo[i + 1], f), b = lerpf(hi[i], hi[i + 1], f); if (A) *A = a; if (B) *B = b; o = clampf(o, a, b); }
+	if (lo.size() > 1 && ds > 1e-5f && q == q) { const float t = clampf(q / ds, 0, float(lo.size()) - 1.001f); const int i = int(t); const float f = t - i, a = lerpf(lo[i], lo[i + 1], f), b = lerpf(hi[i], hi[i + 1], f); if (A) *A = a; if (B) *B = b; o = clampf(o, a, b); }
 	return o * clampf(std::min(q, len - q) / .7f, 0, 1);
 }
 Route::Step Route::walk(float s, float side, int way) const {
@@ -65,6 +65,7 @@ std::shared_ptr<std::vector<Solid>> Paths::wood(const Route &R) const {
 	auto o = std::make_shared<std::vector<Solid>>(); if (!body || !body->flora || t->id >= 10000) return o; std::vector<Vector4> a; for (float s = 0; s < R.len + 6; s += 6) { const Route::At p = R.at(s); body->flora->trunks(t->x + p.x, t->z + p.z, 6.2f, a); } o->reserve(a.size()); for (const Vector4 &v : a) { Solid c; c.t = 2; c.q.x = float(v.x - t->x); c.q.z = float(v.y - t->z); c.q.hx = c.q.hz = std::max(.08f, float(v.z)); c.y1 = float(v.w); c.y0 = c.y1 - 40; bool twin = false; for (const Solid &q : *o) if (std::fabs(q.q.x - c.q.x) < .05f && std::fabs(q.q.z - c.q.z) < .05f) { twin = true; break; } if (!twin) o->push_back(c); } return o;
 }
 void Paths::corridor(Route &R) const {
+	if (R.len < .05f || R.p.size() < 2) return; // уже на месте: идти некуда
 	const auto trees = wood(R);
 	const int n = std::max(3, int(std::ceil(R.len / .55f)) + 1); const float ds = R.ds = R.len / (n - 1), pad = .31f; std::vector<std::vector<Vector2>> F(n); std::vector<float> W(n, 0.f); std::vector<const Solid *> C; std::vector<Vector2> B; float qx = 1e9f, qz = 0, qr = 0;
 	for (int i = 0; i < n; i++) {

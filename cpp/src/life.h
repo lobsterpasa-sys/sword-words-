@@ -38,7 +38,7 @@ struct Home { int room = -1, n = -1; String id; Vector3 at; float yaw = 0; std::
 struct Tour { bool play = false; int n = -1; std::shared_ptr<Route> r; };
 
 /** Жители одного места. */
-class Life {
+class Life : public std::enable_shared_from_this<Life> { // помощники держат место, пока считают: иначе оно исчезнет у них из-под рук
 public:
 	Town *t = nullptr; std::shared_ptr<TownData> keep; Nav nav; Paths paths; std::vector<std::string> kinds; std::vector<Slot> slots; std::vector<Home> rooms; std::vector<Tour> tours; std::vector<std::unique_ptr<Man>> men; std::vector<Man *> shown; std::vector<int> door_i; // дверь по номеру
 	int day = INT32_MIN; bool ready = false, planned = false, first = true, jump = false; double T = 0; float len = 30, cold = 0; int cursor = 0;

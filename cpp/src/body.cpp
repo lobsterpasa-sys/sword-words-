@@ -10,14 +10,14 @@ float Body::support(double X, double Z, float lim, bool *solid) {
 	constexpr float r = .17f; near(X, Z, r + .02f, [&](Solid &s, float lx, float lz) { if (away(s, lx, lz) > r) return; const float t = top_at(s, lx, lz); if (t <= lim && t > best) { best = t; on = true; over = s.t == 1; } }); if (solid) *solid = on; return best;
 }
 float Body::ceiling(double X, double Z, float y0) { float m = 1e9f; caves(X, Z, [&](const Cave &c, int o, float, float) { if (c.empty(o) && c.ceil(o) > y0 - .05f) m = std::min(m, c.ceil(o)); }); near(X, Z, .3f, [&](Solid &s, float lx, float lz) { if (s.t == 1) return; if (s.y0 < y0 - .05f || s.y0 >= m) return; if (away(s, lx, lz) < .2f) m = s.y0; }); return m; }
-float Body::level(double X, double Z, float bed) { float w = bed < -.3f ? 0.f : -1e9f; for (Town *t : act) if (!t->d->pools.empty()) { auto it = t->d->pools.find(TownData::pool_key(float(X - t->x), float(Z - t->z))); if (it != t->d->pools.end()) w = std::max(w, it->second); } return w; }
+float Body::level(double X, double Z, float bed) { float w = bed < -.3f ? 0.f : -1e9f; for (Town *t : act) if (t->state == 2 && t->d && !t->d->pools.empty()) { auto it = t->d->pools.find(TownData::pool_key(float(X - t->x), float(Z - t->z))); if (it != t->d->pools.end()) w = std::max(w, it->second); } return w; }
 
 bool Body::in_rock(double X, double Z, float lim) { bool bad = false; caves(X, Z, [&](const Cave &c, int o, float lx, float lz) { float top; if (c.where(o, land->ground(X, Z), lim, top) != Cave::WALL) return; bad = true; }); return bad; }
 bool Body::push() {
 	const float lo = y + (ground ? BODY_STEP : .16f), hi = y + h; bool hit = false; float roof = 1e9f; // деревья на холме не мешают в пещере под ним
 	for (int it = 0; it < 3; it++) {
 		bool moved = false; caves(x, z, [&](const Cave &c, int o, float lx, float lz) { float top; const Cave::Where w = c.where(o, land->ground(x, z), lo, top); if (w == Cave::OVER) return; if (c.empty(o)) roof = std::min(roof, c.ceil(o)); float gx, gz; const float d = c.wall(lx, lz, gx, gz); if (d < BODY_R - .005f) { const float k = std::min(.12f, BODY_R - d); x += gx * k; z += gz * k; moved = true; } }); const auto cyl = [&](double cx, double cz, float cr) { const double dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz; const float m = cr + BODY_R; if (d2 >= m * m) return; const double d = std::max(1e-4, std::sqrt(d2)); x = cx + dx / d * m; z = cz + dz / d * m; moved = true; };
-		for (Town *t : act) t->col.near(float(x - t->x), float(z - t->z), BODY_R + .05f, [&](Solid &c) {
+		for (Town *t : act) if (t->state == 2 && t->d) t->col.near(float(x - t->x), float(z - t->z), BODY_R + .05f, [&](Solid &c) {
 			if (c.off || c.y0 >= hi - .02f) return; if (c.t == 2) { if (c.y1 > lo) cyl(t->x + c.q.x, t->z + c.q.z, c.q.hx); return; } if (c.t == 0 && c.y1 <= lo) return;
 			const RectR &q = c.q; const float lx = float(x - t->x), lz = float(z - t->z), u = q.lx(lx, lz), v = q.lz(lx, lz), cu = clampf(u, -q.hx, q.hx), cv = clampf(v, -q.hz, q.hz); if (c.t == 1) { const float tp = c.ya + (c.yb - c.ya) * (cv + q.hz) / (2 * q.hz); if (tp <= lo) return; }
 			const float du = u - cu, dv = v - cv, d2 = du * du + dv * dv; if (d2 >= BODY_R * BODY_R) return; float pu, pv;

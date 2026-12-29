@@ -23,7 +23,7 @@ void fragment() { SAFE
 		n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); vec3 amb = soft(n); IRRADIANCE = vec4(mix(amb, soft(normalize(n + vec3(0.0, 0.3, 0.0))) * vec3(1.05, 0.98, 0.96), 0.4), 1.0);
 	}
 }
-void light() {
+void light() { if (sound(NORMAL)) {
 	float nl = dot(NORMAL, LIGHT), nv = max(dot(NORMAL, VIEW), 1e-3); vec3 w = inner, d = clamp((vec3(nl) + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0); vec3 lc = near_soft(ATTENUATION, LIGHT_COLOR, LIGHT_IS_DIRECTIONAL); DIFFUSE_LIGHT += d * lc / PI;
-	if (nl > 0.0) { vec3 h = normalize(VIEW + LIGHT); float nh = max(dot(NORMAL, h), 0.0), lh = max(dot(LIGHT, h), 0.0), F = 0.028 + 0.972 * pow(1.0 - lh, 5.0), k = (ROUGHNESS + 1.0) * (ROUGHNESS + 1.0) / 8.0, g = 0.25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)); SPECULAR_LIGHT += lc * SPECULAR_AMOUNT * (0.86 * ggx(nh, ROUGHNESS) + 0.14 * ggx(nh, ROUGHNESS * 0.68)) * F * g * nl; }
-}
+	if (nl > 0.0) { vec3 h = normalize(VIEW + LIGHT); float nh = max(dot(NORMAL, h), 0.0), lh = max(dot(LIGHT, h), 0.0), F = 0.028 + 0.972 * pow(1.0 - lh, 5.0), k = (ROUGHNESS + 1.0) * (ROUGHNESS + 1.0) / 8.0, g = 0.25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)); SPECULAR_LIGHT += cap(lc * SPECULAR_AMOUNT * (0.86 * ggx(nh, ROUGHNESS) + 0.14 * ggx(nh, ROUGHNESS * 0.68)) * F * g * nl, 3.0); }
+} }

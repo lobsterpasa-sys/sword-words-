@@ -10,7 +10,7 @@ void fragment() { SAFE
 	float s = t.r, n1 = vnoise(UV * vec2(90.0, 9.0) + h0.x * 3.7); vec3 c = lin(COLOR.rgb); c = mix(c, vec3(0.42, 0.41, 0.40), clamp(h0.z / 255.0 * (0.55 + 0.9 * n1), 0.0, 1.0)); c *= 0.42 + 1.15 * s; c *= mix(vec3(1.0), vec3(1.14, 1.02, 0.90), n1 * 0.6); float ao = mix(0.32, 1.0, COLOR.a); st = s;
 	ALBEDO = c * (lash ? 0.5 : 1.0); ROUGHNESS = 0.5; SPECULAR = 0.3; AO = ao; AO_LIGHT_AFFECT = 0.55; vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); if (!FRONT_FACING) { NORMAL = -NORMAL; n = -n; } IRRADIANCE = vec4(soft(normalize(n + vec3(0.0, 0.25, 0.0))), 1.0);
 }
-void light() {
+void light() { if (sound(NORMAL)) {
 	vec3 T = normalize(sd + NORMAL * (st - 0.5) * 0.7), h = normalize(LIGHT + VIEW); float nl = dot(NORMAL, LIGHT), tl = dot(T, LIGHT), wrap = clamp((nl + 0.35) / 1.35, 0.0, 1.0), th1 = dot(normalize(T + NORMAL * 0.10), h), th2 = dot(normalize(T - NORMAL * 0.16), h), s1 = pow(max(sqrt(max(1.0 - th1 * th1, 0.0)), 0.0), 90.0), s2 = pow(max(sqrt(max(1.0 - th2 * th2, 0.0)), 0.0), 22.0), bk = pow(clamp(dot(-VIEW, LIGHT), 0.0, 1.0), 4.0) * 0.35; vec3 lc = near_soft(ATTENUATION, LIGHT_COLOR, LIGHT_IS_DIRECTIONAL);
 	DIFFUSE_LIGHT += lc * (wrap * wrap * mix(1.0, sqrt(max(1.0 - tl * tl, 0.0)), 0.5) + bk) / PI; SPECULAR_LIGHT += lc * wrap * (s1 * 0.022 + ALBEDO * s2 * 0.26) * (0.4 + st) * SPECULAR_AMOUNT;
-}
+} }

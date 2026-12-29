@@ -3,7 +3,11 @@
 varying vec3 wp; varying vec4 av; varying vec4 al;
 vec3 axis_point(vec3 w, vec3 n, mat4 m) { vec3 wn = normalize(mat3(m) * n + vec3(0.0, 1e-4, 0.0)); return vec3(m[3].x, w.y, m[3].z) + vec3(wn.x, wn.y * 0.3, wn.z) * 0.22; }
 #define LIT { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; Amb amb_ = around(axis_point(wp, NORMAL, MODEL_MATRIX), vec3(0.0)); av = amb_.v; al = amb_.l; }
-#define SAFE if (!(dot(NORMAL, NORMAL) > 0.5)) NORMAL = VIEW; // вырожденная нормаль дала бы белое пятно
+// вырожденная нормаль или касательная дала бы белое пятно на полкартины
+bool sound(vec3 v) { float d = dot(v, v); return d > 0.5 && d < 2.0; }
+vec3 aside(vec3 n) { return normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))); }
+#define SAFE if (!sound(NORMAL)) NORMAL = VIEW; if (!sound(TANGENT)) TANGENT = aside(NORMAL); if (!sound(BINORMAL)) BINORMAL = cross(NORMAL, TANGENT);
+vec3 cap(vec3 v, float m) { float k = max(v.r, max(v.g, v.b)); return k < m ? max(v, vec3(0.0)) : k < 1e6 ? v * (m / k) : vec3(0.0); } // и не число, и бесконечность — ноль
 vec3 soft(vec3 n) { Amb a; a.v = av; a.l = al; return ambient(a, n); }
 float over() { Amb a; a.v = av; a.l = al; return open_up(a); }
 float ggx(float nh, float r) { float a = r * r, a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0; return a2 / (3.14159 * d * d + 1e-6); }

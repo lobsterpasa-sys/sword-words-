@@ -9,7 +9,7 @@ uniform vec4 face_uv = vec4(0.0, 0.0, 1.0, 1.0);
 instance uniform vec4 look0 = vec4(0.0); // слой кожи, слой рельефа, форма бровей, щетина
 instance uniform vec4 look1 = vec4(0.1, 0.07, 0.05, 0.0); // цвет бровей, веснушки
 varying vec2 ey; varying vec3 inner;
-void vertex() { LIT ey = CUSTOM0.xy; }
+void vertex() { NEAR_BY LIT ey = CUSTOM0.xy; sink(VERTEX, floor(CUSTOM1.x * 255.0 + 0.5) * 0.25, MODEL_MATRIX, CAMERA_POSITION_WORLD); }
 void fragment() { SAFE
 	vec3 n;
 	if (ey.x > 0.5) { // глаз: белок, радужка, зрачок, блик

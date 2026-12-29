@@ -1,6 +1,6 @@
 // Город или деревня → файлы для версии на C++. Снаружи — один кусок, каждая комната — свой: подгружаются по отдельности.
 import { Out, surface, zst, plane } from './pack.mjs';
-const S = '../../src/'; const { Geom } = await import(S + 'engine/geom.js'), { Solids } = await import(S + 'world/city/kit.js');
+const S = '../../src/'; const { inside } = await import(S + 'world/city/furniture.js'), { Geom } = await import(S + 'engine/geom.js'), { Solids } = await import(S + 'world/city/kit.js');
 export const KIND = { base: 0, flat: 1, far: 2, near: 3, fine: 4, glass: 5, cloth: 6, pool: 7, room: 8, spin: 9, spinCloth: 10, gate: 11 };
 const rd = (v, k = 1000) => Math.round(v * k) / k, rect = (R) => [rd(R.x), rd(R.z), rd(R.hx), rd(R.hz), rd(R.r, 1e5)];
 /** Простые данные без функций и ссылок на дома: числа укорочены. */
@@ -21,7 +21,20 @@ const actsOf = (T, list) => plain(list.map((a) => (a.spinner ? { ...a, spinner: 
 function portcullis(o) { const g = new Geom(1024), n = Math.round(o.w * 2 / 0.42); g.mat('metal', '#45464b', { gloss: 0.4 }); for (let i = 0; i <= n; i++) { const x = -o.w + 0.06 + (o.w * 2 - 0.12) * i / n; g.box(x - 0.035, -o.h + 0.22, -0.035, x + 0.035, 0, 0.035, 'yY'); g.poly([[x - 0.05, -o.h + 0.24, 0.04], [x, -o.h, 0], [x + 0.05, -o.h + 0.24, 0.04]]); g.poly([[x + 0.05, -o.h + 0.24, -0.04], [x, -o.h, 0], [x - 0.05, -o.h + 0.24, -0.04]]); } for (let y = -o.h + 0.5; y < -0.2; y += 0.55) g.box(-o.w, y - 0.03, -0.05, o.w, y + 0.03, 0.05, 'xX'); return g; }
 const json = (out, o) => { const b = Buffer.from(JSON.stringify(o), 'utf8'); out.u32(b.length).raw(b); };
 const AT = { chest: [0, 0.5, 0.6], wardrobe: [0, 1.1, 0.62], cupboard: [0, 0.62, 0.56], crate: [0, 0.6, 0.36], barrel: [0, 0.92, 0.14], sack: [0, 0.55, 0.2] };
-const box = (b, n) => { const m = b.m, [x, y, z] = AT[b.kind] || AT.chest; return { k: b.kind, n, x: rd(m[0] * x + m[3] * y + m[6] * z + m[9]), y: rd(m[1] * x + m[4] * y + m[7] * z + m[10]), z: rd(m[2] * x + m[5] * y + m[8] * z + m[11]) }; };
+const box = (b, n) => { const m = b.m, [x, y, z] = AT[b.kind] || AT.chest; return { k: b.kind, n, t: b.title?.[1], x: rd(m[0] * x + m[3] * y + m[6] * z + m[9]), y: rd(m[1] * x + m[4] * y + m[7] * z + m[10]), z: rd(m[2] * x + m[5] * y + m[8] * z + m[11]) }; };
+
+/** Крышки и дверцы сундуков — в конец списка треугольников комнаты: открывая сундук, этот кусок прячут и рисуют крышку на петлях, нутро и вещи отдельно. */
+function lidsLast(g, boxes) {
+  const B = boxes.filter((b) => b.lid?.length); if (!B.length) return; const I = g.I.slice(0, g.ni), off = new Uint8Array(g.ni), R = (b) => [b.hide || [0, 0], ...b.lid.map((l) => l[0])]; for (const b of B) for (const [i, j] of R(b)) off.fill(1, i, j); let n = 0; for (let i = 0; i < I.length; i++) if (!off[i]) g.I[n++] = I[i]; for (const b of B) { b.cut = [n]; for (const [i, j] of R(b)) { for (let k = i; k < j; k++) g.I[n++] = I[k]; b.cut.push(j - i); } } if (n !== g.ni) throw new Error('крышки сундуков перекрылись');
+}
+/** Нутро у одинаковых сундуков одно на весь город: в комнате — только номер. */
+function boxParts(out, T, boxes) {
+  const lib = T.chests ??= new Map(), B = boxes.map((b, n) => [b, n]).filter(([b]) => b.lid?.length); json(out, B.map(([b, n]) => { const key = `${b.kind}|${rd(b.w)}|${b.c}`; if (!lib.has(key)) lib.set(key, { i: lib.size, b }); return { n, m: b.m.map((v) => rd(v, 1e5)), cut: b.cut, in: lib.get(key).i, lid: b.lid.map(([, h, ax, ang]) => ({ h: h.map((v) => rd(v)), ax: ax === 'x' ? 0 : 1, ang })) }; }));
+}
+/** Нутро сундуков города: стенки, полки, изнанка крышек и места для вещей. */
+export function chestLib(T) {
+  if (!T.chests?.size) return null; const out = new Out(1 << 16); out.u32(T.chests.size); for (const { b } of T.chests.values()) { const body = new Geom(512), inL = b.lid.map(() => new Geom(64)); for (const q of [body, ...inL]) q.dry = 127; const P = inside(body, { ...b, m: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0] }, inL), F = inL.map((q) => (q.ni ? 1 : 0)); json(out, { k: b.kind, p: P.map((q) => q.map((v) => rd(v))), f: F }); surface(out, body, KIND.room); inL.forEach((q) => { if (q.ni) surface(out, q, KIND.room); }); } return out.done();
+}
 
 /** Одна комната или этажи дома целиком: то же, что делает Interiors.open в старой игре. */
 export function room(T, o, idx) {
@@ -31,7 +44,7 @@ export function room(T, o, idx) {
     flame: (K, x, y, z, s, when) => { const R = K.rect; L.flames.push({ x: R.wx(x, z), y: K.y + y - 0.04, z: R.wz(x, z), s, w: 0.7, always: true, when }); },
     door: (K, x, z, ry, p) => { const R = K.rect, d = T.doors.add({ x: R.wx(x, z), z: R.wz(x, z), y: K.y + p.y, yaw: R.r + ry, w: p.w, h: p.h, color: p.color, style: p.style ?? 0, sw: p.sw ?? 1, inner: true, title: p.title, cx: R.wx(x, z) + Math.cos(R.r + ry) * p.w / 2, cz: R.wz(x, z) - Math.sin(R.r + ry) * p.w / 2 }); L.doors.push(d); return d; } };
   const it = o.build(ctx); if (it && it.next) while (!it.next().done); T.doors.list.length = before; for (let i = 0; i < L.doors.length; i++) L.doors[i].id = 100000 + idx * 100 + i;
-  const out = new Out(1 << 20); out.u32(0x31524b50); json(out, { doors: L.doors.map(door), acts: actsOf(T, L.acts), lamps: plain(L.lamps), flames: plain(L.flames), beds: plain(L.beds), boxes: L.boxes.map(box), work: plain(L.work), stand: plain(L.stand) }); out.u32(inn.ni ? 1 : 0); if (inn.ni) surface(out, inn, KIND.room, 0, 0); solids(out, col.list); return { raw: out.done(), tris: inn.ni / 3 };
+  lidsLast(inn, L.boxes); const out = new Out(1 << 20); out.u32(0x31524b50); json(out, { doors: L.doors.map(door), acts: actsOf(T, L.acts), lamps: plain(L.lamps), flames: plain(L.flames), beds: plain(L.beds), boxes: L.boxes.map(box), work: plain(L.work), stand: plain(L.stand) }); out.u32(inn.ni ? 1 : 0); if (inn.ni) surface(out, inn, KIND.room, 0, 0); solids(out, col.list); boxParts(out, T, L.boxes); return { raw: out.done(), tris: inn.ni / 3 };
 }
 /** Всё место снаружи. extra — что добавить в описание. */
 export function shell(T, extra = {}) {

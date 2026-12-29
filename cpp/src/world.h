@@ -32,7 +32,7 @@ public:
 	Heaven heaven;
 	Glow glow;
 	Folk folk; Props props;
-	void set_room(const Vector3 &c) { inner->set_shader_parameter("room_light", c); if (dyed.is_valid()) dyed->set_shader_parameter("room_light", c); }
+	void set_room(const Vector3 &c) { inner->set_shader_parameter("room_light", c); if (dyed.is_valid()) dyed->set_shader_parameter("room_light", c); if (hand_in.is_valid()) hand_in->set_shader_parameter("room_light", c); }
 	float share[5] = { 1, 0, 0, 0, 0 }; // доли стран под ногами
 	Camera3D *cam = nullptr;
 	double ox = 0, oz = 0; // где в мире находится начало координат сцены
@@ -50,10 +50,10 @@ public:
 
 private:
 	String data;
-	Looks looks;
+	Looks looks; friend class Coffer;
 	std::vector<PackedVector3Array> soils;
 	Ref<ShaderMaterial> solid, white, inner, dyed, door, glass, cloth, pool;
-	Ref<Shader> shader(const char *name);
+	Ref<Shader> shader(const char *name); public: Ref<Shader> close_shader(const char *name); /* то же для вещей в руках героя */ Ref<ShaderMaterial> hand_out, hand_in, hand_skin, hand_wear; void near_looks(); private:
 	int lit = -1; float lit_k = 0; // чьим светом сейчас освещено
 	void light(double x, double z, float dt);
 	void cave(double x, float y, double z, float dt);

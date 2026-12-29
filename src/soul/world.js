@@ -219,7 +219,7 @@ export class World {
   /** Герой открыл крышку. a: { room, n, k, y } */
   box(a) {
     const o = a.room >= 0 ? this.city.rooms.byN[a.room] : null; if (!o || this.win.on || this.busy) return null; const L = this.boxList(o, a.n, a.k, a.y - (o.y0 + 0.4) > 2.4), own = this.mineBox(o, a.n), w = own ? null : this.law.witness(8, o), WATCH = ['Э-э, это моё! Отойди от чужого добра.', 'Что тебе там понадобилось?', 'Я всё вижу. Закрой, пожалуйста.', 'Чужое не трогай, хорошо?', 'Потерял что-нибудь? Тогда не ищи у нас.']; this.hints.did('box'); this.chest = { o, a, L, own, by: w };
-    if (w) { this.say(w, WATCH[(w.key + this.clock.day) % WATCH.length], 3.5); w.talkT = Math.max(w.talkT || 0, 4); this.minds.event(w, 'peek', { o }); } return L.filter(Boolean).map((s) => [s.id, s.c || 0]);
+    if (w) { this.say(w, WATCH[(w.key + (this.peeks = (this.peeks | 0) + 1)) % WATCH.length], 3.5); w.talkT = Math.max(w.talkT || 0, 4); this.minds.event(w, 'peek', { o }); } return L.filter(Boolean).map((s) => [s.id, s.c || 0]);
   }
   /** Крышка откинута — показать вещи. */
   boxShow() {

@@ -1,4 +1,9 @@
 // Общее для всех поверхностей: цвет, шум, погода.
+#ifdef HAND
+#define NEAR_BY Z_CLIP_SCALE = 0.85;
+#else
+#define NEAR_BY
+#endif
 global uniform vec3 g_eye;
 global uniform vec2 g_origin;
 global uniform float g_time;

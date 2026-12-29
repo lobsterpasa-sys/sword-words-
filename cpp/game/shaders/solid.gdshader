@@ -13,7 +13,7 @@ instance uniform vec4 tint : source_color = vec4(1.0);
 varying flat vec4 mt;
 varying vec3 wp;
 varying vec2 dw; // для природного камня: сырость и земля поверх
-void vertex() { mt = floor(CUSTOM0 * 255.0 + 0.5); dw = CUSTOM0.zw;
+void vertex() { NEAR_BY mt = floor(CUSTOM0 * 255.0 + 0.5); dw = CUSTOM0.zw;
 	if ((mt.y > 6.5 && mt.y < 7.5) || (mt.y > 10.5 && mt.y < 11.5)) { float h = mt.w * 0.61, t = g_time * (0.35 + 0.003 * mt.w); VERTEX += vec3(sin(t + h) + sin(t * 0.43 + h * 3.1), 0.7 * sin(t * 0.71 + h * 2.3), cos(t * 0.83 + h * 1.7) + sin(t * 0.37 + h)) * 0.42; } /* светляки бродят */ wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; if (room > 0.5) { VERTEX += normalize(g_eye - wp) * 0.004; if (IN_SHADOW_PASS && mt.y > 5.5 && mt.y < 6.5) VERTEX = vec3(0.0, -500.0, 0.0); } }
 void fragment() {
 	vec4 a, b; vec3 t, base; float ro, met, em = mt.y, gloss = mt.z / 255.0, big = fbm((wp.xz + g_origin + wp.y * vec2(0.7, 0.3)) * 0.23), lampk = max(g_night, g_lampc.w); vec3 Ng = NORMAL; int l = int(mt.x + 0.5); vec4 f = info[l];

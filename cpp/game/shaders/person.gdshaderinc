@@ -3,6 +3,8 @@
 varying vec3 wp; varying vec4 av; varying vec4 al;
 vec3 axis_point(vec3 w, vec3 n, mat4 m) { vec3 wn = normalize(mat3(m) * n + vec3(0.0, 1e-4, 0.0)); return vec3(m[3].x, w.y, m[3].z) + vec3(wn.x, wn.y * 0.3, wn.z) * 0.22; }
 #define LIT { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; Amb amb_ = around(axis_point(wp, NORMAL, MODEL_MATRIX), vec3(0.0)); av = amb_.v; al = amb_.l; }
+// нижние слои одежды чуть отодвигаются вдоль луча зрения: на экране место то же, а верхний слой всегда поверх
+void sink(inout vec3 v, float layers, mat4 m, vec3 eye) { if (layers > 0.01) { vec3 d = v - (eye - m[3].xyz) * mat3(m); float l = length(d) + 1e-4; v += d / l * layers * (0.0055 + 0.0012 * l); } }
 // вырожденная нормаль или касательная дала бы белое пятно на полкартины
 bool sound(vec3 v) { float d = dot(v, v); return d > 0.5 && d < 2.0; }
 vec3 aside(vec3 n) { return normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))); }

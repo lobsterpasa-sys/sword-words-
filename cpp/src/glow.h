@@ -16,10 +16,11 @@ public:
 	void set_slots(int n, int s);
 	void update(float dt, World &w, Camera3D *cam);
 	std::vector<std::pair<uint64_t, Lamp>> extra; // огни, которые несут люди: номер и место в сцене
+	Vector3 torch_at; bool torch_seen = false; /* где пламя факела, если он виден в руке */ void spot(const Vector3 &p, float s);
 	Vector3 room_light{ .3f, .27f, .23f };
 private:
 	struct Slot { OmniLight3D *n = nullptr; uint64_t id = 0; Vector3 p; Color c; float r = 8, e = 0, k = 0, want = 0, seed = 0; bool fire = false; }; std::vector<Slot> pool; Node3D *parent = nullptr; OmniLight3D *hand = nullptr; float tick = 0, t = 0;
-	MultiMeshInstance3D *fire = nullptr, *smoke = nullptr, *rain = nullptr, *snow = nullptr; Ref<MultiMesh> fmm, smm; Ref<ShaderMaterial> rmat, snmat; int shown_fire = 0; double smoke_x = 1e18, smoke_z = 1e18; size_t smoke_n = 0; double lox = 1e18, loz = 1e18;
+	MultiMeshInstance3D *fire = nullptr, *brand = nullptr, *smoke = nullptr, *rain = nullptr, *snow = nullptr; Ref<MultiMesh> fmm, smm, bmm; Ref<ShaderMaterial> rmat, snmat; int shown_fire = 0; double smoke_x = 1e18, smoke_z = 1e18; size_t smoke_n = 0; double lox = 1e18, loz = 1e18;
 	void flames(World &w); void chimneys(World &w);
 };
 

@@ -9,6 +9,10 @@ namespace five {
 
 Ref<Shader> World::shader(const char *name) { return ResourceLoader::get_singleton()->load(S("res://shaders/") + S(name) + S(".gdshader")); }
 
+Ref<Shader> World::close_shader(const char *name) { Ref<Shader> q; q.instantiate(); q->set_code(shader(name)->get_code().replace("shader_type spatial;", "shader_type spatial;\n#define HAND").replace("#include \"", "#include \"res://shaders/")); return q; }
+
+void World::near_looks() { const Ref<Shader> s = close_shader("solid"); hand_out = solid->duplicate(); hand_out->set_shader(s); hand_in = inner->duplicate(); hand_in->set_shader(s); hand_skin = folk.skin->duplicate(); hand_skin->set_shader(close_shader("skin")); hand_wear = folk.cloth->duplicate(); hand_wear->set_shader(close_shader("wear")); looks.hand = hand_out; looks.hand_in = hand_in; }
+
 void World::setup(const String &d) {
 	data = d; jobs.start(std::max(1, int(std::thread::hardware_concurrency()) - 1));
 	for (auto *m : { &solid, &white, &inner, &door }) { m->instantiate(); (*m)->set_shader(shader("solid")); } white->set_shader_parameter("frost", 1.f); inner->set_shader_parameter("room", 1.f); door->set_shader_parameter("door", 1.f); glass.instantiate(); glass->set_shader(shader("glass")); cloth.instantiate(); cloth->set_shader(shader("cloth")); pool.instantiate(); pool->set_shader(shader("pool"));
@@ -31,7 +35,7 @@ void World::setup(const String &d) {
 	env->set_ssao_enabled(true); env->set_ssao_radius(1.0f); env->set_ssao_intensity(1.0f); env->set_ssao_power(1.1f); env->set_glow_enabled(true); env->set_glow_intensity(0.35f); env->set_glow_bloom(0.02f);
 	env->set_fog_enabled(true); env->set_fog_sky_affect(0.f);
 	auto *we = memnew(WorldEnvironment); we->set_environment(env); add_child(we);
-	props.open(data + S("/props.bin"), &looks); folk.open(data, [this](const char *n) { return shader(n); }); heaven.setup(this, &jobs, shader("sky"), env, low); heaven.clock.start("Аренбург"); heaven.frozen = true; glow.setup(this, [this](const char *n) { return shader(n); });
+	props.open(data + S("/props.bin"), &looks); folk.open(data, [this](const char *n) { return shader(n); }); if (folk.ready()) near_looks(); heaven.setup(this, &jobs, shader("sky"), env, low); heaven.clock.start("Аренбург"); heaven.frozen = true; glow.setup(this, [this](const char *n) { return shader(n); });
 }
 
 void World::rebase(double x, double z) { ox = std::round(x / 1024) * 1024; oz = std::round(z / 1024) * 1024; RenderingServer::get_singleton()->global_shader_parameter_set("g_origin", Vector2(float(ox), float(oz))); }

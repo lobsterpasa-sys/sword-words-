@@ -8,7 +8,7 @@ static Ref<QuadMesh> card(const Ref<Material> &m) { Ref<QuadMesh> q; q.instantia
 void Glow::setup(Node3D *p, const std::function<Ref<Shader>(const char *)> &shader) {
 	parent = p; hand = memnew(OmniLight3D); hand->set_color(Color(1, .79f, .57f)); hand->set_param(Light3D::PARAM_RANGE, 17); hand->set_param(Light3D::PARAM_ATTENUATION, 1.15f); hand->set_param(Light3D::PARAM_SPECULAR, .4f); hand->set_visible(false); hand->set_shadow_caster_mask(~LEAF_SHADE); p->add_child(hand); set_slots(slots, shadows);
 	const auto mesh = [&](const char *sh, Ref<MultiMesh> &mm, MultiMeshInstance3D *&n, Ref<ShaderMaterial> &m) { m.instantiate(); m->set_shader(shader(sh)); mm.instantiate(); mm->set_transform_format(MultiMesh::TRANSFORM_3D); mm->set_use_custom_data(true); mm->set_mesh(card(m)); n = memnew(MultiMeshInstance3D); n->set_multimesh(mm); n->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF); n->set_custom_aabb(AABB(Vector3(-2000, -500, -2000), Vector3(4000, 2000, 4000))); p->add_child(n); };
-	Ref<ShaderMaterial> a, b; mesh("flame", fmm, fire, a); mesh("smoke", smm, smoke, b);
+	Ref<ShaderMaterial> a, b; mesh("flame", fmm, fire, a); { Ref<ShaderMaterial> c; mesh("flame", bmm, brand, c); bmm->set_instance_count(1); brand->set_visible(false); } mesh("smoke", smm, smoke, b);
 	Ref<MultiMesh> rm, sm; mesh("rain", rm, rain, rmat); mesh("snow", sm, snow, snmat); for (int k = 0; k < 2; k++) { Ref<MultiMesh> &m = k ? sm : rm; const int n = k ? 5200 : 4200; m->set_instance_count(n); PackedFloat32Array f; f.resize(n * 16); float *q = f.ptrw(); uint32_t s = 12345 + k; const auto rnd = [&] { s = s * 1664525u + 1013904223u; return float(s >> 8) / 16777216.f; }; for (int i = 0; i < n; i++, q += 16) { memset(q, 0, 64); q[0] = q[5] = q[10] = 1; q[12] = rnd(); q[13] = rnd(); q[14] = rnd(); q[15] = rnd(); } m->set_buffer(f); (k ? snow : rain)->set_visible(false); }
 }
 void Glow::set_slots(int n, int s) {
@@ -16,6 +16,8 @@ void Glow::set_slots(int n, int s) {
 	for (int i = 0; i < int(pool.size()); i++) { pool[i].n->set_shadow(i < s); pool[i].n->set_param(Light3D::PARAM_SHADOW_BIAS, .06f); pool[i].n->set_param(Light3D::PARAM_SHADOW_NORMAL_BIAS, 1.4f); } if (hand) hand->set_shadow(s > 0);
 }
 
+/** Пламя факела в руке героя. */
+void Glow::spot(const Vector3 &p, float s) { torch_seen = s > .02f; if (!torch_seen) { brand->set_visible(false); return; } torch_at = p; bmm->set_instance_transform(0, Transform3D(Basis(), p)); bmm->set_instance_custom_data(0, Color(s, 1, .37f, 0)); brand->set_visible(true); }
 void Glow::flames(World &w) {
 	struct F { Vector3 p; float s, w; }; std::vector<F> L; const Vector3 e = w.cam->get_position(); Town *T = w.towns.here; const float night = w.heaven.night;
 	const auto add = [&](const std::vector<Fire> &a, const Vector3 &o) { for (const Fire &f : a) { if (f.off || (!f.always && night < .25f) || (f.when == 1 && night < .25f)) continue; const Vector3 p = f.p + o; if (p.distance_squared_to(e) < 90 * 90) L.push_back({ p, f.s, f.w }); } };
@@ -42,7 +44,7 @@ void Glow::update(float dt, World &w, Camera3D *cam) {
 	}
 	for (Slot &s : pool) if (s.id >> 40 == 3) { bool on = false; for (const auto &q : extra) if (q.first == s.id) { s.p = q.second.p; on = true; break; } if (!on) s.want = 0; }
 	for (Slot &s : pool) { s.k = s.want > s.k ? std::min(s.want, s.k + dt * 5.f) : std::max(s.want, s.k - dt * 5.f); const bool on = s.k > .02f && s.e > .002f; s.n->set_visible(on); if (!on) continue; const float f = s.fire ? .93f + .07f * std::sin(t * 9 + s.seed * 5) * std::sin(t * 6.1f + s.seed * 3) : 1.f; s.n->set_position(s.p); s.n->set_color(s.c.linear_to_srgb()); s.n->set_param(Light3D::PARAM_RANGE, s.r); s.n->set_param(Light3D::PARAM_ENERGY, s.e * s.k * f); }
-	torch = damp(torch, torch_on ? 1.f : 0.f, 6, dt); hand->set_visible(torch > .02f); if (torch > .02f) { const Vector3 r = cam->get_global_transform().basis.get_column(0), b = cam->get_global_transform().basis.get_column(2); hand->set_position(e + r * .34f - b * .35f - Vector3(0, .12f, 0)); hand->set_param(Light3D::PARAM_ENERGY, torch * (.93f + .07f * std::sin(t * 11) * std::sin(t * 7.3f)) * lerpf(1.6f, .85f, night)); }
+	torch = damp(torch, torch_on ? 1.f : 0.f, 6, dt); hand->set_visible(torch > .02f); if (torch > .02f) { const Vector3 r = cam->get_global_transform().basis.get_column(0), b = cam->get_global_transform().basis.get_column(2); hand->set_position(torch_seen ? torch_at + Vector3(0, .12f, 0) - b * .10f : e + r * .34f - b * .35f - Vector3(0, .12f, 0)); hand->set_param(Light3D::PARAM_ENERGY, torch * (.93f + .07f * std::sin(t * 11) * std::sin(t * 7.3f)) * lerpf(1.6f, .85f, night)); }
 	{ // общий свет комнаты: днём — от окон, ночью — отсветы огней
 		Vector3 q; if (R) { float en = 0; for (const Lamp &l : R->lamps) if (l.when != 2) en += level(l.when) * (l.c.r + l.c.g + l.c.b) * l.k * l.r; en = std::min(1.f, en / std::max(30.f, R->rect.hx * R->rect.hz * 4) * .62f * R->lum / std::max(1.f, (R->y1 - R->y0) / 7)); q = (up * .20f + Vector3(1, .93f, .8f) * (sl * .018f)) * R->day + Vector3(.085f, .055f, .030f) * (en * 1.3f * std::max(.25f, night)); } else q = up * .16f + Vector3(.03f, .02f, .012f) * night; room_light = dt > 0 && !jump ? room_light.lerp(q, 1 - std::exp(-dt * 5)) : q; w.set_room(room_light);
 	}

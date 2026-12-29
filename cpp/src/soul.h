@@ -1,6 +1,8 @@
 #pragma once
 #include "bagview.h"
+#include "chest.h"
 #include "errand.h"
+#include "hands.h"
 #include "sound.h"
 
 // Мост между умом и телом. Несколько раз в секунду рассказывает уму (src/soul, сценарии), кто где стоит и что видно герою, и исполняет его поручения: слова, двери, вещи, надписи, время.
@@ -22,9 +24,9 @@ public:
 	float pace = 1, tipsy = 0; bool weak = false; double skip = 0; int skip_was = 0; float skip_v = 0; bool busy() const { return !fades.empty() || skip > 0; } bool open() const { return bag && bag->on; } bool typing() const { return chat && chat->typing(); }
 	int aim = -1; struct { int i = -1; String title; bool sell = false, ok = false; double t = -9; } who; void look_at(int i); // на кого смотрит герой: как его зовут и торгует ли
 	// ---------- вещи на земле и в руке
-	struct Thing { int id = 0, model = -1, c = 0; Vector3 p; float r = 0; bool in = false, lay = false; String label; std::string item; Held h; }; std::vector<std::unique_ptr<Thing>> things; void put(int slot, bool one); struct { String kind; float t = 0, sec = 1; int slot = -1; String item; bool did = true; } deed; std::string in_hand; float hand_k = 0; Held hand; void hand_sound(const String &k, const String &item);
+	struct Thing { int id = 0, model = -1, c = 0; Vector3 p; float r = 0; bool in = false, lay = false; String label; std::string item; Held h; }; std::vector<std::unique_ptr<Thing>> things; void put(int slot, bool one); struct { String kind; float t = 0, sec = 1; int slot = -1; String item; bool did = true; } deed; std::string in_hand; float hand_k = 0, torch_k = 0; Held hand, brand; Hands arms; bool dressed = false; struct { float t = 9, sec = .6f; bool knock = false; } touch; void reach(bool knock = false) { touch.t = 0; touch.sec = knock ? .9f : .62f; touch.knock = knock; } /* пустая рука тянется к двери или стучит */ void hand_sound(const String &k, const String &item);
 	// ---------- сундук
-	struct { int room = -1, n = -1; float t = 0; bool on = false, shown = false; const Act *a = nullptr; } box; void open_box(Town &t, const Act &a); std::function<void(int room, int n, bool on, const Array &items)> on_lid;
+	struct { int room = -1, n = -1; float t = 0; bool on = false, shown = false; std::string kind; } box; void open_box(Town &t, const Act &a); Coffer coffer;
 	void door(Town &t, int id, bool on, float sec); bool on = false; void away() { errands.clear(); on = false; if (bag && bag->on) call("shut"); if (chat && chat->on) call("bye"); skip = 0; follow(); } /* on — герой в мире; away — уезжает */ double played = 0; bool hidden = false; String say_last; std::vector<String> log; // log — для проверок: последние надписи
 	struct Voice { Vector3 p; String text; float t = 0; }; std::vector<Voice> voices; void mark(double x, double z, const String &name, bool own); void unmark(bool own); bool mark_own = false; float need[4] = { 100, 100, 100, 100 };
 private:

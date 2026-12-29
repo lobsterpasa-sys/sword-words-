@@ -6,6 +6,7 @@
 namespace five {
 
 class Figure {
+	friend class Hands;
 public:
 	Figure() {}
 	~Figure() { drop(); }

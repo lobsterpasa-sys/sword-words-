@@ -1,0 +1,14 @@
+node_modules
+*.log
+.DS_Store
+cpp/build/
+cpp/game/bin/
+cpp/game/tex/
+cpp/game/data/
+cpp/game/.godot/
+.sconsign.dblite
+*.os
+*.o
+
+__pycache__/
+*.pyc

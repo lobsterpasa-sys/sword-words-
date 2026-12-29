@@ -1,0 +1,121 @@
+config_version=5
+
+[application]
+config/name="Пять Корон"
+run/main_scene="res://main.tscn"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="PyatKoron"
+config/version="2.0.0"
+run/print_header=false
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.035, 0.03, 0.026, 1)
+config/features=PackedStringArray("4.8", "Forward Plus")
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="disabled"
+
+[threading]
+worker_pool/low_priority_thread_ratio=0.5
+
+[rendering]
+renderer/rendering_method="forward_plus"
+rendering_device/driver.windows="vulkan"
+rendering_device/fallback_to_d3d12=true
+rendering_device/fallback_to_opengl3=true
+rendering_device/pipeline_cache/save_chunk_size_mb=0.5
+textures/default_filters/anisotropic_filtering_level=3
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+anti_aliasing/quality/use_taa=false
+anti_aliasing/quality/msaa_3d=1
+global_illumination/sdfgi/frames_to_converge=0
+global_illumination/sdfgi/probe_ray_count=3
+environment/defaults/default_clear_color=Color(0.4, 0.5, 0.6, 1)
+
+[shader_globals]
+g_eye={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_origin={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+g_time={
+"type": "float",
+"value": 0.0
+}
+g_night={
+"type": "float",
+"value": 0.0
+}
+g_expo={
+"type": "float",
+"value": 1.0
+}
+g_room={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+g_relief={
+"type": "float",
+"value": 0.0
+}
+g_wet={
+"type": "float",
+"value": 0.0
+}
+g_snow={
+"type": "float",
+"value": 0.0
+}
+g_wind={
+"type": "vec3",
+"value": Vector3(0.8, 0.6, 0.4)
+}
+g_season={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+g_vis={
+"type": "sampler3D",
+"value": ""
+}
+g_lamp={
+"type": "sampler3D",
+"value": ""
+}
+g_vbox={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+g_vsize={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 1)
+}
+g_sky0={
+"type": "vec3",
+"value": Vector3(0.2, 0.25, 0.35)
+}
+g_sky1={
+"type": "vec3",
+"value": Vector3(0, 0, 0.1)
+}
+g_sky2={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_sunh={
+"type": "vec4",
+"value": Vector4(1, 0, 0.7, 1)
+}
+g_bounce={
+"type": "vec3",
+"value": Vector3(0.1, 0.1, 0.08)
+}
+g_lampc={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

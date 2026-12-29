@@ -25,11 +25,9 @@ if ARCH != 'arm64': put(P + '/five.gdextension', open(P + '/five.gdextension', e
 for f in ('main', 'front', 'back', 'mono'): shutil.copy(f'{ROOT}/cpp/android/icons/{f}.png', f'{P}/icons/{f}.png')
 s = open(SRC + '/project.godot', encoding='utf-8').read()
 s = s.replace('config/name="Пять Корон"', f'config/name="{NAME}"\nconfig/icon="res://icons/main.png"').replace('config/version="2.0.0"', f'config/version="{VER}"')
-s = s.replace('[display]\n', '[display]\nwindow/handheld/orientation=4\nwindow/energy_saving/keep_screen_on=true\n').replace('[rendering]\n', '[rendering]\nrenderer/rendering_method.mobile="mobile"\nrendering_device/driver.android="vulkan"\ntextures/vram_compression/import_etc2_astc=true\n')
+s = s.replace('[display]\n', '[display]\nwindow/handheld/orientation=4\nwindow/energy_saving/keep_screen_on=true\n').replace('[rendering]\n', '[rendering]\nrenderer/rendering_method.mobile="mobile"\nrendering_device/driver.android="vulkan"\ntextures/vram_compression/import_etc2_astc=true\nshading/overrides/force_lambert_over_burley=true\nreflections/sky_reflections/texture_array_reflections=false\nreflections/sky_reflections/ggx_samples=16\n') # последние три движок и так включает на телефоне; здесь — чтобы заготовленные шейдеры подошли
 put(P + '/project.godot', s)
-if BAKE: # чтобы шейдеры попали в заготовку, на каждый нужен хоть один материал
-    for f in glob.glob(P + '/shaders/*.gdshader'):
-        n = os.path.basename(f)[:-9]; put(f'{P}/mats/{n}.tres', f'[gd_resource type="ShaderMaterial" load_steps=2 format=3]\n\n[ext_resource type="Shader" path="res://shaders/{n}.gdshader" id="1"]\n\n[resource]\nshader = ExtResource("1")\n')
+if BAKE: sys.path.insert(0, ROOT + '/tools'); import bakemats; bakemats.fill(P)
 put(P + '/export_presets.cfg', f'''[preset.0]
 name="Android"
 platform="Android"

@@ -52,7 +52,7 @@ export class Talk {
   ctx(p) {
     void this.lib; let c = this.C.get(p.i); if (!c) this.C.set(p.i, c = { p, n: 0, at: -1e9, q: null, who: null, topic: null, last: '', id: '', parts: null, said: [], asked: {}, log: [], rage: 0, rep: 0, prev: '', first: true, again: false, day: -1 }); c.M = this.g.minds.man(p); c.R = this.g.minds.of(p); c.vy = this.plain || (c.M.vy && c.R.r < 50); return c;
   }
-  state(c) { const g = this.g, p = c.p, h = g.clock.min / 60, M = c.M, R = c.R; return { rel: R.r, angry: R.r <= -25 || c.rage > 0, mood: mood(p, g.clock), night: h < 6 || h >= 21.5, female: p.female, first: c.first, again: c.again, kid: M.kid, old: M.old, rich: p.rich ?? 0.4, realm: g.realm.i, inside: !!p.room, st: M.st, jobs: [p.trade, like(p.trade), p.job], ...(g.country ? { wild: g.country.k, guard: g.country.guard, inn: g.country.inn } : {}) }; }
+  state(c) { const g = this.g, p = c.p, h = g.clock.min / 60, M = c.M, R = c.R; return { rel: R.r, angry: R.r <= -25 || c.rage > 0, mood: mood(p, g.clock), night: h < 6 || h >= 21.5, female: p.female, first: c.first, again: c.again, kid: M.kid, old: M.old, rich: p.rich ?? 0.4, realm: g.realm.i, inside: !!p.room, st: M.st, jobs: p.own ? [p.trade, p.job, p.g, p.guild] : [p.trade, like(p.trade), p.job], me: p.g, ...(g.country ? { wild: g.country.k, guard: g.country.guard, inn: g.country.inn } : {}) }; }
 
   // ---------- выбор и сборка реплик ----------
   /** Как житель обращается к герою. */

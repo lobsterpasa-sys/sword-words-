@@ -40,7 +40,7 @@ void People::wear(Life &l, Man &p) {
 	const bool gown = eq(p.act, "sleep") && !p.walk; p.f = std::make_unique<Figure>(); p.f->far_d = far_d; p.gown = gown; p.dressing.reset(); for (auto it = old.begin(); it != old.end(); ++it) if (it->l == &l && it->i == p.i && it->gown == gown) { p.f->adopt(&w->folk, w->get_world_3d()->get_scenario(), it->k, it->b); p.size = p.f->height() / 1.75f; old.erase(it); return; }
 	p.f->dress(&w->folk, &w->jobs, w->get_world_3d()->get_scenario(), make_look(w->folk, who(l, p, gown)), p.d);
 }
-Who People::who(const Life &l, const Man &p, bool gown) const { Who k; k.seed = p.key; k.realm = l.t->realm; k.female = p.female; k.age = float(p.age); k.job = p.look; k.rich = p.rich; k.gown = gown; return k; }
+Who People::who(const Life &l, const Man &p, bool gown) const { Who k; k.seed = p.key; k.realm = l.t->realm; k.female = p.female; k.age = float(p.age); k.job = p.look; k.rich = p.rich; k.gown = gown; k.guise = p.guise; return k; }
 /** Лёг — остался в рубахе, встал — оделся: новый наряд шьётся в стороне и надевается, когда готов. */
 void People::change(Life &l, Man &p, bool gown) {
 	if (p.gown == gown) { p.dressing.reset(); return; } if (!p.dressing) { p.dressing = std::make_unique<Figure>(); p.dressing->far_d = far_d; p.dressing->dress(&w->folk, &w->jobs, w->get_world_3d()->get_scenario(), make_look(w->folk, who(l, p, gown)), p.d); return; } if (!p.dressing->ready()) return; p.f = std::move(p.dressing); p.gown = gown; p.quilt.hide();
@@ -115,6 +115,15 @@ void People::pose(Life &l, Man &p, float dt) {
 }
 
 /** Вещи в руках встают на свои места: уже после того, как тело приняло позу. */
+/** Меч на поясе, колчан за спиной, сумка у бедра. */
+void Worn::show(const Props &p, RID scenario, const Figure &f, const std::string &guise, bool vis, const Transform3D &B, float k, Held::Where in, bool shade) {
+	if (guise.empty()) return; if (id[0] == -2) { int n = 0; for (int &q : id) q = -1; for (size_t a = guise.find('+'); a != std::string::npos && n < 3; a = guise.find('+', a + 1)) { const size_t e = guise.find(' ', a); id[n++] = p.find("w." + guise.substr(a + 1, (e == std::string::npos ? guise.size() : e) - a - 1)); } }
+	for (int i = 0; i < 3; i++) {
+		Held &o = h[i]; if (!vis || id[i] < 0) { o.hide(); continue; } const std::string &n = p.all[id[i]].name; const bool back = n.compare(0, 6, "w.back") == 0, right = n.compare(0, 6, "w.side") == 0; const Basis R = B.basis * f.turned(back ? 4 : 0);
+		const Vector3 at = back ? B.xform(f.joint(5)) + R.xform(Vector3(0, -.02f, -.115f) * k) : B.xform(f.joint(right ? 30 : 24)) + R.xform(Vector3(right ? -.105f : .105f, .10f, .01f) * k); Basis X = R; if (!back) X = R * Basis(Vector3(1, 0, 0), f.seat > .1f ? 1.15f : right ? .06f : .42f) * Basis(Vector3(0, 0, 1), right ? -.10f : .12f);
+		o.show(p, scenario, id[i], Transform3D(X.scaled_local(Vector3(k, k, k)), at), in, shade, Color(1, 1, 1, 0));
+	}
+}
 void People::gear(Life &l, Man &p) {
 	Figure &f = *p.f; const bool vis = f.visible(); const RID sc = w->get_world_3d()->get_scenario(); const Held::Where in = p.room >= 0 ? Held::ROOM : Held::OUT; const float h = f.height() / 1.75f; const Transform3D B = f.body();
 	for (int i = 0; i < 2; i++) {
@@ -124,6 +133,7 @@ void People::gear(Life &l, Man &p) {
 		else if (q.how == 4) { const Basis R = B.basis * f.turned(5); x = Transform3D(R, B.xform(f.joint(19)) + R.xform(Vector3(.05f, .085f, -.02f) * h)) * q.x; } else x = Transform3D(B.basis, (f.grip(0).origin + f.grip(1).origin) * .5f) * q.x;
 		o.show(w->props, sc, q.id, x, q.dye.a > 0 ? (in == Held::OUT ? Held::DYED_OUT : Held::DYED) : in, p.d < 16 || q.how == 4, q.dye); if (q.id == thing("t.lantern")) { Lamp L; L.p = x.origin - Vector3(0, .19f, 0); L.c = Color(1, .70f, .38f); L.r = 8.5f; L.k = 1.6f; L.when = 0; L.fire = true; w->glow.extra.push_back({ uint64_t(3) << 40 | (uint64_t(l.t->id & 0xffff) << 16) | uint64_t(p.i), L }); }
 	}
+	p.worn.show(w->props, w->get_world_3d()->get_scenario(), *p.f, p.guise, vis && !p.gown && p.d < 60, B, h, in, p.d < 14);
 	const bool cot = p.in < 0 && p.goal.k == TO_SPOT; if (p.gown && vis && eq(p.act, "sleep") && (cot || p.spot) && p.d < 40) { static const char *Q[4] = { "q.0", "q.1", "q.2", "q.3" }; const int k = p.size < .68f ? 0 : p.size < .84f ? 1 : p.size < .96f ? 2 : 3; p.quilt.show(w->props, sc, thing(Q[k]), Transform3D(Basis(Vector3(0, 1, 0), p.tyaw).scaled_local(Vector3((cot ? l.slots[p.goal.i].u : p.spot->u) != 0 ? .9f : 1.f, 1, 1)), Vector3(float(l.t->x - w->ox) + p.tx, p.ty + p.bunk - .475f, float(l.t->z - w->oz) + p.tz)), in == Held::OUT ? Held::DYED_OUT : Held::DYED, p.d < 12, cot ? wool(uint32_t(l.t->id * 64 + p.goal.i)) : p.spot->dye); } else p.quilt.hide();
 }
 

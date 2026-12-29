@@ -14,6 +14,8 @@ struct Goal { uint8_t k = TO_NONE, role = 0; int16_t i = -1, j = -1; bool operat
 struct Stop { double t = 0; Goal to; bool due = false, basket = false; float len = -1; bool tried = false; std::shared_ptr<Route> rt; };
 
 /** Вещь при человеке. how: 0 — в осях тела, 1 — в кулаке, 2 — висит из кулака, 3 — мах двумя руками, 4 — на плече, 5 — между руками. */
+/** Что висит на поясе и за спиной («+hipsword» в облике): держится за тело, а не за руки. */
+struct Worn { Held h[3]; int id[3] = { -2, -2, -2 }; void show(const Props &p, RID scenario, const Figure &f, const std::string &guise, bool vis, const Transform3D &B, float k, Held::Where in, bool shade); };
 struct Gear { int id = -1, side = 1, how = 0; Transform3D x; Color dye{ 1, 1, 1, 0 }; };
 
 struct Man {
@@ -29,7 +31,7 @@ struct Man {
 	float talk = 0, mood = 0, anger = 0, fear = 0, clap = 0, bow = 0, joy = 0, wave = 0; String line; float line_t = 0, line_n = 1; std::string emo; float emo_t = 0;
 	/** Просьба героя: стоять рядом, идти следом, вести. */
 	struct Ask { bool on = false, go = false; Vector3 p; float yaw = 0, sp = 1.4f; std::vector<int> doors; } ask; // doors — наружные двери на его дороге
-	Gear gear[2]; Held held[2], quilt; std::string tool; bool gown = false; std::unique_ptr<Figure> f, dressing; float idle = 0, gone = 0, skip = 0; int seen = 0; uint8_t pose = 255, pick = 0; float pose_t = 0, flip = 0;
+	Gear gear[2]; Held held[2], quilt; Worn worn; std::string tool, guise; bool gown = false; std::unique_ptr<Figure> f, dressing; float idle = 0, gone = 0, skip = 0; int seen = 0; uint8_t pose = 255, pick = 0; float pose_t = 0, flip = 0;
 	Vector3 at() const { return Vector3(x, y, z); }
 };
 struct Spot { Vector3 p; float yaw = 0, u = 0; std::string act; bool low = false; int by = -1; Color dye{ .45f, .33f, .28f }; };

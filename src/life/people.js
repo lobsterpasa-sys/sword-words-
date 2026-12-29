@@ -6,6 +6,7 @@ import * as H from './human.js';
 import { Nav, Route } from './nav.js';
 import * as LINES from './lines.js';
 import { TRADES as TR, like } from '../world/names.js';
+import { GUILDFOLK } from '../game/guildfolk.js';
 
 // Жители города. У каждого есть дом, ремесло, внешность и план на день. Где человек сейчас —
 // вычисляется из времени суток, поэтому далёкие жители ничего не стоят, а время можно проматывать.
@@ -24,6 +25,9 @@ const STAY = { guest: 75, pray: 40, chat: 34, bench: 34, fountain: 30, stroll: 2
 /** Чей трон: по подписи. */
 const seatOf = (l) => (/принцессы/.test(l) ? 'princess' : /принца/.test(l) ? 'prince' : /королевы/.test(l) ? 'queen' : 'king');
 const SHARED = new Set(['chat', 'bench', 'stroll', 'stall', 'fountain', 'well', 'garden', 'yard', 'field', 'fish', 'wash', 'lesson', 'play', 'spar', 'watch']);
+
+/** Работа в гильдии: ремесло и должность по-русски. */
+const JOBTRADE = { gmaster: 'guildhead', gdesk: 'registrar', gbuyer: 'appraiser', gcook: 'guildcook', adv: 'adventurer' }, JOBROLE = { gmaster: ['глава гильдии', 'глава гильдии'], gdesk: ['регистратор гильдии', 'регистратор гильдии'], gbuyer: ['скупщик гильдии', 'скупщица гильдии'], gcook: ['повар гильдии', 'повариха гильдии'], adv: ['авантюрист', 'авантюристка'] };
 
 export class People {
   constructor(world) {
@@ -69,6 +73,8 @@ export class People {
     this.patrols = (plan.patrols ? plan.patrols(st, nav) : [[st(plan.main, 0.05), st(plan.main, 0.95), st(plan.mainN, 0.9), st(plan.loopE, 0.9), st(plan.loopE, 0.1)], [st(plan.west, 0.05), st(plan.west, 0.95), st(plan.east, 0.95), st(plan.east, 0.05)], [st(plan.ring, 0.02), st(plan.ring, 0.33), st(plan.ring, 0.5)], [st(plan.ring, 0.98), st(plan.ring, 0.66), st(plan.ring, 0.5)], [st(plan.loopW, 0.05), st(plan.loopW, 0.95), st(plan.mainN, 0.1), nav.square[Math.floor(nav.square.length * 0.3)], st(plan.main, 0.8)], [st(plan.castleRoad, 0), st(plan.castleRoad, 1), nav.yard[2], nav.yard[nav.yard.length - 3]]]).filter((P) => P.every((n) => n !== undefined)).map(tour).filter(Boolean);
     // внутри общественных зданий
     this.rooms = {}; for (const [o, d] of nav.doorNode) this.rooms[o.id] = { k: 'in', o, D: d, n: d.n, x: d.x, z: d.z, book: [], many: 40 };
+    // дворы гильдий: колода, круг для поединков, грядки, скамьи и костёр
+    const halls = plan.houses.filter((h) => h.guild); if (halls.length) { S.gyard = []; for (const h of halls) { const R = h.rect; let mate = null; for (const [u, v, ry, act, pair] of h.slots || []) { const q = add('gyard', R.wx(u, v), R.wz(u, v), undefined, R.r + ry, act === 'watch' ? 'stand' : act, { kind2: h.id, way: act, cut: 0.35, R: 24 }); if (pair === 1) mate = q; else if (pair === -1 && mate) { q.mate = mate; mate.mate = q; } } for (const a of city.acts) if (a.type === 'sit' && a.yard === h.id) add('gyard', a.x, a.z, a.y - 0.47, a.yaw, 'sit', { kind2: h.id, way: 'sit', ax: a.x + Math.sin(a.yaw) * 0.62, az: a.z + Math.cos(a.yaw) * 0.62, act0: a, cut: 0.35, R: 24 }); } }
     for (const id of ['royal', 'library']) if (!this.rooms[id] && this.rooms.throne) { const o = city.interiors.find((i) => i.id === id); if (o) this.rooms[id] = { ...this.rooms.throne, o, book: [] }; }
   }
   places(id) { return this.nav.places[id] || []; }
@@ -90,6 +96,8 @@ export class People {
     for (const J of this.city.jobs) { const p = this.list.filter((q) => J.trades.includes(q.trade) && ['shop', 'haul', 'miner'].includes(q.job)).sort((a, b) => Math.hypot(a.home.x - J.x, a.home.z - J.z) - Math.hypot(b.home.x - J.x, b.home.z - J.z))[0]; if (!p) continue; p.job = 'post'; p.post = { k: 'slot', kind: 'post', x: J.x, z: J.z, y: J.y, yaw: J.yaw, act: J.act, n: this.nav.spot(J.x, J.z, J.y, 1.2, 14), book: [] }; }
     // смены стражи: день и ночь
     const G = this.list.filter((p) => p.job === 'guard'), posts = [...this.S.gate.filter((s) => s.side > 0), ...this.patrols, ...this.S.gate.filter((s) => s.side < 0)], T = M.throne ? [{ ...M.throne, role: 'guard' }, { ...M.throne, role: 'guard' }] : []; posts.splice(6, 0, ...T); let gi = 0; for (const night of [0, 1]) for (const q of posts) { const p = G[gi++]; if (!p) break; p.post = q; p.night = !!night; } for (; gi < G.length; gi++) G[gi].night = gi % 2 === 0;
+    // гильдии — в самом конце, чтобы не сдвинуть номера старых жителей: по ним сохранения помнят людей
+    for (const id in GUILDFOLK) { const q = GUILDFOLK[id], home = M[q.guild]; if (home) extra(home, { name: q.name, family: q.family, female: !!q.f, age: q.age, job: q.job, trade: q.trade || JOBTRADE[q.job], role: q.role || JOBROLE[q.job][q.f ? 1 : 0], rich: q.rich, g: id }); }
   }
 
   // ---------- одежда ----------
@@ -237,7 +245,7 @@ export class People {
   }
   makeSpots(L, o) {
     const R = o.rect, S = L.spots = { beds: [], seats: [], work: [], stand: [], drink: [] }, sit = L.acts.filter((a) => a.type === 'sit'); for (const b of L.beds) for (const u of b.w > 1 ? [-0.38, 0.38] : [0]) S.beds.push({ x: b.x + Math.cos(b.yaw) * u, y: b.y, z: b.z - Math.sin(b.yaw) * u, yaw: b.yaw, u, c: b.c });
-    for (const a of sit) { if (a.throne) continue; S.seats.push({ x: a.x, y: a.y - (a.low ? LOW : 0.47), z: a.z, yaw: a.yaw, act0: a, low: a.low }); } for (const w of L.work) S.work.push({ ...w }); for (const w of L.stand) S.stand.push({ ...w }); S.drink = o.id === 'tavern' ? S.seats : [];
+    for (const a of sit) { if (a.throne) continue; (a.seat ? (S[a.seat] ||= []) : S.seats).push({ x: a.x, y: a.y - (a.low ? LOW : 0.47), z: a.z, yaw: a.yaw, act0: a, low: a.low }); } for (const w of L.work) S.work.push({ ...w }); for (const w of L.stand) S.stand.push({ ...w }); S.drink = o.id === 'tavern' || o.bar ? S.seats : [];
     const at = (k, u, v, ry, act) => { const x = R.wx(u, v), z = R.wz(u, v), y = this.nav.b.support(x, z, o.y0 + 1.4); (S[k] ||= []).push({ x, y, z, yaw: R.r + ry, act }); };
     if (o.spots) { for (const a of sit) if (a.throne) (S[seatOf(a.label)] ||= []).push({ x: a.x, y: a.y - 0.5, z: a.z, yaw: a.yaw, act: 'throne', act0: a }); for (const q of o.spots) at(...q); if (o.pray) for (const q of S.seats) q.act = 'pray'; } // места, заданные самим зданием
     if (o.id === 'cathedral' && !o.spots) { at('altar', -1.9, -11.6, 0, 'preach'); at('altar', 2.2, -11.2, -0.3, 'pray'); for (const q of S.seats) q.act = 'pray'; for (const [u, v] of [[-3.4, 8], [3.4, 4], [-3.4, -4], [3.4, -7]]) at('stand', u, v, u > 0 ? -1.2 : 1.2, 'stand'); }

@@ -16,9 +16,29 @@ const uint32_t DYE[5][10] = {
 };
 const uint32_t LINEN[6] = { 0xd8ccb0, 0xc8b898, 0xe0d8c4, 0xb8a888, 0xcfc4a8, 0xd6cdb8 }, EARTH[8] = { 0x5c4632, 0x4a3c2e, 0x6a5a44, 0x54504a, 0x3e342a, 0x6e5a3c, 0x484440, 0x5a4a3a }, HIDE[5] = { 0x4a3222, 0x5c3e28, 0x3a2a1e, 0x6a4a30, 0x2e2420 };
 const uint32_t CREST[5][2] = { { 0x7e2a26, 0xc09a40 }, { 0x2c4258, 0xa8adb0 }, { 0x2f4f34, 0xb09a50 }, { 0x1f5a66, 0xd0aa50 }, { 0x3a2c62, 0xc8a444 } }; // цвета стран
+// Облик, заданный вручную: «tall=1.81 muscle=.8 hair=braid01 hc=8a4422 beard=none boots:4a3222:2 tunic:46603a:1:b09a50:1:.02:60 +sword».
+// Со знаком «=» — тело и волосы, с двоеточием — одежда изнутри наружу (вещь:цвет:ткань:кайма:узор:ширина каймы:грязь), с «+» — что висит на поясе и за спиной (это читает People).
+void disguise(const Folk &f, const Who &w, Look &k) {
+	std::vector<Look::Item> wear; size_t a = 0; const std::string &s = w.guise; const auto hex = [](const std::string &v) { return uint32_t(std::strtoul(v.c_str(), nullptr, 16)); };
+	while (a < s.size()) {
+		size_t e = s.find(' ', a); if (e == std::string::npos) e = s.size(); const std::string t = s.substr(a, e - a); a = e + 1; if (t.empty() || t[0] == '+') continue; const size_t q = t.find('=');
+		if (q != std::string::npos) {
+			const std::string n = t.substr(0, q), v = t.substr(q + 1); const float x = std::strtof(v.c_str(), nullptr);
+			if (n == "sex") k.sex = x; else if (n == "muscle") k.muscle = x; else if (n == "weight") k.weight = x; else if (n == "prop") k.prop = x; else if (n == "skin") k.skin = int(x); else if (n == "tint") k.tint = hex(v); else if (n == "hair") k.hair = f.find_hair(v.c_str()); else if (n == "beard") k.beard = v == "none" ? -1 : f.find_hair(v.c_str()); else if (n == "hc") k.hairc = hex(v); else if (n == "eye") k.eye = hex(v); else if (n == "stub") k.stubble = x; else if (n == "grey") k.grey = x; else if (n == "freckle") k.freckle = x; else if (n == "brow") k.brow = int(x); else if (n == "belt") k.beltc = hex(v); else if (n == "tall") f.stretch(k, x);
+			else if (n == "race") { k.race[0] = x == 0 ? 1.f : x == 1 ? .12f : x == 2 ? .12f : .62f; k.race[1] = x == 1 ? .88f : x == 3 ? .22f : 0.f; k.race[2] = x == 2 ? .88f : x == 3 ? .16f : 0.f; }
+			else for (size_t i = 0; i < f.trait.size(); i++) if (f.trait[i].name == n) { bool had = false; for (auto &c : k.face) if (c.first == int(i)) { c.second = x; had = true; } if (!had) k.face.push_back({ int(i), x }); }
+			continue;
+		}
+		std::vector<std::string> p; size_t b = 0; for (;;) { const size_t c = t.find(':', b); p.push_back(t.substr(b, c == std::string::npos ? c : c - b)); if (c == std::string::npos) break; b = c + 1; }
+		const int id = f.find(p[0].c_str()); if (id < 0) continue; Look::Item it; it.id = id; it.main = p.size() > 1 ? hex(p[1]) : 0x808080; it.fabric = uint8_t(p.size() > 2 ? std::atoi(p[2].c_str()) : 1); it.trim = p.size() > 3 ? hex(p[3]) : it.main; it.pattern = uint8_t(p.size() > 4 ? std::atoi(p[4].c_str()) : 0); it.trimw = uint8_t(clampf((p.size() > 5 ? std::strtof(p[5].c_str(), nullptr) : 0.f) / .12f * 255, 0, 255)); it.dirt = uint8_t(p.size() > 6 ? std::atoi(p[6].c_str()) : 40); wear.push_back(it);
+	}
+	if (!w.gown && !wear.empty()) k.wear = wear;
+}
 } // namespace
 
-Look make_look(const Folk &f, const Who &w) {
+static Look common_look(const Folk &f, const Who &w);
+Look make_look(const Folk &f, const Who &w) { if (w.guise.empty()) return common_look(f, w); Who q = w; const size_t s = w.guise.find("seed="); /* близнецы: одно лицо на двоих */ if (s != std::string::npos) q.seed = uint32_t(std::strtoul(w.guise.c_str() + s + 5, nullptr, 10)); Look k = common_look(f, q); disguise(f, w, k); return k; }
+static Look common_look(const Folk &f, const Who &w) {
 	Look k; Dice d{ w.seed * 2654435761u + 7 }; const int R = clampf(w.realm, 0, 4); const bool fem = w.female, child = w.age < 16; const auto has = [&](std::initializer_list<const char *> l) { for (const char *s : l) if (w.job == s) return true; return false; };
 	// ---------- сложение
 	k.sex = fem ? d.r(0, .12f) : d.r(.86f, 1); k.age = w.age; const bool strong = has({ "smith", "miner", "guard", "sergeant", "knight", "haul", "fisher" }); k.muscle = clampf((strong ? .74f : .52f) + d.bell() * .16f - (w.age > 60 ? .16f : 0), .12f, .95f); k.weight = clampf(.47f + d.bell() * .24f + (w.rich > 1 && !strong ? .07f : 0) + (has({ "innkeeper", "mayor" }) ? .18f : 0) + (w.rich == 0 ? -.10f : 0), .12f, .92f); k.height = clampf(.5f + d.bell() * .20f, .3f, .7f); k.prop = d.r(.5f, .95f);

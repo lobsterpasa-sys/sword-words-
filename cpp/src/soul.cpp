@@ -9,7 +9,7 @@ namespace five {
 static double num(const Variant &v, double d = 0) { return v.get_type() == Variant::NIL ? d : double(v); }
 static double at(const Array &a, int i, double d = 0) { return i < a.size() ? num(a[i], d) : d; }
 static String word(const Array &a, int i) { return i < a.size() && a[i].get_type() == Variant::STRING ? String(a[i]) : String(); }
-static const char *ACTS[30] = { "stand", "sit", "shop", "vend", "draw", "talk", "fish", "hoe", "preach", "listen", "guard", "wash", "spar", "aim", "forge", "sweep", "craft", "act", "write", "read", "sleep", "drink", "throne", "pray", "mine", "play", "patrol", "haul", "basket", "walk" };
+static constexpr int ACTN = 36; static const char *ACTS[ACTN] = { "stand", "sit", "shop", "vend", "draw", "talk", "fish", "hoe", "preach", "listen", "guard", "wash", "spar", "aim", "forge", "sweep", "craft", "act", "write", "read", "sleep", "drink", "throne", "pray", "mine", "play", "patrol", "haul", "basket", "walk", "chop", "fork", "hang", "pick", "eat", "sing" };
 
 void Soul::setup(World *w_, People *p, Player *m, Sound *s, Ui *u, const Prefs *pf, Camera3D *c, const String &data) {
 	w = w_; people = p; me = m; snd = s; ui = u; prefs = pf; cam = c; icons.open(data + S("/icons.webp"), w->props); brush.setup(ui, &icons); coffer.w = w; errands.w = w; errands.people = p; errands.me = m; errands.tell = [this](int i, const char *e) { Array a; a.push_back(i); a.push_back(String(e)); call("errand", a); };
@@ -24,7 +24,7 @@ void Soul::follow() {
 	if (!people) return; Life *h = on ? people->here() : nullptr; if (!h && on && place >= 0) { const Town *t = w->towns.by(place); if (t && t->state == 2 && std::hypot(t->x - me->body.x, t->z - me->body.z) < t->span + 70) for (auto &l : people->list) if (l->ready && l->t == t) h = l.get(); } const int id = h ? h->t->id : -1; if (id != place) { errands.clear(); houses.clear(); room = {}; who = {}; aim = -1; place = id; } cur = h;
 }
 std::vector<float> Soul::now() {
-	follow(); static std::unordered_map<std::string, int> ids; if (ids.empty()) { for (int i = 0; i < 30; i++) ids[ACTS[i]] = i; ids[""] = 29; ids["run"] = ids["cheer"] = 25; ids["work"] = 16; ids["stall"] = 5; ids["ground"] = 1; }
+	follow(); static std::unordered_map<std::string, int> ids; if (ids.empty()) { for (int i = 0; i < ACTN; i++) ids[ACTS[i]] = i; ids[""] = 29; ids["run"] = ids["cheer"] = 25; ids["work"] = 16; ids["stall"] = 5; ids["ground"] = 1; }
 	const Body &b = me->body; const Clock &c = w->heaven.clock; const Town *t = cur ? cur->t : nullptr; const double X = t ? t->x : 0, Z = t ? t->z : 0; std::vector<float> v(size_t(32 + (cur ? cur->men.size() * 8 : 0)), 0.f); int in = -1; if (t && w->towns.inside) for (size_t i = 0; i < t->d->rooms.size(); i++) if (&t->d->rooms[i] == w->towns.inside) in = int(i);
 	const float H[29] = { float(place), float(c.day), float(c.min), c.len, float(b.x - X), b.y, float(b.z - Z), me->yaw, me->pitch, me->eye, me->seated ? 1.f : 0.f, me->crouch ? 1.f : 0.f, b.speed, b.swim ? 1.f : 0.f, b.ground ? 1.f : 0.f, float(in), c.w.rain, c.w.snow, c.w.fog, c.w.sand, c.w.cover, c.w.cold, float(skip), !chat->typing() ? 0.f : chat->typed() ? 2.f : 1.f, float(me->walked), ui->screen == Ui::PLAY ? 0.f : 1.f, b.y - w->land.ground(b.x, b.z), float(aim), float(played) }; std::copy(H, H + 29, v.begin()); if (!cur) return v;
 	const float ey = me->eye_y(), hx = H[4], hz = H[6]; for (size_t i = 0; i < cur->men.size(); i++) {

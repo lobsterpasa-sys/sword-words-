@@ -8,10 +8,13 @@ namespace five {
 
 /** Готовый маршрут: точки, ширина полосы, длина дуги; lo и hi — насколько можно отойти от линии влево и вправо. */
 struct Route {
-	struct At { float x = 0, y = 0, z = 0, w = 0; }; struct Step { float x = 0, y = 0, z = 0, yaw = 0, left = 9, right = 9; };
+	struct At { float x = 0, y = 0, z = 0, w = 0; }; struct Step { float x = 0, y = 0, z = 0, yaw = 0, left = 9, right = 9; int climb = 0; };
 	std::vector<At> p; std::vector<float> l, lo, hi; float len = 0, ds = 0;
 	void add(float x, float y, float z, float w = 0);
 	At at(float s) const;
+	/** Лестница: отрезок почти отвесный. 1 — вверх по ходу, −1 — вниз, 0 — обычная дорога. */
+	static bool steep(float d, float dy) { return std::fabs(dy) > 1.1f && d < std::fabs(dy) * .9f; } static float span(float d, float dy) { return steep(d, dy) ? d + std::fabs(dy) * 1.7f : d; }
+	int climb(float s, size_t *seg = nullptr) const;
 	float dir(float s) const { const At a = at(s - 1.1f), b = at(s + 1.1f); return std::atan2(b.x - a.x, b.z - a.z); }
 	/** Точка на расстоянии s, сдвинутая вправо по ходу (встречные расходятся), и курс. way −1 — идти обратно. */
 	Step walk(float s, float side, int way = 1) const;
@@ -40,6 +43,7 @@ public:
 	std::shared_ptr<Route> route(const Nav &n, int a, int b, const Route::At *start, const Route::At *end) const;
 	void corridor(Route &r) const;
 private:
+	std::shared_ptr<std::vector<Solid>> wood(const Route &R) const;
 	static void slab(const std::vector<const Solid *> &C, float x, float y, float z, float dx, float dz, float pad, float need, std::vector<Vector2> &B);
 };
 

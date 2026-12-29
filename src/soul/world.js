@@ -25,7 +25,7 @@ import { RNG, hash01, hashStr } from '../core/rng.js';
 // сказать, показать надпись, открыть дверь, отдать вещь. Рисует и двигает людей только C++.
 
 export const HEAD = 32, STEP = 8, D1 = 1440;
-export const ACTS = ['stand', 'sit', 'shop', 'vend', 'draw', 'talk', 'fish', 'hoe', 'preach', 'listen', 'guard', 'wash', 'spar', 'aim', 'forge', 'sweep', 'craft', 'act', 'write', 'read', 'sleep', 'drink', 'throne', 'pray', 'mine', 'play', 'patrol', 'haul', 'basket', 'walk'];
+export const ACTS = ['stand', 'sit', 'shop', 'vend', 'draw', 'talk', 'fish', 'hoe', 'preach', 'listen', 'guard', 'wash', 'spar', 'aim', 'forge', 'sweep', 'craft', 'act', 'write', 'read', 'sleep', 'drink', 'throne', 'pray', 'mine', 'play', 'patrol', 'haul', 'basket', 'walk', 'chop', 'fork', 'hang', 'pick', 'eat', 'sing'];
 const WEEK = 7, AGES = 14, r2 = (v) => Math.round(v * 100) / 100;
 
 // ---------- то, чем человек живёт прямо сейчас: каждое изменение уходит телу ----------

@@ -28,7 +28,7 @@ export function houseLayout(h, plan) {
   }
   // очаг и труба у противоположной стены
   const chx = -S * (hx - T);
-  L.hearth = { x: chx, z: clamp(h.chimZ, -hz + 1.4, hz - 2.2), w: 1.5, d: 0.62, face: S };
+  L.hearth = { x: chx, z: clamp(h.chimZ, -hz + 1.4, hz - 2.2), w: h.fireW || 1.5, d: h.fireD || 0.62, face: S };
   // соседи: глухая сторона без окон
   const blocked = (lx, lz) => { const x = h.rect.wx(lx, lz), z = h.rect.wz(lx, lz); for (const o of plan.houses) if (o !== h && Math.abs((o.y ?? 0) - (h.y ?? 0)) < 6 && Math.abs(o.rect.x - x) < 14 && Math.abs(o.rect.z - z) < 14 && o.rect.contains(x, z, 0.1)) return true; return false; };
   L.sideFree = { '-1': !blocked(-hx - 1.1, 0) && !blocked(-hx - 1.1, hz * 0.7) && !blocked(-hx - 1.1, -hz * 0.7), 1: !blocked(hx + 1.1, 0) && !blocked(hx + 1.1, hz * 0.7) && !blocked(hx + 1.1, -hz * 0.7) };
@@ -36,7 +36,7 @@ export function houseLayout(h, plan) {
   // двери
   const shop = TRADES[h.trade]?.shop && h.zone === 'core';
   const dx = clamp(h.doorX, -hx + 1.15, hx - 1.15);
-  L.door = { x: dx, w: 1.02, h: 2.08, wall: 'f' };
+  L.door = { x: dx, w: h.doorW || 1.02, h: h.doorH || 2.08, wall: 'f' };
   L.back = h.backDoor && L.backFree ? { x: -S * hx * 0.3, w: 0.92, h: 2.0, wall: 'b' } : null;
   // стены по этажам: проёмы в координатах u (слева направо, если смотреть снаружи)
   L.walls = [];
@@ -70,6 +70,7 @@ export function houseLayout(h, plan) {
     if (L.backFree) { let av = []; if (k === 0 && L.back) { const u = hx - L.back.x - L.back.w / 2; bk.push({ u, v: 0, w: L.back.w, h: L.back.h, kind: 'door' }); av = [[u - 0.3, u + L.back.w + 0.3]]; } put(bk, h.w, Math.max(2, Math.round(h.w / 2.6)), av); }
     L.walls.push({ f: { a: [-hx, f.zf], b: [hx, f.zf], holes: fr }, r: { a: [hx, f.zf], b: [hx, f.zb], holes: sideHoles(1) }, b: { a: [hx, f.zb], b: [-hx, f.zb], holes: bk }, l: { a: [-hx, f.zb], b: [-hx, f.zf], holes: sideHoles(-1) } });
   }
+  h.holes?.(L); // здание само решает, где у него окна
   L.shop = shop && L.walls[0].f.holes.some((q) => q.shop);
   // комнаты: перегородка, если дом глубокий
   L.rooms = []; L.parts = [];
@@ -271,7 +272,7 @@ function doorway(K, h, L, D, z, s, kind, frame, env) {
   base.mat(h.sillLayer || 'ashlar', h.sill || '#a69d8e'); const lo = h.lo - h.y - 0.25, G = (o) => env.gy ? Math.min(...[-1, 0, 1].map((q) => env.gy(h.rect.wx(D.x + q, z + o * s), h.rect.wz(D.x + q, z + o * s)))) - h.y : lo; let top = 0, z0 = 0, wide = 0.18;
   for (let i = 0; i < 12; i++) { const dep = i ? 0.34 : 0.42, a = z + z0 * s, b = z + (z0 + dep) * s, l = Math.min(lo, G(z0 + dep) - 0.3); base.box(x0 - wide, l, Math.min(a, b), x1 + wide, top, Math.max(a, b), s > 0 ? 'yz' : 'yZ'); K.solid(x0 - wide, Math.min(a, b), x1 + wide, Math.max(a, b), l, top, { floor: true }); z0 += dep; if (top - G(z0 + 0.12) < 0.24) break; top -= 0.17; wide += 0.09; }
   const color = s > 0 ? h.accent : tint(h.beam, 1.3); far.mat('planks', color, { rot: 1 }); far.quad(P(0, 0, -0.08), P(D.w, 0, -0.08), P(D.w, D.h, -0.08), P(0, D.h, -0.08));
-  if (env.doors) { const hx = D.x - (D.w / 2) * s; env.doors.push({ x: h.rect.wx(hx, z - 0.13 * s), z: h.rect.wz(hx, z - 0.13 * s), y: h.y, yaw: h.rect.r + (s > 0 ? 0 : Math.PI), w: D.w, h: D.h, color, style: h.rich > 0.6 ? 1 : 0, house: h, back: s < 0, cx: h.rect.wx(D.x, z), cz: h.rect.wz(D.x, z), sw: 1 }); }
+  if (env.doors) { const at = (u, o) => ({ x: h.rect.wx(u, z - 0.13 * s), z: h.rect.wz(u, z - 0.13 * s), y: h.y, yaw: h.rect.r + (s > 0 ? 0 : Math.PI), w: D.w, h: D.h, color, style: h.rich > 0.6 ? 1 : 0, house: h, back: s < 0, cx: h.rect.wx(D.x, z), cz: h.rect.wz(D.x, z), sw: 1, ...o }); if (h.twin && s > 0) { const o = { w: D.w / 2, style: h.doorStyle ?? 2 }, a = at(D.x - D.w / 2, o), b = at(D.x + D.w / 2, { ...o, yaw: h.rect.r + Math.PI, sw: -1 }); env.doors.push(a); env.doors.push(b); a.twin = b; b.twin = a; } else env.doors.push(at(D.x - (D.w / 2) * s)); }
 }
 
 /** Лавка: откидной прилавок, навес и товар. */

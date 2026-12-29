@@ -6,3 +6,4 @@ reloadable = false
 [libraries]
 linux.x86_64 = "res://bin/five.linux.x86_64.so"
 windows.x86_64 = "res://bin/five.windows.x86_64.dll"
+android.arm64 = "res://bin/libfive.android.arm64.so"

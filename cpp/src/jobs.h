@@ -1,5 +1,6 @@
 #pragma once
 #include "common.h"
+#include "crew.h"
 #include <condition_variable>
 #include <deque>
 
@@ -9,7 +10,7 @@ namespace five {
 
 class Jobs {
 	struct Job { std::function<void()> work, done; float order; };
-	std::vector<std::thread> crew;
+	std::vector<Worker> crew;
 	std::deque<Job> wait, ready;
 	std::mutex m;
 	std::condition_variable cv, idle;

@@ -47,6 +47,14 @@ public:
 	void _draw() override;
 };
 
+/** Лента слов, которую можно листать пальцем. */
+class Scroll : public RichTextLabel {
+	GDCLASS(Scroll, RichTextLabel)
+protected:
+	static void _bind_methods() {}
+public:
+	void _gui_input(const Ref<InputEvent> &e) override;
+};
 /** Поле ввода: Enter — сказать, стрелки — прошлые фразы, Esc — закончить. */
 class Speech : public LineEdit {
 	GDCLASS(Speech, LineEdit)

@@ -1,5 +1,6 @@
 #pragma once
 #include "common.h"
+#include "crew.h"
 #include <condition_variable>
 #include <deque>
 
@@ -23,7 +24,7 @@ public:
 	bool alive() const { return ok; }
 private:
 	struct Call { std::string fn, arg; std::vector<float> now; std::function<void(const Variant &)> done; Variant out; };
-	std::thread th; std::mutex m; std::condition_variable cv, idle; std::deque<Call> wait, ready; bool quit = false, busy = false, ok = false; void run(std::string code);
+	Worker th; std::mutex m; std::condition_variable cv, idle; std::deque<Call> wait, ready; bool quit = false, busy = false, ok = false; void run(std::string code);
 };
 
 } // namespace five

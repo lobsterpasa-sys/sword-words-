@@ -1,4 +1,5 @@
 #include "vis.h"
+#include "crew.h"
 #include <atomic>
 
 namespace five {
@@ -28,7 +29,7 @@ void build_vis(const std::vector<Surf> &surfs, const std::vector<Crown> &crowns,
 	std::vector<Vector3> fine; if (!d.caves.empty()) for (int i = 0; i < 440; i++) { const float y = (i + .5f) / 440, r = std::sqrt(1 - y * y), a = i * 2.39996323f; fine.push_back(Vector3(std::cos(a) * r, y, std::sin(a) * r)); } // в пещере небо — узкая щель: лучей нужно больше
 	const std::vector<Vector3> rough(dir, dir + DN);
 	struct Src { Vector3 p; float r, k; }; std::vector<Src> L; for (const Lamp &l : d.lamps) if (d.caves.empty() ? l.when != 2 : l.when == 0) L.push_back({ l.p, std::max(6.f, l.r), l.k }); for (const Lamp &l : d.windows) if (l.r < .62f) L.push_back({ l.p, 5.5f, .16f * l.k });
-	std::atomic<int> next{ 0 }; std::vector<std::thread> T; const auto work = [&] {
+	std::atomic<int> next{ 0 }; std::vector<Worker> T; const auto work = [&] {
 		for (;;) { const int k = next++; if (k >= o.nz) return; for (int j = 0; j < o.ny; j++) for (int i = 0; i < o.nx; i++) {
 			const size_t id = (size_t(j) * o.nz + k) * o.nx + i; const Vector3 p(ax + (i + .5f) * cell, o.y0 + (j + .5f) * cell, az + (k + .5f) * cell); const int gx = std::min(wx - 1, int((p.x - ax) / VX)), gz = std::min(wz - 1, int((p.z - az) / VX)), gy = std::max(0, std::min(wy - 1, int((p.y - by) / VX))); float *q = &F[id * 4];
 			const bool air = hole(size_t(gz) * wx + gx, p.y, 0); if (air) cave[id] = 1; if ((!air && p.y < gr[size_t(gz) * wx + gx] - .1f) || (V[at(gx, gy, gz)] > 235 && !air)) { ok[id] = 0; continue; }

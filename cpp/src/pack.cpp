@@ -25,7 +25,7 @@ static PackedByteArray crisp_file(const String &name) {
 	const Ref<RefCounted> z = unzip(at); if (z.is_null()) return PackedByteArray(); const String p = S(INSIDE) + name; const PackedByteArray b = bool(z->call("file_exists", p)) ? PackedByteArray(z->call("read_file", p)) : PackedByteArray(); z->call("close"); return b;
 }
 bool find_crisp(const String &data) {
-	crisp_at().clear(); const auto good = [](const String &d) { if (!FileAccess::file_exists(d.path_join("solid_a.top"))) return false; crisp_at() = d.utf8().get_data(); return true; }; if (good(data.path_join("hd"))) return true;
+	crisp_at().clear(); if (OS::get_singleton()->has_feature("mobile")) return false; /* у телефона всё лежит в самом приложении */ const auto good = [](const String &d) { if (!FileAccess::file_exists(d.path_join("solid_a.top"))) return false; crisp_at() = d.utf8().get_data(); return true; }; if (good(data.path_join("hd"))) return true;
 	String P = OS::get_singleton()->get_executable_path().get_base_dir(); if (good(P.path_join("data/hd"))) return true;
 	for (int up = 0; up < 4 && !P.is_empty(); up++) { // «Извлечь всё» кладёт каждый архив в свою папку: смотрим соседей
 		const PackedStringArray D = DirAccess::get_directories_at(P), F = DirAccess::get_files_at(P); for (int i = 0; i < D.size(); i++) if (D[i].to_lower().begins_with("pyatkoron")) for (const char *in : { "data/hd", "PyatKoron/data/hd", "hd" }) if (good(P.path_join(D[i]).path_join(in))) return true;

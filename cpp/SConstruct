@@ -7,7 +7,9 @@ if not os.path.exists(qj + '/quickjs.c'): Exit('Нет quickjs-ng (https://githu
 ARGUMENTS.setdefault('api_version', '4.8'); ARGUMENTS.setdefault('build_profile', os.path.abspath('profile.json')); ARGUMENTS.setdefault('debug_symbols', 'no')
 env = SConscript(gc + '/SConstruct', {'profile': []}) if os.path.exists(gc + '/SConstruct') else Exit('Нет godot-cpp: ' + gc)
 env = env.Clone(SHLIBPREFIX=''); env.Append(CPPPATH=['src', qj]); env.Append(CXXFLAGS=['-O2'] if env['platform'] != 'windows' or env.get('use_mingw') else ['/O2'])
+droid = env['platform'] == 'android'
+if droid: env.Append(CXXFLAGS=['-fsigned-char', '-ffp-contract=off']) # числа считаются так же, как на ПК
 VariantDir('build/' + env['platform'], 'src', duplicate=0)
 src = Glob('build/' + env['platform'] + '/*.cpp')
 js = env.Clone(CPPDEFINES=['_GNU_SOURCE', 'QUICKJS_NG_BUILD', 'NDEBUG'] + (['WIN32_LEAN_AND_MEAN', '_WIN32_WINNT=0x0601'] if env['platform'] == 'windows' else [])); js['CCFLAGS'] = [f for f in js['CCFLAGS'] if f not in ('-Wall', '-Wextra')]; js.Append(CCFLAGS=['-O2', '-fwrapv', '-w'], CFLAGS=['-std=gnu11']); src += [js.SharedObject('build/' + env['platform'] + '/js_' + n, qj + '/' + n + '.c') for n in ('quickjs', 'libregexp', 'libunicode', 'dtoa')]
-Default(env.SharedLibrary('game/bin/five.' + env['platform'] + '.' + env['arch'] + env['SHLIBSUFFIX'], source=src))
+Default(env.SharedLibrary('game/bin/' + ('lib' if droid else '') + 'five.' + env['platform'] + '.' + env['arch'] + env['SHLIBSUFFIX'], source=src))

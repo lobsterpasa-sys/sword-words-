@@ -279,7 +279,7 @@ function trophy(g) { g.mat('planks', '#6a4a32'); g.extrude([[0, -0.3], [0.17, -0
 export function* upperRooms(h, L, K, ctx, r, c, fill, front = 4, back = 4) {
   const f = L.floors[1], y = f.y0, S = L.S, x0 = -L.hx + T, x1 = L.hx - T, z0 = f.zb + T, z1 = f.zf - T, run = L.stair.runs[0], za = run.zB - 1.45, zb = run.zB - 0.02, H = f.y1 - 0.2, g = ctx.inn, W = L.walls[1];
   const mat = (gg) => gg.mat('plaster', '#e2d4b6'), fb = tint(h.beam, 1.25), sx0 = S > 0 ? x0 : L.stair.x1 + 0.08, sx1 = S > 0 ? L.stair.x0 - 0.08 : x1;
-  const winOf = (s) => W[s].holes.filter((o) => o.kind === 'win').map((o) => { const w = W[s], a = s === 'f' ? w.a[0] + o.u : s === 'b' ? w.a[0] - o.u - o.w : s === 'r' ? w.a[1] - o.u - o.w : w.a[1] + o.u; return [a - 0.12, a + o.w + 0.12]; }), wn = { f: winOf('f'), b: winOf('b'), l: winOf('l'), r: winOf('r') };
+  const winOf = (s) => W[s].holes.filter((o) => o.kind === 'win' || o.kind === 'door').map((o) => { const w = W[s], a = s === 'f' ? w.a[0] + o.u : s === 'b' ? w.a[0] - o.u - o.w : s === 'r' ? w.a[1] - o.u - o.w : w.a[1] + o.u; return [a - 0.12, a + o.w + 0.12]; }), wn = { f: winOf('f'), b: winOf('b'), l: winOf('l'), r: winOf('r') };
   // границы комнат подгоняем под простенки между окнами
   const cuts = (a, b, n, wins) => { const q = [a]; for (let i = 1; i < n; i++) { let u = lerp(a, b, i / n); for (const [p, s] of wins) if (u > p - 0.1 && u < s + 0.1) u = u - p < s - u ? p - 0.12 : s + 0.12; q.push(u); } q.push(b); return q; };
   const row = function* (a, b, n, zc, side) { // side −1: комнаты у задней стены

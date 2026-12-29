@@ -100,6 +100,17 @@ export function armchair(g, c, cl, o = {}) {
 /** Рога, щиты, скрещённые клинки: украшение на стену. */
 export function crossed(g, s = 1) { for (const e of [-1, 1]) { g.push().scale(s).move(0, 0, 0.05 + (e > 0 ? 0.012 : 0)).rotZ(e * 0.72 + PI); F.sword(g, 0, -0.52, 0, 0.86); g.pop(); } }
 export const horns = (g, s) => antlers(g, s);
+/** Гладкая колонна с гранёным стволом: база, лёгкое сужение кверху, капитель; gold — золочёный поясок. */
+export function pillar(g, x, z, y0, y1, R, c, gold) {
+  const M = (k) => g.mat('plaster', tint(c, k), { gloss: 0.28 }), S = { smooth: true, top: false }, n = 16, H = y1 - y0; M(0.95); g.boxc(x, y0, z, R * 2.7, 0.14, R * 2.7, 'y', 0.75); M(1.02); g.cyl(x, y0 + 0.14, z, R * 1.2, R * 1.3, 0.05, n, S); g.cyl(x, y0 + 0.19, z, R * 1.3, R * 1.06, 0.07, n, S); M(1); g.cyl(x, y0 + 0.26, z, R, R * 0.97, H * 0.45, n, { top: false, aoLow: 0.88 }); g.cyl(x, y0 + 0.26 + H * 0.45, z, R * 0.97, R * 0.85, H * 0.55 - 0.66, n, { top: false }); if (gold) metal(g, BRASS, 0.6); else M(1.04); g.cyl(x, y1 - 0.4, z, R * 0.94, R * 0.94, 0.05, n, { smooth: true, bottom: true }); M(1.03); g.cyl(x, y1 - 0.35, z, R * 0.88, R * 1.38, 0.17, n, S); g.boxc(x, y1 - 0.18, z, R * 3, 0.18, R * 3, 'Y');
+}
+/** Цоколь по кругу с разрывом под дверь: body и cap — [слой, цвет, настройки], top — высота, o — вынос. */
+export function plinth(K, h, L, { top, o, body, cap }) {
+  const g = K.out.base, { hx, hz } = L, lo = h.lo - h.y - 0.7, D = L.door, a = D.x - D.w / 2 - 0.22, b = D.x + D.w / 2 + 0.22, seg = (x0, z0, x1, z1, skip) => { g.mat(...body); g.box(x0, lo, z0, x1, top, z1, 'yY' + skip, 0.8); g.mat(...cap); const e = 0.05; g.box(x0 - (skip.includes('x') ? 0 : e), top, z0 - (skip.includes('z') ? 0 : e), x1 + (skip.includes('X') ? 0 : e), top + 0.1, z1 + (skip.includes('Z') ? 0 : e), skip); };
+  seg(-hx - o, hz - 0.05, a, hz + o, 'z'); seg(b, hz - 0.05, hx + o, hz + o, 'z'); seg(-hx - o, -hz - o, hx + o, -hz + 0.05, 'Z'); seg(hx - 0.05, -hz, hx + o, hz - 0.05, 'xzZ'); seg(-hx - o, -hz, -hx + 0.05, hz - 0.05, 'XzZ');
+  g.mat(...body); g.box(a, lo, hz - 0.3, b, -0.02, hz + 0.02, 'yYxXz');
+  for (const [x0, z0, x1, z1] of [[-hx - o, hz, a, hz + o], [b, hz, hx + o, hz + o], [-hx - o, -hz - o, hx + o, -hz], [hx, -hz, hx + o, hz], [-hx - o, -hz, -hx, hz]]) K.solid(x0, z0, x1, z1, lo, top + 0.1);
+}
 /** Висячий фонарь со светом: g — внутренняя сетка, верх в точке подвеса. */
 export function lantern(K, ctx, x, y, z, L, o = {}) { const g = ctx.inn; g.push().move(x, y, z); F.hangLantern(g, L); g.pop(); if (o.r) ctx.lamp(K, x, y - L - 0.24, z, { r: o.r, c: o.c || [1.9, 1.05, 0.42], when: o.when || 'eve' }); }
 export { mixc, tint };

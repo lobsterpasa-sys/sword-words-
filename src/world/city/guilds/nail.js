@@ -1,5 +1,5 @@
 import { RNG } from '../../../core/rng.js';
-import { TAU, lerp } from '../../../core/math.js';
+import { TAU, lerp, clamp } from '../../../core/math.js';
 import { boxOn } from '../kit.js';
 import { T } from '../house.js';
 import { Room } from '../interior.js';
@@ -9,7 +9,7 @@ import { roundShield } from '../styles.js';
 import { grind } from '../works.js';
 import { rnd, loft } from '../../realms/craft.js';
 import { fireBowl } from '../../realms/valdmar/stone.js';
-import { PI, sn, cs, IRON, COPPER, flat, wood, beam, metal, cloth, put, tint, crest, crestSign, taskBoard, rankTable, deskSet, scales, coins, lootShelf, hide, armchair, horns, lantern, notice, PAPER } from './parts.js';
+import { PI, sn, cs, IRON, COPPER, flat, wood, beam, metal, cloth, put, tint, crest, crestSign, taskBoard, rankTable, deskSet, scales, coins, lootShelf, hide, armchair, horns, lantern, plinth, notice, PAPER } from './parts.js';
 
 // «Медный Гвоздь» — гильдия работников у южных ворот: большой караванный амбар. Каменный цоколь, доска и брус,
 // на фасаде вбит гвоздь в два человеческих роста. Внутри зал под стропилами, а посередине — Гвоздевой столб.
@@ -24,13 +24,7 @@ function holes(L) {
   const S = (sg) => (z) => (sg > 0 ? hz - z : z + hz), side = (sg, zs) => zs.map((z) => win(D, S(sg)(z), 2.35, 1.15, 1.25)), back = (sg) => [win(D, S(sg)(-7.6), 1.15, 0.95, 1.0), win(D, S(sg)(-7.6), 3.12, 0.95, 0.95)];
   w.r.holes = [...side(1, [7.2, 3.9, 0.6, -2.7]), ...back(1)]; w.l.holes = [...side(-1, [8.3, 5.4, -2.4]), ...back(-1)]; w.b.holes = [win(W, hx - 4.2, 1.15, 0.95, 1.0), win(W, hx + 4.2, 1.15, 0.95, 1.0), win(W, hx - 4.0, 3.12, 0.95, 0.95), win(W, hx, 3.12, 0.95, 0.95), win(W, hx + 4.0, 3.12, 0.95, 0.95)];
 }
-/** Каменный цоколь по кругу с разрывом под ворота. */
-function foot(K, h, L) {
-  const g = K.out.base, { hx, hz } = L, lo = h.lo - h.y - 0.7, o = 0.13, dw = L.door.w / 2 + 0.22, seg = (x0, z0, x1, z1, skip) => { g.mat('rubble', tint(STONE, 0.96), { scale: 0.8 }); g.box(x0, lo, z0, x1, PLINTH, z1, 'yY' + skip, 0.8); g.mat('ashlar', tint(STONE, 1.12)); const e = 0.05; g.box(x0 - (skip.includes('x') ? 0 : e), PLINTH, z0 - (skip.includes('z') ? 0 : e), x1 + (skip.includes('X') ? 0 : e), PLINTH + 0.1, z1 + (skip.includes('Z') ? 0 : e), skip); };
-  seg(-hx - o, hz - 0.05, -dw, hz + o, 'z'); seg(dw, hz - 0.05, hx + o, hz + o, 'z'); seg(-hx - o, -hz - o, hx + o, -hz + 0.05, 'Z'); seg(hx - 0.05, -hz, hx + o, hz - 0.05, 'xzZ'); seg(-hx - o, -hz, -hx + 0.05, hz - 0.05, 'XzZ');
-  g.mat('rubble', tint(STONE, 0.9)); g.box(-dw, lo, hz - 0.3, dw, -0.02, hz + 0.02, 'yYxXz');
-  for (const [a, b, c, d] of [[-hx - o, hz, -dw, hz + o], [dw, hz, hx + o, hz + o], [-hx - o, -hz - o, hx + o, -hz], [hx, -hz, hx + o, hz], [-hx - o, -hz, -hx, hz]]) K.solid(a, b, c, d, lo, PLINTH + 0.1);
-}
+const foot = (K, h, L) => plinth(K, h, L, { top: PLINTH, o: 0.13, body: ['rubble', tint(STONE, 0.95), { scale: 0.8 }], cap: ['ashlar', tint(STONE, 1.12)] });
 /** Брусовой каркас: стойки, обвязка, подкосы. */
 function wall(K, h, L, f, R, H, s, r) {
   const g = K.out.base, N = K.out.near, { P: p, L: len } = R, d = 0.1, y0 = PLINTH + 0.1, y1 = f.y1, n = Math.round(len / 2.5), inWin = (a, b, v0, v1) => H.some((q) => q.u < b && q.u + q.w > a && q.v < v1 && q.v + q.h > v0), bar = (a, b, c, e, D = d) => { boxOn(g, p, a, b, c, e, 0, D); };
@@ -44,7 +38,7 @@ export function bigNail(g, len, R, k = 1) {
   // кованый: стержень ребром вперёд, вмятины от молота, гранёная шляпка-роза, зелёные потёки
   const CU = '#a5673f', H = len - R * 0.46, q = (y, a, t = 0) => [0, 1, 2, 3].map((i) => { const w = PI / 2 - i * PI / 2 + t; return [cs(w) * a, y, sn(w) * a]; }), C = (m) => metal(g, tint(CU, m * k), 0.42), S = [[0, 0.02], [0.1, 0.17], [0.24, 0.26], [0.4, 0.29], [0.56, 0.33], [0.74, 0.36], [0.9, 0.41], [1, 0.44]]; for (let i = 1; i < S.length; i++) { C([1.05, 0.94, 1.02, 0.9, 1.04, 0.95, 1][i - 1]); loft(g, [q(S[i - 1][0] * H, S[i - 1][1] * R, (i % 2) * 0.05), q(S[i][0] * H, S[i][1] * R, ((i + 1) % 2) * 0.05)], ''); }
   const n = 10, ring = (y, a, w = 0) => Array.from({ length: n }, (_, i) => { const t = i / n * TAU, e = a * (1 + w * sn(i * 2.4)); return [sn(t) * e, y, cs(t) * e]; }), A = ring(H + R * 0.1, R * 0.96, 0.03), B = ring(H + R * 0.2, R, 0.03), E = ring(H + R * 0.3, R * 0.82, 0.05); C(0.72); loft(g, [ring(H - R * 0.02, R * 0.4), A], 'b'); C(0.95); loft(g, [A, B], ''); for (let i = 0; i < n; i++) { const j = (i + 1) % n; C(0.94 + 0.16 * ((i * 7) % 5) / 4); g.quad(B[i], B[j], E[j], E[i]); g.poly([E[i], E[j], [R * 0.06, H + R * 0.46, -R * 0.04]]); }
-  if (len > 2) { for (const [i, a, b, w] of [[0, 0.99, 0.6, 0.07], [1, 0.99, 0.72, 0.055], [3, 0.99, 0.5, 0.06]]) { const t = i * PI / 2, at = (y) => { let j = 1; while (j < S.length - 1 && S[j][0] < y) j++; const m = (y - S[j - 1][0]) / (S[j][0] - S[j - 1][0]), z = lerp(S[j - 1][1], S[j][1], m) * R + 0.012; return [sn(t) * z, y * H, cs(t) * z]; }; metal(g, i % 2 ? '#6d9a83' : '#7fa88f', 0.15); let p = at(a); for (let s = 1; s <= 5; s++) { const y = at(lerp(a, b, s / 5)); g.beam(p, y, w * (1.1 - s * 0.17), 0.03, [sn(t), 0, cs(t)], false); p = y; } } }
+  if (len > 2) { for (const [i, a, b, w] of [[0, 0.99, 0.6, 0.07], [1, 0.99, 0.72, 0.055], [3, 0.99, 0.5, 0.06]]) { const t = i * PI / 2, at = (y) => { let j = 1; while (j < S.length - 1 && S[j][0] < y) j++; const m = (y - S[j - 1][0]) / (S[j][0] - S[j - 1][0]), z = lerp(S[j - 1][1], S[j][1], m) * R + 0.012; return [sn(t) * z, y * H, cs(t) * z]; }; metal(g, i % 2 ? '#4f7f68' : '#5d8a72', 0.05); let p = at(a); for (let s = 1; s <= 5; s++) { const y = at(lerp(a, b, s / 5)); g.beam(p, y, w * (1.1 - s * 0.17), 0.03, [sn(t), 0, cs(t)], false); p = y; } } }
 }
 function roof(K, h, L, zf, r, env) {
   const { hx, hz } = L, { base: g, near: N, cloth: C } = K.out, yE = L.top, p = PITCH, yR = yE + hx * p;
@@ -101,15 +95,15 @@ export const NAIL = {
   id: 'nail', x: 26, z: 184.5, r: -PI / 2 + 0.05, w: W, d: D, outside: true, rise: 0.16, yards: [[0, D / 2 + 3.4, 11, 3.8, 'dirt', 0.8]],
   /** Тропа от дороги к воротам двора: точки в осях дома. */
   ways: [{ kind: 'cobble', hw: 1.5, p: [[0, D / 2 + 9.2], [0, D / 2 + 5], [0, D / 2 + 0.6]] }],
-  h: { zone: 'edge', plank: LOG, fh: [FH], pitch: PITCH, gableFront: true, doorW: 2.3, doorH: 2.75, twin: true, doorStyle: 0, big: true, posts: false, fireW: 2.6, fireD: 0.95, chimZ: 2.6, stairSide: 1, low: 'plank', high: 'plank', plaster: '#d8c49c', stone: STONE, beam: DARK, roof: 'shingle', roofCol: ROOF, accent: '#7a4a2c', sill: '#8f877a', sillLayer: 'flag', roofKind: 'own', roofFn: roof, foot, holes, trim: { wall, door: porch, yard, ownSill: true }, boxes: false, shutters: false, bench: false, jetty: 0, rich: 0.55, loft: attic, skin: { wall: () => ['planks', '#a07c56', { rot: 1 }], floor: () => ['planks', '#8d6b49'] },
+  h: { zone: 'edge', plank: LOG, fh: [FH], pitch: PITCH, gableFront: true, doorW: 2.3, doorH: 2.75, twin: true, doorStyle: 0, big: true, posts: false, fireW: 2.6, fireD: 0.95, chimZ: 2.6, stairSide: 1, low: 'plank', high: 'plank', plaster: '#d8c49c', stone: STONE, beam: DARK, roof: 'shingle', roofCol: ROOF, accent: '#7a4a2c', sill: '#8f877a', sillLayer: 'flag', roofKind: 'own', roofFn: roof, foot, holes, trim: { wall, door: porch, yard, ownSill: true }, boxes: false, shutters: false, bench: false, jetty: 0, rich: 0.55, loft: attic, lumK: 1.2, dayK: 1.35, skin: { wall: () => ['planks', '#a07c56', { rot: 1 }], floor: () => ['planks', '#8d6b49'] },
     spots: [['desk', 0.15, -4.98, 0, 'vend'], ['buy', 5.2, -6.35, 0, 'vend'], ['cook', 5.95, 3.4, -PI / 2, 'vend'], ['cook', -4.2, -8.0, 0, 'craft'], ['head', -4.35, 1.15, -1.0, 'stand'], ['stand', 1.5, 3.0, -2.3, 'stand'], ['stand', -1.6, 2.6, 2.2, 'stand'], ['stand', -4.9, 6.2, -PI / 2, 'stand'], ['stand', 0.6, -2.7, PI, 'stand'], ['stand', 5.4, -4.5, PI, 'stand']] },
 };
 
 /** Крыша изнутри: доски, прогоны, фермы, щипцы. */
 function attic(K, h, L, g) {
-  const yE = L.top, p = PITCH, hx = L.hx, yR = yE + hx * p, e = 0.07, y = (x) => yE + (hx - Math.abs(x)) * p - e, PL = '#8a6a49', BM = '#6b4a32', n = 6;
-  for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const a = lerp(-Z, Z, i / n), b = lerp(-Z, Z, (i + 1) / n), q = [[0, y(0), a], [s * X, y(X), a], [s * X, y(X), b], [0, y(0), b]]; g.mat('planks', PL, { ao: 0.86 }); g.poly(s > 0 ? q : q.reverse(), s > 0 ? [0.7, 1, 1, 0.7] : [0.7, 1, 1, 0.7]); }
-  g.mat('planks', '#96714d', { rot: 1 }); g.poly([[X, yE, Z], [-X, yE, Z], [-X, y(X), Z], [0, y(0), Z], [X, y(X), Z]]); g.poly([[-X, yE, -Z], [X, yE, -Z], [X, y(X), -Z], [0, y(0), -Z], [-X, y(X), -Z]]);
+  const yE = L.top, p = PITCH, hx = L.hx, yR = yE + hx * p, e = 0.09, sg = (z) => -0.14 * sn(PI * clamp((z + L.hz + 0.95) / (2 * L.hz + 1.9), 0, 1)), y = (x, z) => yE + (hx - Math.abs(x)) * p - e + (z === undefined ? -0.1 : sg(z) * (1 - 0.6 * Math.abs(x) / (hx + 0.8))), PL = '#8a6a49', BM = '#6b4a32', n = 8, cut = (i) => clamp(-L.hz - 0.95 + (2 * L.hz + 1.9) * i / n, -Z, Z); // конёк чуть провисает, доски идут за ним
+  for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const a = cut(i), b = cut(i + 1), q = [[0, y(0, a), a], [s * X, y(X, a), a], [s * X, y(X, b), b], [0, y(0, b), b]]; g.mat('planks', PL, { ao: 0.86 }); g.poly(s > 0 ? q : q.reverse(), s > 0 ? [0.7, 1, 1, 0.7] : [0.7, 1, 1, 0.7]); }
+  g.mat('planks', '#96714d', { rot: 1 }); g.poly([[X, yE, Z], [-X, yE, Z], [-X, y(X, Z), Z], [0, y(0, Z), Z], [X, y(X, Z), Z]]); g.poly([[-X, yE, -Z], [X, yE, -Z], [X, y(X, -Z), -Z], [0, y(0, -Z), -Z], [-X, y(X, -Z), -Z]]);
   beam(g, BM); for (const s of [-1, 1]) { g.box(s > 0 ? X - 0.2 : -X, yE - 0.12, -Z, s > 0 ? X : -X + 0.2, yE + 0.2, Z, 'zZ' + (s > 0 ? 'X' : 'x')); for (const x of [2.35, 4.6]) g.box(s * x - 0.08, y(x) - 0.27, -Z, s * x + 0.08, y(x) - 0.04, Z, 'zZ'); } g.box(-0.1, y(0) - 0.36, -Z, 0.1, y(0) - 0.05, Z, 'zZ');
   for (const z of TRUSS) { beam(g, BM, 1.08); g.box(-X, yE - 0.16, z - 0.15, X, yE + 0.18, z + 0.15, 'xX'); beam(g, BM); for (const s of [-1, 1]) { g.beam([s * (X - 0.05), y(X) - 0.02, z], [0, y(0) - 0.18, z], 0.18, 0.24); g.beam([s * 0.12, yE + 0.75, z], [s * 2.9, y(2.9) - 0.2, z], 0.14, 0.16); } g.boxc(0, yE + 0.18, z, 0.22, y(0) - yE - 0.42, 0.22, 'yY'); metal(g, IRON, 0.4); g.boxc(0, yE - 0.18, z, 0.3, 0.42, 0.33, 'yY'); }
   { const q = L.hearth, s = -1; g.mat('plaster', '#d9ccb0'); g.box(-X, yE + 0.1, q.z - 0.42, -X + 0.36, y(X - 0.36) + 0.12, q.z + 0.42, 'xyY'); void s; } // кожух дымохода до самой крыши

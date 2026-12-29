@@ -50,6 +50,7 @@ vec4 paint(vec2 p) {
 	vec2 a = (p - prect2.xy) * prect2.z, b = (p - prect1.xy) * prect1.z, c = (p - prect0.xy) * prect0.z; vec4 m = texture(paint2, a) * rim(a) * step(1e-6, prect2.z);
 	float kb = rim(b) * step(1e-6, prect1.z), kc = rim(c) * step(1e-6, prect0.z); m = mix(m, texture(paint1, b), kb); return mix(m, texture(paint0, c), kc);
 }
+vec2 gully(float c, float hy, float y) { return vec2(vnoise(vec2(c * 0.052, hy)) * 0.6 + vnoise(vec2(c * 0.135 + 31.0, y * 0.017)) * 0.4, vnoise(vec2(c * 0.052 + 0.35, hy)) - vnoise(vec2(c * 0.052 - 0.35, hy))); } // промоины на дальних склонах: тень и наклон
 void fragment() {
 #ifdef HOLES
 	if (gone(cut0, turn.x) || gone(cut1, turn.y) || gone(cut2, turn.z) || gone(cut3, turn.w)) discard;
@@ -80,10 +81,11 @@ void fragment() {
 		vec3 w = pow(abs(Nw), vec3(4.0)); w /= w.x + w.y + w.z; float far = smoothstep(18.0, 130.0, dist), fold = fbm(p * 0.017 + 9.0); // рисунок гнётся вместе со складками, поэтому повтор не виден
 		vec3 q = vec3(p.x, wp.y, p.y) + vec3(n1 - 0.5, (fold - 0.5) * 3.0, n2 - 0.5) * 4.6, q1 = q * 0.25, q2 = vec3(q.x * 0.8 - q.z * 0.6, q.y, q.x * 0.6 + q.z * 0.8) * 0.059, q3 = q.zyx * 0.0147; vec4 a = tri(tex_a, q1, w), c = tri(tex_a, q2, w), e = tri(tex_a, q3, w), b = mix(tri(tex_b, q1, w), tri(tex_b, q2, w), far * 0.8);
 		float mid = smoothstep(140.0, 620.0, dist), bed = vnoise(vec2(wp.y * 0.42 + fold * 9.0, fold * 5.0)), vein = vnoise(vec2(wp.y * 1.7 + fold * 21.0, 3.0)); // пласты видны вблизи; вдали их сменяют крупные складки и промоины
-		vec2 along = normalize(vec2(-Nw.z, Nw.x) + 1e-4); float cs = dot(p, along) + (fold - 0.5) * 46.0, big = vnoise(vec2(wp.y * 0.021 + fold * 5.0, fold * 4.0 + 7.0)), run = vnoise(vec2(cs * 0.052, wp.y * 0.0075 + fold * 3.0)) * 0.6 + vnoise(vec2(cs * 0.135 + 31.0, wp.y * 0.017)) * 0.4;
+		float big = vnoise(vec2(wp.y * 0.021 + fold * 5.0, fold * 4.0 + 7.0)), run = 0.5, sx = smoothstep(0.25, 0.75, w.x / (w.x + w.z + 1e-4)); vec2 cut = vec2(0.0); // промоины: на склонах к востоку и западу считаем вдоль z, на прочих — вдоль x
+		if (mid > 0.0) { vec2 cs = p + (fold - 0.5) * 46.0, gx = vec2(0.0), gz = vec2(0.0); float hy = wp.y * 0.0075 + fold * 3.0; if (sx < 1.0) gx = gully(cs.x, hy, wp.y); if (sx > 0.0) gz = gully(cs.y, hy, wp.y); run = mix(gx.x, gz.x, sx); cut = vec2(gx.y * (1.0 - sx), gz.y * sx); }
 		float relief = mix(0.72 + 0.42 * bed + 0.16 * vein, 0.60 + 0.34 * big + 0.62 * run, mid), hue = fbm(p * 0.0041 + 2.0); vec3 rc = mix(vec3(0.24, 0.215, 0.185), tint, 0.35) * 2.0 * mix(a.rgb, c.rgb, far * 0.75) * mix(vec3(1.0), c.rgb * 2.0, 0.5 - 0.3 * far) * mix(vec3(1.0), e.rgb * 2.0, 0.75) * relief * mix(vec3(1.0), mix(vec3(0.90, 0.96, 1.06), vec3(1.10, 1.00, 0.86), smoothstep(0.35, 0.65, hue)), 0.6 * mid + 0.25);
 		rc = mix(rc, tint * vec3(0.62, 0.74, 0.46), mid * (1.0 - snow) * smoothstep(0.50, 0.72, Nw.y + (big - 0.5) * 0.30 + (run - 0.5) * 0.22) * 0.75); // уступы зарастают травой
-		vec2 bn = b.xy * 2.0 - 1.0; vec3 rn = normalize(Nw + vec3(bn.x * w.z + bn.x * w.y, bn.y * (w.x + w.z), bn.x * w.x - bn.y * w.y) * mix(1.0, 1.5, far) + vec3(along.x, 0.0, along.y) * (vnoise(vec2(cs * 0.052 + 0.35, wp.y * 0.0075 + fold * 3.0)) - vnoise(vec2(cs * 0.052 - 0.35, wp.y * 0.0075 + fold * 3.0))) * 0.9 * mid);
+		vec2 bn = b.xy * 2.0 - 1.0; vec3 rn = normalize(Nw + vec3(bn.x * w.z + bn.x * w.y, bn.y * (w.x + w.z), bn.x * w.x - bn.y * w.y) * mix(1.0, 1.5, far) + vec3(cut.x, 0.0, cut.y) * 0.9 * mid);
 		L.c = mix(L.c, rc, rk); nw = normalize(mix(nw, rn, rk)); L.r = mix(L.r, b.z, rk); L.ao = mix(L.ao, b.w, rk);
 	}
 	float edge = smoothstep(0.55, 0.05, wp.y); L.c *= mix(1.0, 0.5, edge); L.r = mix(L.r, 0.35, edge); // мокрая кромка

@@ -37,6 +37,7 @@ void World::setup(const String &d) { thin_layers(thin);
 	props.open(data + S("/props.bin"), &looks); folk.open(data, [this](const char *n) { return shader(n); }); if (folk.ready()) near_looks(); heaven.setup(this, &jobs, shader("sky"), env, low); heaven.clock.start("Аренбург"); heaven.frozen = true; glow.setup(this, [this](const char *n) { return shader(n); });
 }
 
+void World::shady(bool on) { if (on != grass_dark) { grass_dark = on; grass.look(shader(on ? "grass_shade" : "grass")); } }
 void World::materials(bool on) {
 	if (on == crisp) return; crisp = on; if (looks.dyed.is_valid() && !has_crisp()) return; // без второго архива набор один
 	const bool q = on && has_crisp(); const Variant sa = load_layers("res://tex/solid_a.pkt", q), sb = load_layers("res://tex/solid_b.pkt", q), ga = load_layers("res://tex/ground_a.pkt", q), gb = load_layers("res://tex/ground_b.pkt", q);

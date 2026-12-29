@@ -10,7 +10,7 @@ public:
 	int64_t tally() const { int64_t n = 0; for (auto &e : cells) if (e.second->node && e.second->shown > 0) n += e.second->shown * 12; return n; }
 	static constexpr int C = 12; // клетка, м
 	float reach = 110, near = 9, dens = 9.f;
-	void setup(Node3D *parent, Jobs *jobs, const Land *land, const Paint *paint, const Climate *clim, const Ref<ShaderMaterial> &mat);
+	void setup(Node3D *parent, Jobs *jobs, const Land *land, const Paint *paint, const Climate *clim, const Ref<ShaderMaterial> &mat); void look(const Ref<Shader> &s) { if (mat.is_valid()) mat->set_shader(s); }
 	void town(const Town &t, bool on);
 	void update(double ex, double ez, double ox, double oz);
 	bool ready() const { return pending == 0 && !want; }

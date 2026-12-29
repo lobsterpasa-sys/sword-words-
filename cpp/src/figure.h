@@ -29,6 +29,7 @@ public:
 	void hold(int side, const Vector3 &p, const Vector3 &up, const Vector3 &way, float k = 1, float out = .5f); static int quota; /* сколько новых тел ещё можно отдать видеокарте в этом кадре: подробное — 3, дальнее — 1 */ float lean = 0; /* наклон вперёд, рад */ bool flat = false; float roll = 0; // лежит на спине, головой к своему +Z
 	float mood = 0, anger = 0, fear = 0, sleepy = 0; // улыбка, гнев, испуг, сон
 	void speak(const String &text, float sec); bool speaking() const { return say_t < say_n; }
+	void indoor(bool v); bool in_room = false; /* в одной комнате с героем */
 	void update(float dt, const Vector3 &eye, bool shown);
 	Transform3D hand(int side) const; // кисть в сцене
 	Transform3D grip(int side) const; // хват: +Y к большому пальцу, +Z от запястья, начало — внутри кулака

@@ -51,6 +51,10 @@ g_expo={
 "type": "float",
 "value": 1.0
 }
+g_room={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 g_relief={
 "type": "float",
 "value": 0.0

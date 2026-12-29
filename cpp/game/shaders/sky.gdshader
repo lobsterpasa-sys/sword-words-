@@ -8,7 +8,7 @@ uniform sampler2D air : filter_linear, repeat_disable;
 uniform sampler3D vapor : filter_linear, repeat_enable;
 uniform vec3 sun = vec3(0.0, 1.0, 0.0); uniform vec3 moon = vec3(0.0, -1.0, 0.0); uniform vec3 sun_col = vec3(20.0); uniform vec3 up_col = vec3(0.2, 0.35, 0.7);
 uniform vec4 weather = vec4(0.3, 0.0, 0.0, 0.0); // облачность, хмурость, осадки, ночь
-uniform vec2 drift; uniform float moon_k = 0.0;
+uniform vec2 drift; uniform float moon_k = 0.0; uniform int steps = 26; // шагов по облаку
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 vec3 breath(vec3 d) { vec2 h = normalize(d.xz + vec2(1e-5, 0.0)), s = normalize(sun.xz + vec2(1e-5, 0.0)); float az = acos(clamp(dot(h, s), -1.0, 1.0)) / PI, el = asin(clamp(d.y, -1.0, 1.0)) / (PI * 0.5), v = 0.5 + 0.5 * sign(el) * sqrt(abs(el)); return texture(air, vec2(az, 1.0 - v)).rgb; }
 const float H0 = 1100.0, H1 = 2700.0, RP = 900000.0;
@@ -30,7 +30,12 @@ vec4 clouds(vec3 d, int N, float jit) {
 void sky() {
 	vec3 d = EYEDIR;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
-	if (AT_QUARTER_RES_PASS) { vec4 c = clouds(d, 26, fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))); COLOR = c.rgb; ALPHA = c.a; }
+#if CURRENT_RENDERER == RENDERER_MOBILE
+	// у телефона в маленьком кадре на прозрачность два бита: пишем яркость облака, его густоту и теплоту цвета
+	if (AT_QUARTER_RES_PASS) { vec4 c = clouds(d, steps, fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))); vec3 p = c.rgb * g_expo; float l = p.r + p.b; COLOR = 2.0 * vec3(sqrt(clamp(l * 0.25, 0.0, 1.0)), c.a, l > 1e-4 ? p.r / l : 0.5); ALPHA = 1.0; }
+#else
+	if (AT_QUARTER_RES_PASS) { vec4 c = clouds(d, steps, fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))); COLOR = c.rgb; ALPHA = c.a; }
+#endif
 	else
 #endif
 {
@@ -38,7 +43,9 @@ void sky() {
 		if (AT_CUBEMAP_PASS) k = clouds(d, 7, 0.5);
 		else {
 			
-#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+#if CURRENT_RENDERER == RENDERER_MOBILE
+			vec3 q = QUARTER_RES_COLOR.rgb * 0.5; float l = q.r * q.r * 4.0; k = vec4(l * q.b, l * (0.5 - 0.15 * max(q.b - 0.5, 0.0)), l * (1.0 - q.b), q.g); k.rgb /= g_expo;
+#elif CURRENT_RENDERER != RENDERER_COMPATIBILITY
 			k = QUARTER_RES_COLOR;
 #else
 			k = clouds(d, 4, 0.5);

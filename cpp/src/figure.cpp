@@ -30,8 +30,9 @@ void Figure::instance(int kind) {
 	if (!sk.is_valid()) { sk = rs->skeleton_create(); rs->skeleton_allocate_data(sk, kind ? f->few() : f->total()); }
 	rs->instance_set_base(inst, m); rs->instance_attach_skeleton(inst, sk); rs->instance_geometry_set_cast_shadows_setting(inst, shade ? RenderingServer::SHADOW_CASTING_SETTING_ON : RenderingServer::SHADOW_CASTING_SETTING_OFF); rs->instance_set_layer_mask(inst, layer);
 	if (!kind) { const auto c = [](uint32_t v) { return Vector3(((v >> 16) & 255) / 255.f, ((v >> 8) & 255) / 255.f, (v & 255) / 255.f); }; const Vector3 h = c(look.hairc) * (1 - look.grey * .6f) + Vector3(.5f, .5f, .5f) * look.grey * .6f; const int age = look.age < 32 ? 0 : look.age < 58 ? 1 : 2; rs->instance_geometry_set_shader_parameter(inst, "look0", Vector4(float(look.skin), float(age * 2 + (look.sex < .5f ? 1 : 0)), float(look.brow), look.stubble)); rs->instance_geometry_set_shader_parameter(inst, "look1", Vector4(h.x * .8f, h.y * .8f, h.z * .8f, look.freckle)); }
-	shown = kind;
+	rs->instance_geometry_set_shader_parameter(inst, "indoor", in_room ? 1.f : 0.f); shown = kind;
 }
+void Figure::indoor(bool v) { if (v == in_room) return; in_room = v; if (inst.is_valid() && shown >= 0) RSrv()->instance_geometry_set_shader_parameter(inst, "indoor", v ? 1.f : 0.f); }
 void Figure::park() { RenderingServer *rs = RSrv(); if (inst.is_valid()) rs->free_rid(inst); for (RID *r : { &mnear, &mfar, &sknear, &skfar }) if (r->is_valid()) { rs->free_rid(*r); *r = RID(); } inst = RID(); shown = -1; }
 void Figure::drop() { park(); alive.reset(); b.reset(); }
 

@@ -57,7 +57,7 @@ export class Law {
   alarm(o, sec, by, theft) { if (this.tres && this.tres.o === o && this.tres.hunt && !theft) return; if (theft && by) this.g.minds.event(by, 'theft', { victim: this.owner(o) }); this.g.deeds.chase(by); this.tres = { o, t: this.tres?.o === o ? this.tres.t : 0, hunt: sec, by, theft: theft || this.tres?.theft }; this.g.audio?.ui('alarm'); this.g.ui.toast('Вас заметили! Уходите, пока не пришла стража', 'bad'); }
 
   update(dt) {
-    const g = this.g; if ((this.lt -= dt) <= 0) { this.lt = 1.5; for (const k in this.loss) { const q = this.loss[k]; if (!q.told && q.at < this.T) { q.told = 1; g.minds?.robbed(k, q); } } } if (this.wait && (this.wait.t -= dt) <= 0) { const w = this.wait; this.wait = null; this.answer(w); }
+    const g = this.g; if ((this.lt -= dt) <= 0) { this.lt = 1.5; for (const k in this.loss) { const q = this.loss[k]; if (!q.told && q.at < this.T && g.minds?.robbed(k, q) !== false) q.told = 1; /* хозяева далеко — узнаем, когда вернёмся */ } } if (this.wait && (this.wait.t -= dt) <= 0) { const w = this.wait; this.wait = null; this.answer(w); }
     const o = g.city.rooms.cur, bad = o && !this.allowed(o) ? o : null; let T = this.tres;
     if (bad && (!T || T.o !== bad)) { // порог чужого дома
       T = this.tres = { o: bad, t: 0, hunt: 0 }; this.scan = 0.8; const late = bad.house && worksIn(bad.house); g.ui.toast(bad.id === 'royal' ? 'Это покои королевской семьи. Посторонним сюда нельзя' : late && g.wasFree === bad ? 'Здесь закрываются. Пора уходить' : 'Вы в чужом доме без спроса. Это преступление', 'bad'); }

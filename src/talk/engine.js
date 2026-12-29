@@ -2,7 +2,7 @@ import { RNG, hash01, hashStr } from '../core/rng.js';
 import { nameIn, plural, cap, low } from '../core/ru.js';
 import { parse, pat, stem } from './text.js';
 import { WEAK, read } from './intents.js';
-import { weight, fill } from './say.js';
+import { weight, fill, out } from './say.js';
 import { mood, traits } from './persona.js';
 import { Lore, LANDS } from './lore.js';
 import { DEED } from './mind.js';
@@ -52,7 +52,7 @@ export class Talk {
   ctx(p) {
     void this.lib; let c = this.C.get(p.i); if (!c) this.C.set(p.i, c = { p, n: 0, at: -1e9, q: null, who: null, topic: null, last: '', id: '', parts: null, said: [], asked: {}, log: [], rage: 0, rep: 0, prev: '', first: true, again: false, day: -1 }); c.M = this.g.minds.man(p); c.R = this.g.minds.of(p); c.vy = this.plain || (c.M.vy && c.R.r < 50); return c;
   }
-  state(c) { const g = this.g, p = c.p, h = g.clock.min / 60, M = c.M, R = c.R; return { rel: R.r, angry: R.r <= -25 || c.rage > 0, mood: mood(p, g.clock), night: h < 6 || h >= 21.5, female: p.female, first: c.first, again: c.again, kid: M.kid, old: M.old, rich: p.rich ?? 0.4, realm: g.realm.i, inside: !!p.room, st: M.st, jobs: [p.trade, like(p.trade), p.job] }; }
+  state(c) { const g = this.g, p = c.p, h = g.clock.min / 60, M = c.M, R = c.R; return { rel: R.r, angry: R.r <= -25 || c.rage > 0, mood: mood(p, g.clock), night: h < 6 || h >= 21.5, female: p.female, first: c.first, again: c.again, kid: M.kid, old: M.old, rich: p.rich ?? 0.4, realm: g.realm.i, inside: !!p.room, st: M.st, jobs: [p.trade, like(p.trade), p.job], ...(g.country ? { wild: g.country.k, guard: g.country.guard, inn: g.country.inn } : {}) }; }
 
   // ---------- выбор и сборка реплик ----------
   /** Как житель обращается к герою. */
@@ -61,7 +61,7 @@ export class Talk {
   }
   /** Подстановки, которые есть всегда. */
   base(c, k) {
-    const g = this.g, p = c.p, L = LANDS[g.realm.i], h = g.clock.min / 60, inn = this.lore.L.find((q) => q.key === 'tavern'); switch (k) {
+    const g = this.g, p = c.p, L = g.country ? { cg: g.country.names.cityG, cp: g.country.names.cityP, city: g.country.names.city } : LANDS[g.realm.i], h = g.clock.min / 60, inn = this.lore.L.find((q) => q.key === 'tavern'); switch (k) {
       case 'h': return this.hero(c); case 'hail': return h < 5 ? 'Доброй ночи' : h < 11.5 ? 'Доброе утро' : h < 17.5 ? 'Добрый день' : h < 22 ? 'Добрый вечер' : 'Доброй ночи'; case 'n': return p.name; case 'nA': return nameIn(p.name, p.female, 3); case 'nI': return nameIn(p.name, p.female, 4); case 'full': return this.full(p); case 'trade': return low(g.people.title(p)); case 'cityG': return L.cg; case 'cityP': return L.cp; case 'city': return L.city; case 'age': return p.age; case 'years': return plural(p.age, 'год', 'года', 'лет'); case 'next': return p.age + 1; case 'innAt': case 'innat': return inn?.at; case 'innto': return inn?.to; case 'hallat': return this.lore.L.find((q) => q.key === 'hall')?.at; case 'hallto': return this.lore.L.find((q) => q.key === 'hall')?.to; case 'hn': return c.R.k.n; default: return undefined;
     }
   }
@@ -73,7 +73,7 @@ export class Talk {
     const L = typeof id === 'string' ? this.lib.B.get(id) : id; if (!L) { this.miss?.('нет списка ' + id); return ''; }
     const s = { ...this.state(c), ...o }, got = {}, val = (k) => { if (k in got) return got[k]; let x = k === 'coinsN' ? v.coins : k in v ? v[k] : this.base(c, k); if (typeof x === 'function') x = x(); if (k === 'coins' && x) x = String(x).replace(/1 монета$/, '1 монету'); return got[k] = x === undefined || x === null || x === '' ? null : x; }; if (s.st === 'k') s.own = L.some((q) => q.st.includes('k'));
     const age = (q) => { const i = c.said.lastIndexOf(q.id), n = c.said.length - i; if (i >= 0) return n < 25 ? 0.004 : 0.05; return this.recent.includes(q.id) ? 0.3 : 1; }, fit = (q) => (o.noq && q.q ? 0 : 1) * (q.v.every((k) => val(k) !== null) ? 1 : 0); let W = L.map((q) => (fit(q) ? weight(q, s) * age(q) : 0)); const some = () => W.some((w) => w > 0);
-    if (!some()) W = L.map((q) => (fit(q) && !q.job && !q.st && !/[-+!NFMOPREVTSCIXY01]/.test(q.c) ? age(q) : 0)); if (!some() && o.noq) return this.pick(c, id, v, { ...o, noq: false }); if (!some()) W = L.map((q) => (q.v.every((k) => val(k) !== null) && !q.job && !!s.why === q.c.includes('Y') && !/[FMOPREVTSCIX]/.test(q.c) ? age(q) * 0.5 : 0)); if (!some()) { if (!o.quiet) this.miss?.('пусто ' + (typeof id === 'string' ? id : 'тема')); return ''; }
+    if (!some()) W = L.map((q) => (fit(q) && !q.job && !q.st && !/[-+!NFMOPREVTSCIXY01WUKJ]/.test(q.c) ? age(q) * out(q, s) : 0)); if (!some() && o.noq) return this.pick(c, id, v, { ...o, noq: false }); if (!some()) W = L.map((q) => (q.v.every((k) => val(k) !== null) && !q.job && !!s.why === q.c.includes('Y') && !/[FMOPREVTSCIXWUKJ]/.test(q.c) ? age(q) * 0.5 * out(q, s) : 0)); if (!some()) { if (!o.quiet) this.miss?.('пусто ' + (typeof id === 'string' ? id : 'тема')); return ''; }
     let x = this.r.next() * W.reduce((a, b) => a + b, 0), i = 0; for (; i < W.length - 1; i++) if ((x -= W[i]) <= 0) break; while (!W[i]) i--; const q = L[i]; c.said.push(q.id); if (c.said.length > 80) c.said.shift(); this.recent.push(q.id); if (this.recent.length > 50) this.recent.shift(); if (typeof id === 'string') c.id = id; return PLAIN.has(id) ? fill(q.t, c.p.female, got, false, this.she) : this.put(c, q.t, got);
   }
   chance(k) { return this.r.next() < k; }

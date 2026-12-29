@@ -4,6 +4,8 @@ import { Deeds } from './deeds.js';
 import { Window } from './window.js';
 import { Journal } from './journal.js';
 import { HOME, hoard } from './wilds.js';
+import { CRY, WATCH, country, plainCry, rustic, says } from './country.js';
+import { LANDS } from '../talk/lore.js';
 import { Minds, cleanMinds } from '../talk/mind.js';
 import { Talk } from '../talk/engine.js';
 import { Law, worksIn } from '../game/law.js';
@@ -49,10 +51,15 @@ class Hero {
 }
 /** Стража выводит за дверь: где это, знает тело. */
 class Court extends Law {
+  /** У каждого места свои дома, номера у них могут совпасть. */
+  key(o) { const g = this.g, h = o.house ? 'h' + o.house.i : o.id; return g.country ? `p${g.at}:${h}` : super.key(o); }
+  /** Комната снята именно здесь? */
+  bed(o) { const g = this.g; return o?.id === 'tavern' ? (g.rent && g.rent.i === g.key(g.at) && g.rent.till > this.T ? '' : 'rent') : super.bed(o); }
+  crime(o, t) { super.crime(o, this.g.country ? rustic(t) : t); }
   caught(o, theft) {
     const g = this.g, took = g.bag.strip(), loss = this.loss[this.key(o)], fine = theft || took || o.street ? Math.min(g.bag.coins, (o.street ? 12 : 5) + Math.ceil((loss?.v || 0) * 0.6)) : 0; if (fine) g.bag.pay(fine); delete this.loss[this.key(o)];
     const tail = (took ? '. Краденое отобрали' : '') + (fine ? `. Штраф: ${coins(fine)}` : ''); this.crime(o, o.street ? 'Задержан за угрозы' : theft ? 'Пойман на краже' : 'Пойман в чужом доме'); g.minds.event(null, 'caught', { victim: -1 }); this.grudge[this.key(o)] = this.T + D1 * 3; const B = this.count % 3 === 0 && g.city.interiors.find((i) => i.id === 'barracks');
-    g.win.close(true); g.ui.chat.close(); g.ui.fade(() => { const at = B || o; if (B || !o.street) g.out.push(['out', at.i]); if (B) { const k = g.clock; k.set(k.min > 5.8 * 60 ? k.day + 1 : k.day, 6 * 60 + 5); g.out.push(['jump']); } }, () => { g.ui.toast((B ? 'Ночь под замком. На рассвете сержант отпустил вас' : o.street ? 'Стража остановила вас. Случай записан в журнал' : 'Стража вывела вас на улицу. Случай записан в журнал') + tail, 'bad', tail ? 7 : 0); g.audio.ui('alarm'); g.save(); });
+    const W = g.country && !g.country.guard; g.win.close(true); g.ui.chat.close(); g.ui.fade(() => { const at = B || o; if (at.i >= 0 && (B || !o.street)) g.out.push(['out', at.i]); if (B) { const k = g.clock; k.set(k.min > 5.8 * 60 ? k.day + 1 : k.day, 6 * 60 + 5); g.out.push(['jump']); } }, () => { g.ui.toast((o.yard && !W ? 'Дозорные окружили вас и выставили вон. Случай записан' : W ? (o.house ? 'Вас схватили и вытолкали за порог. Здесь это запомнят' : 'Вас окружили и велели убираться. Здесь это запомнят') : B ? 'Ночь под замком. На рассвете сержант отпустил вас' : o.street ? 'Стража остановила вас. Случай записан в журнал' : 'Стража вывела вас на улицу. Случай записан в журнал') + tail, 'bad', tail ? 7 : 0); g.audio.ui('alarm'); g.save(); });
   }
 }
 
@@ -63,7 +70,7 @@ export class World {
     this.out = []; this.places_ = new Map(); this.at = -1; this.people = null; this.city = { interiors: [], gates: [], wells: [], plan: null, rooms: { cur: null, live: new Map(), at: () => null } }; this.realm = { i: 0 }; this.places = []; this.geo = { cur: 0, seedStr: 'Аренбург' }; this.state = 'play'; this.busy = false; this.set = { feed: 'near', hints: true }; this.last = 0; this.time = 0; this.fades = new Map(); this.fn = 0; this.wins = 0;
     this.clock = new Clock(this); this.player = new Hero(this); this.bag = new Bag(); this.needs = new Needs(this); this.interact = { cur: null }; this.hand = { stop() {} };
     this.audio = { ui: (n, k = 1) => this.out.push(['snd', n, r2(k)]), at: (n, x, y, z, k = 1, o = {}) => this.out.push(['snd3', n, r2(x), r2(y), r2(z), r2(k), o.f || 0]), speak() {} };
-    this.ui = { toast: (t, k = '', s = 0) => this.out.push(['toast', t, k, s || 0]), banner: (t, s = '', n = 4) => this.out.push(['banner', t, s, n]), voice: (d, t, p) => this.out.push(['voice', d.id, t, p ? (p.met ? p.name : this.people.title(p)) : 'Голос за дверью']), fade: (f, then) => this.fade(f, then), open: (n, a) => { if (n === 'bag') this.win.open(a); }, get screen() { return this.g.win.on || this.g.menu; }, g: this };
+    this.ui = { toast: (t, k = '', s = 0) => this.out.push(['toast', this.country ? rustic(t) : t, k, s || 0]), banner: (t, s = '', n = 4) => this.out.push(['banner', t, s, n]), voice: (d, t, p) => this.out.push(['voice', d.id, t, p ? (p.met ? p.name : this.people.title(p)) : 'Голос за дверью']), fade: (f, then) => this.fade(f, then), open: (n, a) => { if (n === 'bag') this.win.open(a); }, get screen() { return this.g.win.on || this.g.menu; }, g: this };
     this.doors = { open: (d, who, o = {}) => this.out.push(['door', d.id, 1, o.t || 0]), close: (d) => this.out.push(['door', d.id, 0, 0]) }; this.hints = { done: {}, did: (k) => { this.hints.done[k] = 1; } };
     this.law = new Court(this); this.deeds = new Deeds(this); this.win = new Window(this); this.ui.chat = new Chat(this); this.journal = new Journal(this); this.fresh();
   }
@@ -72,6 +79,8 @@ export class World {
   get waypoint() { return this.way; }
   set waypoint(w) { this.way = w ? { x: w.x, z: w.z, name: w.name, at: this.at } : null; this.out.push(w ? ['mark', r2(w.x), r2(w.z), w.name] : ['mark']); }
   get trade() { return this.now?.trade; } get tasks() { return this.now?.tasks; } get minds() { return this.now?.minds; } get talk() { return this.now?.talk; } get boxes() { return this.now?.boxes; } get drops() { return this.now?.drops; }
+  /** Чем здешнее место отличается от столицы; в столице — ничего. */
+  get country() { return this.now?.country || null; }
   save() { this.dirtySince = 0; this.out.push(['save']); }
 
   // ---------- место: столица, позже — деревня ----------
@@ -83,9 +92,9 @@ export class World {
     const S = w.plan.streets.map((s) => { const p = []; for (let i = 0; i < s.p.length; i += 2) p.push([s.p[i], s.p[i + 1]]); return { ...s, p }; }), W = w.plan.wall, marks = {}; for (const k in w.plan.marks) marks[k] = { rect: new Rect(...w.plan.marks[k]) };
     const line = (P, x, z) => { let b = 1e9; for (let i = 0; i + 1 < P.length; i++) { const [ax, az] = P[i], ex = P[i + 1][0] - ax, ez = P[i + 1][1] - az, t = clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1), 0, 1); b = Math.min(b, Math.hypot(x - ax - ex * t, z - az - ez * t)); } return b; };
     const plan = { marks, streets: S, streetAt(x, z, pad = 0) { let b = null, bd = 1e9; for (const s of S) { const d = line(s.p, x, z) - s.w; if (d < bd) { bd = d; b = s; } } return bd <= pad ? b : null; }, wallDist(x, z) { const i = Math.round((x - W.x0) / W.step), j = Math.round((z - W.z0) / W.step); return i < 0 || j < 0 || i >= W.n || j >= W.n ? -99 : W.d[j * W.n + i]; } };
-    const live = { get: (o) => (o ? { boxes: (o.b || []).map((k) => (Array.isArray(k) ? { kind: k[0], title: k[1] } : { kind: k })) } : null), has: (o) => !!o }, city = { plan, gates: w.gates, wells: w.wells || [], coach: w.coach, vendors: w.vendors, interiors: ins, realm: w.names, fence: undefined, group: null, stage: w.stage, rooms: { cur: null, live, byN, at: (x, y, z) => ins.find((o) => y > o.y0 - 0.3 && y < o.y1 + 0.3 && o.rect.dist(x, z) <= 0) || null } };
-    const P = { list: F.list, rooms: F.rooms, S: F.S, folk: F, shown: [], cam: { x: 0, z: 0 }, budget: 0, says: F.says, title: (p) => F.title(p), fullTitle: (p) => F.fullTitle(p), asleep: (p, T, k) => F.asleep(p, T, k), locate: () => true, say: (p, t, s = 3.2) => g.say(p, t, s), whoHome: (h) => g.whoHome(h), nav: { doorNode: new Map(), X: [], Y: [], Z: [] } };
-    const places = (w.places || []).map((q) => ({ ...q, rect: q.r2 ? new Rect(...q.r2) : undefined })), rec = { id: w.id, w, F, people: P, city, places, realm: { ...w.names, i: w.realm, rumor: w.rumor || {}, show: w.show, tip: w.tip, about: w.about, titles: w.titles }, cur: w.realm };
+    const live = { get: (o) => (o ? { boxes: (o.b || []).map((k) => (Array.isArray(k) ? { kind: k[0], title: k[1] } : { kind: k })) } : null), has: (o) => !!o }, city = { plan, gates: w.gates, wells: w.wells || [], coach: w.coach, vendors: w.vendors, yard: F.yard ? Object.assign(F.yard, { rect: new Rect(...F.yard.r) }) : null, interiors: ins, realm: w.names, fence: undefined, group: null, stage: w.stage, rooms: { cur: null, live, byN, at: (x, y, z) => ins.find((o) => y > o.y0 - 0.3 && y < o.y1 + 0.3 && o.rect.dist(x, z) <= 0) || null } };
+    const P = { list: F.list, rooms: F.rooms, S: F.S, folk: F, shown: [], cam: { x: 0, z: 0 }, budget: 0, says: F.says || says(w.kind === 'hermit' ? 'h' : ['village', 'hamlet', 'farm', 'inn', 'post'].includes(w.kind) ? 'u' : 'k'), title: (p) => F.title(p), fullTitle: (p) => F.fullTitle(p), asleep: (p, T, k) => F.asleep(p, T, k), locate: () => true, say: (p, t, s = 3.2) => g.say(p, t, s), whoHome: (h) => g.whoHome(h), nav: { doorNode: new Map(), X: [], Y: [], Z: [] } };
+    const places = (w.places || []).map((q) => ({ ...q, rect: q.r2 ? new Rect(...q.r2) : undefined })), rec = { id: w.id, w, F, people: P, city, places, country: w.wild ? country(w, F) : null, realm: { ...(w.wild ? { land: LANDS[w.realm].n, landOf: LANDS[w.realm].g } : {}), ...w.names, i: w.realm, rumor: w.rumor || {}, show: w.show, tip: w.tip, about: w.about, titles: w.titles }, cur: w.realm };
     rec.minds = new Minds(this); rec.tasks = new Tasks(this); rec.trade = new Trade(this); rec.boxes = { saved: {} }; rec.drops = { list: [] }; rec.talk = null; this.places_.set(w.id, rec); return rec;
   }
   gone(id) { if (this.at === id) this.leave(); this.places_.delete(id); }
@@ -106,13 +115,13 @@ export class World {
     const S = this.people, C = this.city; if (!S) return; C.rooms.cur = now[15] >= 0 ? C.rooms.byN[now[15]] || null : null; const F = this.now.F, L = S.list, V = S.shown; V.length = 0; S.cam.x = P.x; S.cam.z = P.z;
     for (let i = 0, o = HEAD; i < L.length && o + STEP <= now.length; i++, o += STEP) {
       const p = L[i], f = now[o + 4], G = now[o + 6], k = Math.floor(G / 10000), j = G % 10000; p.x = p.tx = now[o]; p.y = p.ty = now[o + 1]; p.z = p.tz = now[o + 2]; p.yaw = now[o + 3]; p.vis = !!(f & 1); p.see = !!(f & 2); p.mode = f & 4 ? 1 : 0; p.act = ACTS[now[o + 5]] || 'stand'; if (p.ask) p.ask.go = !!(f & 64); if (i === now[27]) this.interact.cur = p; const r = now[o + 7]; p.room = r >= 0 ? C.rooms.byN[r] || null : null; p.d = p.vis || p.room || f & 128 ? Math.hypot(p.x - P.x, p.z - P.z) : 1e9; if (f & 128 && !p.vis) p.d = Math.max(p.d, 91);
-      const pl = G < 0 ? p.home : k === 0 ? F.slots[j] : k === 1 ? (j === p.home.i ? p.home : F.inn[j]) : k === 4 ? { k: 'haul', x: p.x, z: p.z, book: [] } : F.routes[j]; p.stop = { pl: pl || p.home }; if (p.vis) V.push(p);
+      const pl = G < 0 ? p.home : k === 0 ? F.slots[j] : k === 1 ? (p.home.k === 'in' && j === p.home.i ? p.home : F.inn[j]) : k === 4 ? { k: 'haul', x: p.x, z: p.z, book: [] } : F.routes[j]; p.stop = { pl: pl || p.home }; if (p.vis) V.push(p);
     }
     V.sort((a, b) => a.d - b.d);
   }
   /** Кто сейчас в этом доме. */
   whoHome(h) { const o = this.people.rooms[h.id || 'h' + h.i], T = this.clock.abs; return o ? this.people.list.filter((p) => p.mode === 0 && p.stop?.pl.k === 'in' && p.stop.pl.i === o.i).map((p) => ({ p, awake: !this.people.asleep(p, T) })) : []; }
-  say(p, t, sec) { p.line = t; this.out.push(['say', p.i, t, r2(sec)]); this.ui.chat.hear(p, t); }
+  say(p, t, sec) { if (this.country && !this.country.guard) t = plainCry(t, p.key); p.line = t; this.out.push(['say', p.i, t, r2(sec)]); this.ui.chat.hear(p, t); }
   /** Дом, в который ведёт дверь. */
   door(q) { const C = this.city, h = this.now?.F.houses.find((x) => (x.id || 'h' + x.i) === q.own); return { id: q.id, house: h || null, cx: q.x, y: q.y, cz: q.z, open: !!q.open, room: h ? C.interiors.find((o) => o.house === h) : C.interiors.find((o) => o.id === q.own) }; }
 
@@ -136,12 +145,12 @@ export class World {
   }
   /** Знакомые и новые места вокруг. */
   scan(dt) {
-    if ((this.scanT = (this.scanT || 0) - dt) > 0) return; this.scanT = 0.35; const p = this.player, cur = this.city.rooms.cur; let area = null; for (const q of this.places) { let on; if (q.room) on = cur?.id === q.room; else if (q.wall) on = p.body.ground && p.up > 3.6 && Math.abs(this.city.plan.wallDist(p.x, p.z)) < 5 && !cur; else { const D = Math.hypot(p.x - q.x, p.z - q.z); on = q.rect && q.key !== 'castle' ? q.rect.dist(p.x, p.z) < 2.5 : D < q.r; if (!on && q.zone === 'land' && !this.found[q.id] && D < q.r + 130) this.found[q.id] = 1; } if (!on) continue; if (!area || (q.r || 1) < (area.r || 1)) area = q; if ((this.found[q.id] || 0) < 2) { this.found[q.id] = 2; this.audio.ui('find'); this.ui.banner(q.name, 'Новое место', 4.2); this.dirtySince += 5; this.lastArea = q.id; } }
+    if ((this.scanT = (this.scanT || 0) - dt) > 0) return; this.scanT = 0.35; const p = this.player, cur = this.city.rooms.cur; let area = null; for (const q of this.places) { if (q.quiet || q.far) continue; /* деревни и руины открывает само тело */ let on; if (q.room) on = cur?.id === q.room; else if (q.wall) on = p.body.ground && p.up > 3.6 && Math.abs(this.city.plan.wallDist(p.x, p.z)) < 5 && !cur; else { const D = Math.hypot(p.x - q.x, p.z - q.z); on = q.rect && q.key !== 'castle' ? q.rect.dist(p.x, p.z) < 2.5 : D < q.r; if (!on && q.zone === 'land' && !this.found[q.id] && D < q.r + 130) this.found[q.id] = 1; } if (!on) continue; if (!area || (q.r || 1) < (area.r || 1)) area = q; if ((this.found[q.id] || 0) < 2) { this.found[q.id] = 2; this.audio.ui('find'); this.ui.banner(q.name, 'Новое место', 4.2); this.dirtySince += 5; this.lastArea = q.id; } }
     const id = area?.id || null; if (this.lastArea === undefined) this.lastArea = id; if (id !== this.lastArea) { if (id && this.seenArea !== id) { this.seenArea = id; this.ui.banner(area.name, '', 2.4); } this.lastArea = id; }
   }
   /** Прохожие сами здороваются. */
   chatter(dt) {
-    this.sayT = (this.sayT ?? 6) - dt; if (this.sayT > 0) return; const P = this.player, c = this.clock, S = this.people.says; for (const p of this.people.shown) { if (p.d > 3.2) break; if (p.act === 'sleep' || p.said > 1 || p.talkT > 0 || p.hail === c.day || !p.see) continue; if (Math.abs(angDiff(Math.atan2(P.x - p.x, P.z - p.z), p.yaw)) > 0.9) continue; p.hail = c.day; this.sayT = 14 + Math.random() * 16; if (hash01(p.key, c.day) > 0.45) continue; const L = p.child && p.age < 14 ? S.CHILD : S.HELLO[this.now.F.phase(c.min)]; this.say(p, L[Math.floor(hash01(p.key, c.day, 3) * L.length)], 3); break; }
+    this.sayT = (this.sayT ?? 6) - dt; if (this.sayT > 0) return; const P = this.player, c = this.clock, S = this.people.says; for (const p of this.people.shown) { if (p.d > 3.2) break; if (p.act === 'sleep' || p.said > 1 || p.talkT > 0 || p.hail === c.day || !p.see) continue; if (Math.abs(angDiff(Math.atan2(P.x - p.x, P.z - p.z), p.yaw)) > 0.9) continue; p.hail = c.day; this.sayT = 14 + Math.random() * 16; if (hash01(p.key, c.day) > 0.45) continue; const L = p.child && p.age < 14 ? S.CHILD : S.HELLO[this.now.F.phase(c.min)]; this.say(p, this.talk.put({ p, vy: this.talk.plain, id: '' }, L[Math.floor(hash01(p.key, c.day, 3) * L.length)]), 3); break; }
   }
   /** Спектакль: актёры говорят по очереди, зал смеётся и хлопает. */
   show(dt) {
@@ -213,21 +222,21 @@ export class World {
   boxId(o, n) { return this.law.key(o) + ':' + n; }
   mineBox(o, n) { return (o.house?.id === 'tavern' || o.id === 'tavern') && (o.b || []).findIndex((k) => (Array.isArray(k) ? k[0] : k) === 'chest') === n; }
   boxList(o, n, kind, up) {
-    const id = this.boxId(o, n), S = this.boxes.saved, day = this.clock.day, s = S[id], N = CELLS[kind] || 8, own = this.mineBox(o, n); if (s && (own || day - s.d < WEEK)) return s.s; if (s) delete S[id]; if (own) return Array(N).fill(null); const h = o.house, week = Math.floor((day + hashStr(id) % WEEK) / WEEK), all = this.people?.list || [];
+    const id = this.boxId(o, n), S = this.boxes.saved, day = this.clock.day, s = S[id], N = CELLS[kind] || 8, own = this.mineBox(o, n); if (s && (own || day - s.d < WEEK)) return s.s; if (s) delete S[id]; if (own) return Array(N).fill(null); if (o.yard) { const w = this.now.w, lead = kind === 'chest' && !!this.leads[w.id], L = hoard(kind, { id: w.id, kind: w.kind, name: w.names.short, land: w.realm, near: [] }, new RNG(`${this.geo.seedStr}|двор|${id}|${Math.floor((day + hashStr(id) % WEEK) / WEEK)}`), lead); if (lead) { delete this.leads[w.id]; S[id] = { d: day, s: L }; } return L; } const h = o.house, week = Math.floor((day + hashStr(id) % WEEK) / WEEK), all = this.people?.list || [];
     return loot(kind, { trade: h?.trade || '', rich: h?.rich ?? 0.5, up: h ? up : false, folk: h ? all.filter((p) => p.house === h) : [], land: this.realm.i, id: h?.id || o.id, all }, new RNG(`${this.geo.seedStr}|${id}|${week}`));
   }
   boxData(n) { const o = {}, S = n.boxes.saved; for (const id in S) if (this.clock.day - S[id].d < WEEK || S[id].s.some((q) => q)) o[id] = S[id]; return o; }
   /** Герой открыл крышку. a: { room, n, k, y } */
   box(a) {
-    if (a.w) return this.boxWild(a); const o = a.room >= 0 ? this.city.rooms.byN[a.room] : null; if (!o || this.win.on || this.busy) return null; const L = this.boxList(o, a.n, a.k, a.y - (o.y0 + 0.4) > 2.4), own = this.mineBox(o, a.n), w = own ? null : this.law.witness(8, o), WATCH = ['Э-э, это моё! Отойди от чужого добра.', 'Что тебе там понадобилось?', 'Я всё вижу. Закрой, пожалуйста.', 'Чужое не трогай, хорошо?', 'Потерял что-нибудь? Тогда не ищи у нас.']; this.hints.did('box'); this.chest = { o, a, L, own, by: w };
+    if (a.w) return this.boxWild(a); const o = a.room >= 0 ? this.city.rooms.byN[a.room] : this.city.yard; if (!o || this.win.on || this.busy) return null; const L = this.boxList(o, a.n, a.k, a.y - (o.y0 + 0.4) > 2.4), own = this.mineBox(o, a.n), w = own ? null : this.law.witness(8, o.yard ? null : o); this.hints.did('box'); this.chest = { o, a, L, own, by: w };
     if (w) { this.say(w, WATCH[(w.key + (this.peeks = (this.peeks | 0) + 1)) % WATCH.length], 3.5); w.talkT = Math.max(w.talkT || 0, 4); this.minds.event(w, 'peek', { o }); } return L.filter(Boolean).map((s) => [s.id, s.c || 0]);
   }
   /** Крышка откинута — показать вещи. */
   boxShow() {
-    const C = this.chest; if (!C) return; if (C.wild) { this.showWild(C); return; } const { o, a, L, own, by } = C, key = this.law.key(o), NAME = { chest: 'Чужой сундук', wardrobe: 'Чужой шкаф', cupboard: 'Чужой буфет', crate: 'Чужой ящик', barrel: 'Чужая бочка', sack: 'Чужой мешок' }, CRY = ['Вор! Держите вора!', 'Ах ты… Стража! Меня грабят!', 'Положи на место! Стража!', 'Люди добрые, посреди дня обирают!'], alien = (s) => !own && !s.m; let hot = false; const T = (o.b || [])[a.n], title = Array.isArray(T) ? T[1] : own ? 'Сундук для постояльцев' : NAME[a.k] || 'Сундук';
-    this.win.open({ box: { title, name: 'Внутри', who: o.house?.title || o.title || '', L, hint: L.some(Boolean) ? 'Нажмите на вещь или тяните её' : 'Здесь пусто', note: own ? 'Комната для гостей. Хозяин присмотрит за вашими вещами.' : by ? `${by.met ? by.name : this.people.title(by)} видит вас. Возьмёте чужое — позовёт стражу.` : 'Никто не видит. Но пропажу хозяева заметят.', bad: !!by, verb: (s) => (alien(s) ? 'Украсть' : 'Взять'),
+    const C = this.chest; if (!C) return; if (C.wild) { this.showWild(C); return; } const { o, a, L, own, by } = C, key = this.law.key(o), NAME = { chest: 'Чужой сундук', wardrobe: 'Чужой шкаф', cupboard: 'Чужой буфет', crate: 'Чужой ящик', barrel: 'Чужая бочка', sack: 'Чужой мешок' }, guard = !this.country || this.country.guard, CRY_ = guard ? ['Вор! Держите вора!', 'Ах ты… Стража! Меня грабят!', 'Положи на место! Стража!', 'Люди добрые, посреди дня обирают!'] : CRY, alien = (s) => !own && !s.m; let hot = false; const T = (o.b || [])[a.n], title = Array.isArray(T) ? T[1] : own ? 'Сундук для постояльцев' : NAME[a.k] || 'Сундук';
+    this.win.open({ box: { title, name: 'Внутри', who: o.house?.title || o.title || '', L, hint: L.some(Boolean) ? 'Нажмите на вещь или тяните её' : 'Здесь пусто', note: own ? 'Комната для гостей. Хозяин присмотрит за вашими вещами.' : by ? `${by.met ? by.name : this.people.title(by)} видит вас. Возьмёте чужое — ${guard ? 'позовёт стражу' : 'поднимет крик'}.` : 'Никто не видит. Но пропажу хозяева заметят.', bad: !!by, verb: (s) => (alien(s) ? 'Украсть' : 'Взять'),
       take: (s) => { const q = { ...s }; if (q.m) delete q.m; else if (!own && q.id !== 'coins') q.w = key; return q; }, enter: (s) => { const q = { ...s }; if (own) return q; if (q.w === key) delete q.w; else q.m = 1; return q; }, took: (s, n) => { if (!alien(s)) return; this.law.theft(o, s, n, by); if (by) hot = true; }, gave: (s, n) => { if (!own && s.w === key) this.law.returned(o, s, n); }, stop: () => hot, changed: () => { this.boxes.saved[this.boxId(o, a.n)] = { d: this.clock.day, s: L }; },
-      onClose: () => { this.chest = null; this.out.push(['lid', 0]); if (hot) { this.say(by, CRY[(by.key + L.length) % CRY.length], 4); by.talkT = 5; this.law.alarm(o, 22, by, true); } this.dirtySince += 5; } } });
+      onClose: () => { this.chest = null; this.out.push(['lid', 0]); if (hot) { this.say(by, CRY_[(by.key + L.length) % CRY_.length], 4); by.talkT = 5; this.law.alarm(o, 22, by, true); } this.dirtySince += 5; } } });
   }
 
   /** Сундук вдали от столиц. Записка в нём может вести к соседнему месту: там тогда лежит кое-что получше. */

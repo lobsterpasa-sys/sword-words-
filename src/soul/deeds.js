@@ -28,7 +28,7 @@ export class Deeds {
       case 'stay': if (p.ask && ['follow', 'lead'].includes(p.ask.k)) this.set(p, 'stay', { until: p.ask.until || g.clock.abs + 240, paid: p.ask.paid || 0 }); else this.set(p, 'stay', { until: g.clock.abs + 25, brief: 1 }); break;
       case 'go': if (p.ask) this.free(p); else p.talkT = 0; break;
       case 'permit': g.law.permit(a.o, a.min); if (a.bed) g.law.beds[g.law.key(a.o)] = g.clock.abs + a.min; N.push(a.bed ? 'Вас пустили переночевать' : 'Вас ждут в гости'); break;
-      case 'rent': { const day = g.clock.min < 720 ? g.clock.day : g.clock.day + 1; g.rent = { i: g.realm.i, till: day * 1440 + 720 }; N.push('Комната ваша до полудня: ложитесь на любую свободную кровать'); break; }
+      case 'rent': { const day = g.clock.min < 720 ? g.clock.day : g.clock.day + 1; g.rent = { i: g.key(g.at), till: day * 1440 + 720 }; N.push('Комната ваша до полудня: ложитесь на любую свободную кровать'); break; }
       case 'gate': { const P = g.player, G = g.city.gates.map((q, i) => ({ i, d: Math.hypot(q.x - P.x, q.z - P.z) })).sort((u, v) => u.d - v.d)[0]; if (G) g.out.push(['gate', G.i, 22]); break; }
       case 'alarm': this.alarm(p); break; default: } return N;
   }

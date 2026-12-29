@@ -47,7 +47,7 @@ export class Minds {
     const e = { id: ++this.n, t: Math.round(T), k, v: victim, w: seen }, V = g.people.list[victim]; if (o.what) e.x = o.what; if (V) { const q = this.of(V); q.e.push(e.id); q.r = clamp(q.r + (o.me ?? D.me), -100, 100); if (D.fear) q.f = clamp(q.f + D.fear, 0, 100); } this.ev.push(e); if (this.ev.length > EVENTS) this.ev.shift(); return e;
   }
   /** Хозяева хватились пропажи. Видели вора — винят героя, нет — жалуются всем подряд. */
-  robbed(key, q) { const g = this.g, o = g.city.interiors.find((i) => g.law.key(i) === key); if (!o) return; const folk = (g.people.rooms[o.id] || g.people.rooms['h' + o.house?.i])?.folk || [], v = folk.find((p) => p.first) || folk[0]; if (!v) return; const e = this.event(null, q.by ? 'theft' : 'robbed', { victim: v.i, what: q.what, secret: true }); if (e) for (const p of folk) if (!e.w.includes(p.i)) e.w.push(p.i); }
+  robbed(key, q) { const g = this.g, o = g.city.interiors.find((i) => g.law.key(i) === key) || (g.city.yard && g.law.key(g.city.yard) === key ? g.city.yard : null); if (!o) return false; const folk = (g.people.rooms[o.id] || g.people.rooms['h' + o.house?.i])?.folk || [], v = folk.find((p) => p.first) || folk[0]; if (!v) return; const e = this.event(null, q.by ? 'theft' : 'robbed', { victim: v.i, what: q.what, secret: true }); if (e) for (const p of folk) if (!e.w.includes(p.i)) e.w.push(p.i); }
   /** Семья или сам человек пострадали от неизвестного вора. */
   loss(p) { return this.ev.filter((e) => e.k === 'robbed' && this.T - e.t < DAY * 6 && this.g.people.list[e.v]?.home === p.home).pop() || null; }
   /** За что этот человек (или его дом) в обиде на героя. */

@@ -88,7 +88,7 @@ void Towns::read_town(int id, TownData &d, std::vector<Surf> *bake) const {
 			else if (key == "lights") { if (num(q, "win") > 0) { Lamp l; l.p = vec(q) + Vector3(num(q, "nx"), 0, num(q, "nz")) * 0.5f; l.k = num(q, "k", 1); l.r = num(q, "rnd"); d.windows.push_back(l); } else d.lamps.push_back(read_lamp(q, false)); }
 			else if (key == "spinners") { Spin s; s.p = vec(q); s.yaw = num(q, "yaw"); s.axis = word(q, "axis") == String("z") ? 1 : 0; s.wind = num(q, "wind"); s.speed = num(q, "speed"); s.arm = num(q, "arm"); d.spins.push_back(s); }
 			else if (key == "gates") { Gate g; g.id = word(q, "id"); g.p = Vector3(num(q, "x"), num(q, "y"), num(q, "z")); g.r = num(q, "r"); g.w = num(q, "w", 2.6f); g.h = num(q, "h", 4.9f); d.gates.push_back(g); }
-			else { Room r; r.id = i; r.key = word(q, "id"); r.title = word(q, "t"); r.rect = rect(arr(q, "r")); r.y0 = num(q, "y0"); r.y1 = num(q, "y1"); r.day = num(q, "day", 1); r.lum = num(q, "lum", 1); r.far = num(q, "far"); d.rooms.push_back(r); }
+			else { Room r; r.id = i; r.key = word(q, "id"); r.title = word(q, "t"); r.rect = rect(arr(q, "r")); r.y0 = num(q, "y0"); r.y1 = num(q, "y1"); r.day = num(q, "day", 1); r.lum = num(q, "lum", 1); r.far = num(q, "far"); if (q.has("zone")) { const Dictionary e = q["zone"]; r.zn = int(num(e, "n")); r.zm = int(num(e, "m")); const String b = word(e, "b"); r.zone.assign(size_t(r.zn) * r.zm, 0); for (size_t k = 0; k < r.zone.size() && int64_t(k / 4) < b.length(); k++) { const char32_t c = b[int64_t(k / 4)]; r.zone[k] = ((c <= U'9' ? c - U'0' : c - U'a' + 10) >> (3 - k % 4)) & 1; } } d.rooms.push_back(r); }
 		}
 	}
 	{ const Array a = arr(m, "lamps"); for (int i = 0; i < a.size(); i++) { const Array q = a[i]; const float yaw = q[3], k = float(q[4]) > 0 ? 0.f : 0.46f; Lamp l; l.p = Vector3(float(q[0]) + std::sin(yaw) * k, float(q[1]) + 2.35f, float(q[2]) + std::cos(yaw) * k); l.r = 11; l.k = 0.9f; l.c = Color(1.9f, 1.05f, 0.45f); l.when = 1; l.fire = true; d.lamps.push_back(l); } }
@@ -144,7 +144,7 @@ void Towns::open_room(Town &t, int i) {
 }
 void Towns::close_room(Town &t, int i) { Room &r = t.d->rooms[i]; if (r.state != 2) return; if (on_room) on_room(t, r, false); if (inside == &r) inside = nullptr; moving.erase(std::remove_if(moving.begin(), moving.end(), [&](const auto &m) { return m.first == &t && m.second.first == i; }), moving.end()); for (int k : r.solids) t.col.remove(k); r.solids.clear(); r.node->queue_free(); r.node = nullptr; r.lamps.clear(); r.flames.clear(); r.acts.clear(); r.doors.clear(); r.state = 0; }
 void Towns::rooms(Town &t, float x, float y, float z) {
-	auto &R = t.d->rooms; Room *in = nullptr; for (size_t i = 0; i < R.size(); i++) { Room &r = R[i]; const float d = r.rect.dist(x, z) - r.far; if (r.state == 0 && d < 17) open_room(t, int(i)); else if (r.state == 2 && d > 42) close_room(t, int(i)); if (r.state == 2 && y > r.y0 - 0.3f && y < r.y1 && r.rect.contains(x, z, -0.12f)) { if (!in || r.rect.hx * r.rect.hz < in->rect.hx * in->rect.hz) in = &r; } } inside = in;
+	auto &R = t.d->rooms; Room *in = nullptr; for (size_t i = 0; i < R.size(); i++) { Room &r = R[i]; const float d = r.rect.dist(x, z) - r.far; if (r.state == 0 && d < 17) open_room(t, int(i)); else if (r.state == 2 && d > 42) close_room(t, int(i)); if (r.state == 2 && y > r.y0 - 0.3f && y < r.y1 && r.rect.contains(x, z, -0.12f) && r.has(x, z)) { if (!in || r.rect.hx * r.rect.hz < in->rect.hx * in->rect.hz) in = &r; } } inside = in;
 }
 
 void Towns::update(double ex, double ey, double ez, double nox, double noz, float dt) {

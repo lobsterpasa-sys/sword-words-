@@ -291,6 +291,16 @@ def g_misc():
     pl = lambda m, v=1.: v * (lambda t: (np.sin(2 * np.pi * 440 * 2 ** ((m - 69) / 12) * t) + .4 * np.sin(2 * np.pi * 880 * 2 ** ((m - 69) / 12) * t) + .15 * np.sin(2 * np.pi * 1320 * 2 ** ((m - 69) / 12) * t)) * np.exp(-t / .55) * np.minimum(1, t / .003))(np.arange(int(2 * SR)) / SR)
     save('find', air(add(*[(j * .11, pl(m, .8)) for j, m in enumerate((67, 71, 74, 79))]), 1.6, .5), .45); save('good', air(add((0, pl(69)), (.10, pl(76))), 1.2, .4), .38); save('bad', air(add((0, pl(62)), (.13, pl(61)), (.26, pl(56))), 1.2, .3), .4)
     for i in range(3): save(f'item{i}', add((0, .8 * burst(.12, 500, 2600, .006, .03)), (.02, .3 * modes(.1, [u(420, 520)], [.02], [1]))), .3)
+def g_voice():
+    """Голос без слов: гармоники, которым рот меняет силу. Отклик грота и бормотание старого дерева."""
+    def vowel(dur, f0, F, B=(80, 110, 170), tilt=1.15, wob=5.2, shake=.012, top=5200):
+        n = int(dur * SR); q = np.linspace(0, 1, n); t = np.arange(n) / SR; k = lambda L: np.interp(q, np.linspace(0, 1, len(L)), L); f = k(f0) * (1 + shake * np.sin(2 * np.pi * wob * t) + .006 * drift(n, .12, -1, 1)); ph = 2 * np.pi * np.cumsum(f) / SR; FF = [k(L) for L in F]; o = np.zeros(n)
+        for h in range(1, int(top / min(f0)) + 1): fh = f * h; o += np.sin(h * ph + h * h * .7) / h ** tilt * sum(v / (1 + ((fh - G) / b) ** 2) for G, b, v in zip(FF, B, (1, .7, .3))) * (fh < top)
+        return o / (np.abs(o).max() + 1e-9) * np.minimum(1, np.minimum(q * dur / .07, (1 - q) * dur / .22))
+    y = vowel(1.0, [185, 235, 250, 205], [[700, 720, 420, 320], [1150, 1100, 860, 760], [2500, 2450, 2300, 2250]])
+    save('echo', air(add(*[(d, g * band(y, 160, lo, 1)) for d, g, lo in ((.12, .9, 2600), (.78, .55, 1700), (1.45, .33, 1150), (2.15, .19, 800), (2.9, .10, 600))]), 2.6, .7, 150, 2400), .6)
+    y = vowel(2.9, [46, 58, 52, 64, 50, 42], [[300, 430, 330, 480, 360, 260], [680, 900, 700, 960, 760, 600], [2100, 2200, 2100, 2250, 2150, 2050]], (70, 100, 160), 1.0, 3.1, .02, 2400); n = len(y); y *= .55 + .45 * drift(n, .34)
+    save('treevoice', air(add((0, .9 * y), (.15, .28 * creak(2.3, 34, 62, 1., .4)), (0, .18 * band(color(n, 1.6), 40, 220) / 1.)), 1.6, .35, 60, 1800), .75)
 G = {k[2:]: v for k, v in list(globals().items()) if k.startswith('g_')}
 for k in (WANT or G): R = np.random.default_rng(sum(map(ord, k)) + 7); G[k]()
 print('звуки готовы:', ' '.join(WANT or G), len(os.listdir(OUT)))

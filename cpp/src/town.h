@@ -57,7 +57,7 @@ struct Stroke { uint8_t kind = 0, ch = 1; float w = 2, soft = 1, v = 1; RectR r;
 
 struct Part { Ref<ArrayMesh> mesh; int kind = 0, a = 0, b = 0; };
 /** Комната или дом изнутри. */
-struct Room { int id = 0; String key, title; RectR rect; float y0 = 0, y1 = 0, day = 1, lum = 1, far = 0; int state = 0; bool shown = false; Node3D *node = nullptr; std::vector<int> solids; std::vector<Lamp> lamps; std::vector<Fire> flames; std::vector<Act> acts; std::vector<Door> doors; };
+struct Room { int id = 0; String key, title; RectR rect; float y0 = 0, y1 = 0, day = 1, lum = 1, far = 0; int state = 0, zn = 0, zm = 0; std::vector<uint8_t> zone; bool has(float X, float Z) const { if (zone.empty()) return true; const int i = int((rect.lx(X, Z) / rect.hx + 1) * .5f * zn), j = int((rect.lz(X, Z) / rect.hz + 1) * .5f * zm); return i >= 0 && j >= 0 && i < zn && j < zm && zone[size_t(j) * zn + i]; } bool shown = false; Node3D *node = nullptr; std::vector<int> solids; std::vector<Lamp> lamps; std::vector<Fire> flames; std::vector<Act> acts; std::vector<Door> doors; };
 struct RoomData { std::vector<Part> parts; std::vector<Solid> solids; std::vector<Lamp> lamps; std::vector<Fire> flames; std::vector<Act> acts; std::vector<Door> doors; };
 struct Spin { Vector3 p; float yaw = 0, a = 0, v = 0, wind = 0, speed = 0, arm = 0; int axis = 0; Node3D *n = nullptr; };
 

@@ -18,6 +18,8 @@ const ORDER = ['village', 'mine', 'cave', 'fish', 'wreck', 'mill', 'hamlet', 'fa
 /** Что встречается у самой дороги и насколько часто. */
 const ROADSIDE = [['shrine', 3], ['mile', 4], ['cart', 2], ['camp', 3], ['wellstop', 3], ['farm', 3], ['hamlet', 1.6], ['ruin', 2], ['tower', 1.6], ['grave', 1.4], ['mill', 1.2], ['stones', 1], ['bees', 1], ['hermit', 1], ['cave', 1.6]];
 
+/** Старые места за стенами Аренбурга, которые в большом мире живут отдельно от города. */
+export const FAR = { ruin: 'ruin', stones: 'stones', chapel: 'chapel', camp: 'camp', light: 'light' };
 const CELL = 256;
 class Grid {
   constructor() { this.m = new Map(); this.list = []; }
@@ -90,19 +92,24 @@ export function planWild(geo, rng) {
     if (w && (p.on || p.side)) { let bd = 1e9, by = y; for (let i = 0; i < w.pts.length; i += 2) { const d = Math.hypot(w.pts[i][0] - p.x, w.pts[i][1] - p.z); if (d < bd) { bd = d; by = w.y[i]; } } const k = p.on ? 1 : clamp(1.2 - (bd - 6) / 60, 0, 1); y = lerp(y, by + 0.05, k); }
     p.y = Math.max(2.4, y); p.gx = gx; p.gz = gz;
   }
+  // ---------- дальние места Аренбурга: стоят, где стояли, но теперь это свои места, а не хвост столицы ----------
+  for (const p of geo.places) if (FAR[p.id]) all.push({ ...p, n: all.length + 1, kind: FAR[p.id], old: p.id, realm: 0, yaw: 0, y: p.y });
   const G2 = new Grid(); for (const p of all) G2.add(p); geo.wildGrid = G2; geo.cX.fill(0x7fffffff); if (geo.kX) geo.kX.fill(0x7fffffff);
   tracks(geo, rng.fork('просёлки')); geo.cX.fill(0x7fffffff); return all;
 }
 
 /** Просёлки: от деревень, хуторов и мельниц — к ближайшей дороге. */
 function tracks(geo, rng) {
-  const from = geo.roads.length, need = geo.wild.filter((p) => ['village', 'hamlet', 'farm', 'mill', 'mine'].includes(p.kind) && !p.on && !p.side), block = (x, z) => geo.riverFar(x, z) < 60 || geo.sites.some((s) => Math.hypot(x - s.x, z - s.z) < 300) || geo.wild.some((p) => p.r < 60 && Math.hypot(p.x - x, p.z - z) < p.r * 0.7 && !need.includes(p));
-  const net = []; for (const w of geo.ways) for (let i = 0; i < w.pts.length; i += 6) net.push([w.pts[i][0], w.pts[i][1]]); void rng;
+  const from = geo.roads.length, need = geo.wild.filter((p) => ['village', 'hamlet', 'farm', 'mill', 'mine'].includes(p.kind) && !p.on && !p.side), block = (x, z) => geo.riverFar(x, z) < 60 || geo.sites.some((s) => Math.hypot(x - s.x, z - s.z) < 300) || geo.wild.some((p) => p.r < 60 && Math.hypot(p.x - x, p.z - z) < (p.kind === 'mine' ? 58 : p.r * 0.7) && (p.kind === 'mine' ? (x - p.x) * Math.sin(p.yaw) + (z - p.z) * Math.cos(p.yaw) < 14 : !need.includes(p)));
+  const fwd = (p, d) => [p.x + Math.sin(p.yaw) * d, p.z + Math.cos(p.yaw) * d]; // к шахтам и карьерам дорога подходит снизу, лицом к входу
+  /* дорога пришла со спины горы: обходит выработку сбоку и выходит к входу */
+  const toFront = (p, L) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), at = (a, b) => [p.x + a * c + b * s, p.z - a * s + b * c], loc = (q) => { const x = q[0] - p.x, z = q[1] - p.z; return [x * c - z * s, x * s + z * c]; }; const out = L.slice(0, -1).filter((q) => { const [a, b] = loc(q); return Math.hypot(a, b) > 66 || (b > 20 && Math.hypot(a, b) > 36); }); if (!out.length) out.push(L[0]); const [a, b] = loc(out[out.length - 1]), m = a < 0 ? -1 : 1; if (b < -20) out.push(at(m * 56, -34)); if (b < 14) out.push(at(m * 57, 4)); if (b < 40 || Math.abs(a) > b) out.push(at(m * 34, 34)); return [...out, at(m * 5, 32), at(0, 16), at(0, 4)]; };
+  const net = []; for (const w of geo.ways) for (let i = 0; i < w.pts.length; i += 6) if (!geo.sites.some((s) => Math.hypot(w.pts[i][0] - s.x, w.pts[i][1] - s.z) < 330)) net.push([w.pts[i][0], w.pts[i][1]]); void rng; // у самых стен столицы просёлок не начинается
   // ближние к сети — первыми: дальние подцепятся к их просёлкам
   const dist = (p) => { let b = null, bd = Infinity; for (const q of net) { const d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d < bd) { bd = d; b = q; } } return [bd, b]; };
   const left = need.slice(); while (left.length) {
-    let k = 0, bd = Infinity, to = null; left.forEach((p, i) => { const [d, b] = dist(p); if (d < bd) { bd = d; to = b; k = i; } }); const p = left.splice(k, 1)[0]; if (!to || bd > 3400) continue; const pts = route(geo, to, [p.x, p.z], block); if (!pts || pts.length < 2) continue;
-    const bend = pts.map((q, i) => { if (i < 1 || i > pts.length - 2) return q; const a = 11 * geo.nMisc.n(q[0] * 0.006 + 3, q[1] * 0.006); return [q[0] + a, q[1] - a]; }), line = spline(bend, 6); geo.roads.push({ pts: line, w: p.kind === 'village' ? 2.1 : 1.6, track: p.n }); p.track = geo.roads.length - 1; for (let i = 0; i < line.length; i += 8) net.push([line[i][0], line[i][1]]);
+    let k = 0, bd = Infinity, to = null; left.forEach((p, i) => { const [d, b] = dist(p); if (d < bd) { bd = d; to = b; k = i; } }); const p = left.splice(k, 1)[0]; if (!to || bd > 3400) continue; const B = p.kind === 'mine' ? fwd(p, 30) : [p.x, p.z], pts = route(geo, to, B, block) || route(geo, to, B, (x, z) => geo.riverFar(x, z) < 40 || geo.sites.some((s) => Math.hypot(x - s.x, z - s.z) < 300)); if (!pts || pts.length < 2) continue;
+    const bend = pts.map((q, i) => { if (i < 1 || i > pts.length - 2) return q; const a = 11 * geo.nMisc.n(q[0] * 0.006 + 3, q[1] * 0.006); return [q[0] + a, q[1] - a]; }), line = spline(p.kind === 'mine' ? toFront(p, bend) : bend, 6); geo.roads.push({ pts: line, w: p.kind === 'village' ? 2.1 : 1.6, track: p.n }); p.track = geo.roads.length - 1; for (let i = 0; i < line.length; i += 8) net.push([line[i][0], line[i][1]]);
   }
   geo.buildRoadGrid(from);
 }

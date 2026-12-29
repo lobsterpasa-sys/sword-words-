@@ -13,16 +13,19 @@ import { FishPlan, fish, WreckPlan, wreck } from './water.js';
 import { SpringPlan, spring } from './springs.js';
 import { ShrinePlan, shrine, MilePlan, mile, WellPlan, wellstop, GravePlan, grave } from './road.js';
 import { GiantPlan, giant, MillPlan, mill } from './grand.js';
+import { MinePlan, mine } from './mines.js';
+import { FarPlan, far } from './far.js';
 
 // Что чем строить. План места создаётся до запекания рельефа (пруды, поля), модели — когда нужны.
 const SETTLE = new Set(['village', 'hamlet', 'farm', 'inn', 'post']);
-const MAKE = { cave: [CavePlan, cave], hermit: [HermitPlan, hermit], ruin: [RuinPlan, ruin], tower: [TowerPlan, tower], stones: [StonePlan, stones], camp: [CampPlan, camp], cart: [CartPlan, cart], bees: [BeePlan, bees], fish: [FishPlan, fish], wreck: [WreckPlan, wreck], spring: [SpringPlan, spring], shrine: [ShrinePlan, shrine], mile: [MilePlan, mile], wellstop: [WellPlan, wellstop], grave: [GravePlan, grave], giant: [GiantPlan, giant], mill: [MillPlan, mill] }; // вид места: план и строитель
-export const planOf = (geo, p) => (SETTLE.has(p.kind) ? new SettlePlan(geo, p) : MAKE[p.kind] ? new MAKE[p.kind][0](geo, p) : null);
+const MAKE = { cave: [CavePlan, cave], hermit: [HermitPlan, hermit], ruin: [RuinPlan, ruin], tower: [TowerPlan, tower], stones: [StonePlan, stones], camp: [CampPlan, camp], cart: [CartPlan, cart], bees: [BeePlan, bees], fish: [FishPlan, fish], wreck: [WreckPlan, wreck], spring: [SpringPlan, spring], shrine: [ShrinePlan, shrine], mile: [MilePlan, mile], wellstop: [WellPlan, wellstop], grave: [GravePlan, grave], giant: [GiantPlan, giant], mill: [MillPlan, mill], mine: [MinePlan, mine], far: [FarPlan, far] }; // вид места: план и строитель
+const maker = (p) => MAKE[p.old ? 'far' : p.kind];
+export const planOf = (geo, p) => (SETTLE.has(p.kind) ? new SettlePlan(geo, p) : maker(p) ? new (maker(p)[0])(geo, p) : null);
 /** План места готов: его пруды, холмы и ямы входят в рельеф. */
 function ready(geo, p) { p.plan = planOf(geo, p); if (p.plan?.digs.length) p.dig = p.plan.digs.map((d) => ({ ...d, x: d.x + p.x, z: d.z + p.z })); return p.plan; }
 const forget = (geo) => { geo.cX.fill(0x7fffffff); if (geo.kX) geo.kX.fill(0x7fffffff); };
 /** Построить место: возвращает Place с сетками, опорами, дверями, огнями и подписями. */
-export function buildPlace(geo, p) { if (!p.plan) { ready(geo, p); forget(geo); } const plan = p.plan; if (!plan) return null; const place = new Place(plan); for (const _ of (SETTLE.has(p.kind) ? settle : MAKE[p.kind][1])(place)) void _; return place; }
+export function buildPlace(geo, p) { if (!p.plan) { ready(geo, p); forget(geo); } const plan = p.plan; if (!plan) return null; const place = new Place(plan); for (const _ of (SETTLE.has(p.kind) ? settle : maker(p)[1])(place)) void _; return place; }
 
 /** Что сеют в каждой стране. */
 const CROPS = [[['wheat', 6], ['rye', 3], ['cabbage', 2], ['plow', 2], ['oats', 2], ['flax', 1.4], ['apple', 1.2]], [['rye', 5], ['oats', 4], ['cabbage', 3], ['plow', 2], ['flax', 2]], [['rye', 3], ['herbs', 4], ['pumpkin', 3], ['flax', 3], ['cabbage', 2], ['plow', 1]], [['wheat', 3], ['melon', 3], ['cotton', 4], ['dates', 4], ['herbs', 1]], [['vines', 6], ['lavender', 4], ['olives', 4], ['wheat', 2], ['sunflower', 3]]];

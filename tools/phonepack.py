@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Собрать приложение для Android (движок C++).
-python3 tools/phonepack.py <папка работы> <данные мира> <данные телефона> <шаблон android_release.apk> <godot> <apksig.jar> <ключ.jks> <выход.apk> [--bake]
+python3 tools/phonepack.py <папка работы> <данные мира> <данные телефона> <шаблон android_release.apk> <godot> <apksig.jar> <ключ.jks> <выход.apk> [--bake] [--x64]
   папка работы     — всё временное: копия проекта, заготовка «набора инструментов», сырой пакет
   данные мира      — *.bin, *.pkt, *.json, *.js (то же, что у игры для ПК)
   данные телефона  — tex/*.pkt и data/*.pkt в сжатии ASTC (tools/bake/astc.gd); одноимённые заменяют обычные
   --bake           — заранее перевести шейдеры для видеочипа (нужен экран: xvfb и Vulkan): первый запуск на телефоне быстрее
+  --x64            — сборка для эмулятора на ПК (нужна libfive.android.x86_64.so), телефону не годится
 Рядом с ключом лежит файл с тем же именем и концом .txt — пароль. Ни ключ, ни пароль в проект не кладутся.
 Данные мира кладутся в пакет несжатыми и по границе 4 байт: игра читает их кусками прямо из приложения."""
 import glob, os, re, shutil, struct, subprocess, sys, zipfile
-W, DATA, PHONE, TPL, GODOT, SIG, KEY, OUT = [os.path.abspath(a) for a in sys.argv[1:9]]; BAKE = '--bake' in sys.argv
+W, DATA, PHONE, TPL, GODOT, SIG, KEY, OUT = [os.path.abspath(a) for a in sys.argv[1:9]]; BAKE = '--bake' in sys.argv; ARCH = 'x86_64' if '--x64' in sys.argv else 'arm64'
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SRC = ROOT + '/cpp/game'; P = W + '/game'; LIMIT = 419430400
 NAME, VER, PACK = 'Пять Корон 2', '2.3', 'ru.pyatkoron.two'; CODE = 230
 def put(path, text):
@@ -19,7 +20,8 @@ def run(cmd, env=None, sec=900):
 shutil.rmtree(P, ignore_errors=True); os.makedirs(P + '/bin'); os.makedirs(P + '/icons')
 for d in ('shaders', 'fonts'): shutil.copytree(f'{SRC}/{d}', f'{P}/{d}')
 for f in ('main.tscn', 'five.gdextension', 'five.gdextension.uid'): shutil.copy(f'{SRC}/{f}', f'{P}/{f}')
-for f in ('five.linux.x86_64.so', 'libfive.android.arm64.so'): shutil.copy(f'{SRC}/bin/{f}', f'{P}/bin/{f}')
+for f in ('five.linux.x86_64.so', f'libfive.android.{ARCH}.so'): shutil.copy(f'{SRC}/bin/{f}', f'{P}/bin/{f}')
+if ARCH != 'arm64': put(P + '/five.gdextension', open(P + '/five.gdextension', encoding='utf-8').read().replace('android.arm64', 'android.' + ARCH))
 for f in ('main', 'front', 'back', 'mono'): shutil.copy(f'{ROOT}/cpp/android/icons/{f}.png', f'{P}/icons/{f}.png')
 s = open(SRC + '/project.godot', encoding='utf-8').read()
 s = s.replace('config/name="Пять Корон"', f'config/name="{NAME}"\nconfig/icon="res://icons/main.png"').replace('config/version="2.0.0"', f'config/version="{VER}"')
@@ -46,9 +48,9 @@ custom_template/debug="{TPL}"
 custom_template/release="{TPL}"
 gradle_build/use_gradle_build=false
 architectures/armeabi-v7a=false
-architectures/arm64-v8a=true
+architectures/arm64-v8a={str(ARCH == 'arm64').lower()}
 architectures/x86=false
-architectures/x86_64=false
+architectures/x86_64={str(ARCH == 'x86_64').lower()}
 version/code={CODE}
 version/name="{VER}"
 package/unique_name="{PACK}"

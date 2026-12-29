@@ -43,6 +43,7 @@ Layer mixl(Layer a, Layer b, float k) { // стык по высоте: камн�
 	float e = 0.22, ha = a.h + (1.0 - k) * 1.4, hb = b.h + k * 1.4, m = max(ha, hb) - e, x = max(ha - m, 0.0), y = max(hb - m, 0.0), t = y / (x + y + 1e-5); t = k < 0.002 ? 0.0 : k > 0.998 ? 1.0 : t;
 	Layer o; o.c = mix(a.c, b.c, t); o.h = mix(a.h, b.h, t); o.n = mix(a.n, b.n, t); o.r = mix(a.r, b.r, t); o.ao = mix(a.ao, b.ao, t); return o;
 }
+uniform vec3 lawn = vec3(30.0, 100.0, 0.0); // откуда и докуда редеет трава, и насколько она редка вблизи
 float rim(vec2 u) { vec2 e = min(u, 1.0 - u); return smoothstep(0.004, 0.05, min(e.x, e.y)); }
 vec4 crop(vec2 p) { vec2 a = (p - prect2.xy) * prect2.z, b = (p - prect1.xy) * prect1.z; vec4 m = texture(crop2, a) * rim(a) * step(1e-6, prect2.z); return mix(m, texture(crop1, b), rim(b) * step(1e-6, prect1.z)); }
 vec4 paint(vec2 p) {
@@ -57,7 +58,7 @@ void fragment() {
 	float dirt = mx.y, snow = mx.z, forest = mx.w;
 	Layer L = smp(0, p, dist); L.c *= tint * 1.05;
 	float dry = smoothstep(0.52, 0.72, n1) * 0.8; if (dry > 0.01) { Layer g = smp(1, p, dist); g.c *= tint * vec3(1.18, 1.05, 0.8); L = mixl(L, g, dry); }
-	L.c *= mix(vec3(1.0), vec3(0.60, 0.73, 0.44), smoothstep(30.0, 100.0, dist) * (1.0 - snow)); // вдали травинок не видно, но луг остаётся таким же тёмным и густым
+	L.c *= mix(vec3(1.0), vec3(0.60, 0.73, 0.44), max(lawn.z, smoothstep(lawn.x, lawn.y, dist)) * (1.0 - snow)); // где травинок уже не видно или они редки, луг остаётся таким же тёмным и густым
 	float wood = smoothstep(0.25, 0.75, forest + (n2 - 0.5) * 0.7); if (wood > 0.01) { Layer g = smp(2, p, dist); g.c *= mix(MEAN[2], tint, 0.5) * 1.45; L = mixl(L, g, wood * 0.9); }
 	float sand = max(des, smoothstep(0.4, 0.8, dirt)); if (sand > 0.01) { Layer g = smp(7, p, dist); g.c *= tint; L = mixl(L, g, sand); }
 	// дороги, дворы, мостовые, пашня

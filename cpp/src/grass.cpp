@@ -75,7 +75,7 @@ void Grass::grow(double x0, double z0, bool lite, const Paint::Snap &map, const 
 	std::sort(L.begin(), L.end(), [](const One &a, const One &b) { return a.q < b.q; }); o.n = int(L.size()); o.b.resize(L.size() * 20); float *p = o.b.data(); for (const One &e : L) { memcpy(p, e.m, 48); memcpy(p + 12, e.c, 16); memcpy(p + 16, e.s, 16); p += 20; }
 }
 
-void Grass::set_view(float r, float k) { r = std::max(24.f, r); const float d = 9.f * k; if (std::fabs(r - reach) < .1f && std::fabs(d - dens) < .01f) return; if (parent) jobs->flush(); reach = r; dens = d; if (mat.is_valid()) mat->set_shader_parameter("reach", reach); for (auto &e : cells) e.second->stale = true; want = true; }
+void Grass::set_view(float r, float k) { r = std::max(24.f, r); const float d = 9.f * k; if (std::fabs(r - reach) < .1f && std::fabs(d - dens) < .01f) return; if (parent) jobs->flush(); reach = r; dens = d; if (mat.is_valid()) { mat->set_shader_parameter("reach", reach); mat->set_shader_parameter("thick", clampf(std::pow(std::max(k, .05f), -.3f), 1.f, 1.5f)); } for (auto &e : cells) e.second->stale = true; want = true; }
 void Grass::update(double ex, double ez, double ox, double oz) {
 	if (!parent) return; const bool jump = ox != lox || oz != loz; lox = ox; loz = oz; const int n = int(reach / C) + 1, ci = int(std::floor(ex / C)), cj = int(std::floor(ez / C)); want = false; const auto dist = [&](const Cell &c) { return float(std::hypot(std::max(0., std::fabs(c.x0 + C * .5 - ex) - C * .5), std::max(0., std::fabs(c.z0 + C * .5 - ez) - C * .5))); };
 	if (jump) for (auto &e : cells) if (e.second->node) e.second->node->set_position(Vector3(float(e.second->x0 - ox), 0, float(e.second->z0 - oz)));

@@ -13,6 +13,13 @@ global uniform float g_snow;    // лежит снег
 global uniform vec3 g_wind;     // направление (x, z) и сила
 
 vec3 lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+// Рельеф: взгляд скользит по высотам скана, и камни закрывают друг друга. go — сдвиг рисунка на всю глубину.
+global uniform float g_relief;
+vec2 relief(sampler2DArray t, vec2 uv, float l, vec2 go, vec2 dx, vec2 dy, float far) {
+	float k = g_relief * smoothstep(16.0, 8.0, far); if (k < 0.02) return uv; go *= k; float n = clamp(7.0 + 70.0 * length(go), 7.0, 24.0), s = 1.0 / n, h = 1.0, was = 0.0, now = 0.0; vec2 q = uv, st = go * s;
+	for (float i = 0.0; i < n; i += 1.0) { now = h - textureGrad(t, vec3(q, l), dx, dy).a; if (now <= 0.0) break; was = now; h -= s; q -= st; }
+	return q + st * (1.0 - clamp(was / max(was - now, 1e-4), 0.0, 1.0));
+}
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 hash22(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y); }
@@ -25,6 +32,12 @@ global uniform vec4 g_vbox;  // угол сетки в сцене; сила
 global uniform vec4 g_vsize; // 1/размер; клетка
 global uniform vec3 g_sky0; global uniform vec3 g_sky1; global uniform vec3 g_sky2; // свет неба: в среднем, к зениту, к солнцу
 global uniform vec4 g_sunh;  // куда солнце (x, z), его высота, сила
+// тень от соседнего камня: to — сдвиг рисунка к солнцу на всю глубину рельефа
+float nook(sampler2DArray t, vec2 uv, float l, float h, vec2 to, vec2 dx, vec2 dy, float far) {
+	float k = g_relief * smoothstep(16.0, 8.0, far) * g_sunh.w * smoothstep(0.02, 0.10, g_sunh.z); if (k < 0.02) return 1.0; float m = max(textureGrad(t, vec3(uv + to * 0.10, l), dx, dy).a - h - 0.10, max(textureGrad(t, vec3(uv + to * 0.24, l), dx, dy).a - h - 0.24, textureGrad(t, vec3(uv + to * 0.45, l), dx, dy).a - h - 0.45));
+	return 1.0 - 0.62 * k * smoothstep(0.0, 0.16, m);
+}
+vec3 sunward() { float y = clamp(g_sunh.z, 0.0, 1.0); vec2 h = normalize(g_sunh.xy + vec2(1e-5, 0.0)); return vec3(h.x * sqrt(1.0 - y * y), y, h.y * sqrt(1.0 - y * y)); }
 global uniform vec3 g_bounce; // отсвет земли и стен
 global uniform vec4 g_lampc; // цвет здешних огней и насколько они сейчас светят (в пещерах — и днём)
 struct Amb { vec4 v; vec4 l; };

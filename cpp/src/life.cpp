@@ -74,7 +74,7 @@ bool Life::locate(Man &p) {
 	p.goal = to; p.walk = false; p.sp = 0; p.end = p.beg = 99;
 	switch (to.k) {
 		case TO_SPOT: {
-			Slot &q = slots[to.i]; p.tx = q.p.x; p.ty = q.p.y; p.tz = q.p.z; p.tyaw = q.yaw; p.low = q.fl & 1; p.sits = five::sits(q.a); p.with = q.w;
+			Slot &q = slots[to.i]; p.tx = q.p.x; p.ty = q.p.y; p.tz = q.p.z; p.tyaw = q.yaw; p.low = q.fl & 1; p.sits = five::sits(q.a) && kinds[q.kind] != "altar"; p.with = q.w;
 			if (q.fl & 32) { // своя постель: ночью лежит, днём сидит на краю — с той стороны, откуда подошёл
 				p.bunk = q.fl & 64 ? .07f : p.low ? .145f : .475f; if ((p.cot != to.i || asleep(p, T, true)) && p.up <= T) { p.act = "sleep"; p.low = false; return true; }
 				const float C = std::cos(q.yaw), Z = std::sin(q.yaw), e = q.u != 0 ? (q.u < 0 ? -1.f : 1.f) : q.n >= 0 && (nav.X[q.n] - p.tx) * C - (nav.Z[q.n] - p.tz) * Z < 0 ? -1.f : 1.f, w = ((q.u != 0 ? .42f : .5f) + (p.low ? .1f : 0)) * e; p.tx += C * w + Z * .85f; p.tz += C * .85f - Z * w; p.tyaw = q.yaw + e * PI_F / 2; p.act = "sit"; p.sits = true; return true;

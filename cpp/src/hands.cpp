@@ -1,5 +1,4 @@
 #include "hands.h"
-#include <cstdlib>
 
 namespace five {
 
@@ -41,7 +40,6 @@ void Hands::show(int s, const Transform3D &cam, const Grip &g) {
 		lay(0, W, J[bone(1)] - J[bone(0)], M - A); tip[1] = M; lay(1, rot[0], J[bone(2)] - J[bone(1)], B - M); tip[2] = B; lay(2, rot[1], J[bone(2)] - J[bone(1)], E - B);
 	}
 	for (int i = 0; i < 15; i++) rs->skeleton_bone_set_transform(q.bones, int(bone(i)), Transform3D(rot[i], tip[i] - rot[i].xform(J[bone(i)])));
-	if (std::getenv("HANDDBG")) { const Transform3D L = (cam * g.at).affine_inverse(); say("рука ", s, " кулак ", g.curl[1], ":"); say("  запястье ", L.xform(at + foot)); for (int i = 0; i < 15; i++) say("  палец ", i / 3 + 1, " сустав ", i % 3 + 1, " ", L.xform(tip[i] + foot)); }
 }
 
 } // namespace five

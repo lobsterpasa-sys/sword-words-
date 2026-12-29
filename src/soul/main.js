@@ -36,6 +36,8 @@ const calls = {
   errand: ([i, e]) => g.deeds.on(i, e), journal: (t) => g.journal.open(t), mark: (w) => { g.waypoint = w; }, found: () => g.found, set: (s) => { Object.assign(g.set, s); },
   // жизнь
   life: ({ name, she }) => { g.fresh(); if (g.now) { const id = g.at; g.now = null; g.at = -1; g.enter(id); } g.name = String(name || '').slice(0, 24); g.she = she === undefined || she === null ? undefined : !!she; }, load: (d) => g.load(d), pack: () => JSON.stringify(g.pack()),
+  // проверка поручений из сценария прогулки: само по себе в игре не вызывается
+  trial: ([k, i, v, o]) => { const p = man(i); if (k === 'ask' && p) g.deeds.set(p, v, { until: g.clock.abs + 540, T: 9, ...o }); else if (k === 'chase' && p) g.deeds.chase(p); else if (k === 'go' && p) g.deeds.run([{ t: v, ...o }], p); else if (k === 'coins') g.bag.gain(v); return g.deeds.L.map((q) => `${q.name}: ${q.ask?.k ?? '-'} ${Math.round(q.d * 10) / 10} м`); },
 };
 for (const k in calls) five[k] = (a) => { if (five.raw) { g.see(new Float32Array(five.raw)); five.raw = null; } const r = calls[k](a); return { r: r ?? null, o: g.flush() }; };
 globalThis.five = five;

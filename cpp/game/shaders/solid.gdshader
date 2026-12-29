@@ -10,6 +10,8 @@ uniform vec3 room_light = vec3(0.30, 0.27, 0.23);
 uniform float frost = 0.0; // 1 — место, где снег не тает и летом
 uniform float door = 0.0;  // 1 — створка двери: краска у каждой своя
 instance uniform vec4 tint : source_color = vec4(1.0);
+// глубина рельефа в метрах: кладка, черепица, солома, мостовая, кирпич, плиты, дранка
+const float DEEP[24] = { 0.0, 0.0, 0.007, 0.0, 0.018, 0.045, 0.022, 0.012, 0.030, 0.045, 0.0, 0.0, 0.0, 0.0, 0.016, 0.0, 0.020, 0.0, 0.0, 0.018, 0.010, 0.0, 0.0, 0.045 };
 varying flat vec4 mt;
 varying vec3 wp;
 varying vec2 dw; // для природного камня: сырость и земля поверх
@@ -25,8 +27,8 @@ void fragment() {
 		if (dirt > 0.01) { vec2 g = p.xz / 2.07; vec4 c = texture(tex_a, vec3(g, 10.0)), d = texture(tex_b, vec3(g, 10.0)); float k = smoothstep(0.30, 0.70, dirt * 1.35 - 0.18 + (c.a - a.a) * 0.55); t = mix(t, c.rgb * 2.0, k); a.a = mix(a.a, c.a, k); ro = mix(ro, d.z, k); b.w = mix(b.w, d.w, k); dn = mix(dn, vec3(d.x * 2.0 - 1.0, 0.0, 1.0 - d.y * 2.0), k); gloss *= 1.0 - k * 0.5; }
 		NORMAL = normalize((VIEW_MATRIX * vec4(normalize(N + dn * 1.15), 0.0)).xyz); gloss = dw.x * 1.35; base *= 1.0 - 0.30 * smoothstep(0.05, 0.6, dw.x); em = 0.0;
 	} else {
-	vec2 uv = vec2(UV.x, -UV.y) * f.x; a = texture(tex_a, vec3(uv, float(l))); b = texture(tex_b, vec3(uv, float(l)));
-	base = lin(COLOR.rgb); if (door > 0.5 && mt.w > 0.5) base *= tint.rgb; t = mix(vec3(1.0), a.rgb * 2.0, f.w);
+	vec2 uv = vec2(UV.x, -UV.y) * f.x, dx = dFdx(uv), dy = dFdy(uv), so = vec2(0.0); float deep = DEEP[l], shd = 1.0; if (g_relief > 0.01 && deep > 0.0 && gloss < 0.3 && mt.y < 0.5) { vec3 ex = dFdx(VERTEX), ey = dFdy(VERTEX); float per = sqrt((dot(dx, dx) + dot(dy, dy)) / max(dot(ex, ex) + dot(ey, ey), 1e-10)), vz = dot(VIEW, NORMAL); uv = relief(tex_a, uv, float(l), vec2(dot(VIEW, TANGENT), -dot(VIEW, BINORMAL)) / max(vz, 0.22) * deep * per, dx, dy, length(VERTEX)); if (room < 0.5) { vec3 sv = (VIEW_MATRIX * vec4(sunward(), 0.0)).xyz; float sz = dot(sv, NORMAL); if (sz > 0.05) { so = vec2(dot(sv, TANGENT), -dot(sv, BINORMAL)) / max(sz, 0.25) * deep * per; shd = -1.0; } } } a = textureGrad(tex_a, vec3(uv, float(l)), dx, dy); b = textureGrad(tex_b, vec3(uv, float(l)), dx, dy); if (shd < 0.0) shd = nook(tex_a, uv, float(l), a.a, so, dx, dy, length(VERTEX));
+	base = lin(COLOR.rgb); if (door > 0.5 && mt.w > 0.5) base *= tint.rgb; t = mix(vec3(1.0), a.rgb * 2.0, f.w) * shd;
 	base = mix(vec3(dot(base, vec3(0.2126, 0.7152, 0.0722))), base, 0.84); // краски прошлых веков не бывают кричащими
 	if (l == 8) { float w = fbm(vec2(UV.x * 3.1 + wp.y * 0.4, UV.y * 0.55)); t = pow(t, vec3(1.7)) * mix(0.72, 1.16, w); base = mix(vec3(dot(base, vec3(0.3, 0.6, 0.1))), base, 0.62) * mix(vec3(0.50, 0.48, 0.46), vec3(0.72, 0.66, 0.58), smoothstep(0.35, 0.7, w)); } // старая солома сереет и темнеет полосами
 	if (l == 6 || l == 7 || l == 19) { vec2 q = floor(vec2(UV.x, UV.y) * f.x * vec2(8.0, 6.0)); t *= 0.86 + 0.28 * hash12(q); }

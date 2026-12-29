@@ -7,12 +7,13 @@ import { coachStop } from './coach.js';
 import { MALE, FEMALE, FAMILY } from '../names.js';
 import { PLACES } from '../../game/places.js';
 import { RUMOR } from '../../life/lines.js';
+import { guildRooms } from '../city/guilds/index.js';
 
 // Аренбург, столица Эстерхолда: город рыцарей на холме у реки.
 
 export const ARENBURG = {
   i: 0, id: 'esterhold', city: 'Аренбург', of: 'Аренбурга', at: 'в Аренбурге', land: 'Эстерхолд', landOf: 'Эстерхолда', color: '#c04a3a', arm: 2,
-  Plan: CityPlan, tip: 'Ворота столицы закрывают в десять вечера. Стража откроет, если попросить.', about: 'Город рыцарей на холме у реки: замок, собор с мечом в камне и рыцарское ристалище.', coachman: ['Йорг', 'Вагенер'], ground: [[0.395, 0.282, 0.16], [0.27, 0.255, 0.235], [0.4, 0.375, 0.335], [0.42, 0.385, 0.33], [0.52, 0.48, 0.415]], paved: ['cathedral', 'hall'],
+  Plan: CityPlan, tip: 'Ворота столицы закрывают в десять вечера. Стража откроет, если попросить.', about: 'Город рыцарей на холме у реки: замок, собор с мечом в камне и рыцарское ристалище.', coachman: ['Йорг', 'Вагенер'], ground: [[0.395, 0.282, 0.16], [0.27, 0.255, 0.235], [0.4, 0.375, 0.335], [0.42, 0.385, 0.33], [0.52, 0.48, 0.415]], paved: ['cathedral', 'hall'], rooms: guildRooms,
   /** Главные здания, округа, дворы и лавки. */
   *build(env) {
     for (const p of buildLandmarks(env)) yield [0.5 + 0.18 * p, 'Возводим стены, замок и собор'];

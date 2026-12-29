@@ -2,6 +2,7 @@ import { RNG } from '../../core/rng.js';
 import { Rect, Path, spline, lerp, smooth, TAU, clamp } from '../../core/math.js';
 import { FAMILY, LANES, MALE, FEMALE, TRADES } from '../names.js';
 import { PlanBase } from './base.js';
+import { placeGuilds } from './guilds/index.js';
 
 // План столицы. Координаты местные: (0,0) — центр рыночной площади, x — восток, z — юг.
 // Здесь только данные: стены, улицы, участки, дома и их хозяева. Модели строятся отдельно.
@@ -27,6 +28,7 @@ export class CityPlan extends PlanBase {
     this.makePeople(rng.fork('people'));
     this.makeSpecial(rng.fork('special'));
     this.makeFarms(rng.fork('farms'));
+    placeGuilds(this, rng.fork('guilds')); // последними: чтобы остальной город не сдвинулся
   }
 
   // ---------- стены ----------

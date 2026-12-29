@@ -90,7 +90,7 @@ export function houseLayout(h, plan) {
 }
 
 const wallMat = (h, kind, k) => (g) => {
-  if (kind === 'log') g.mat('logs', k ? tint(h.logs, 1.04) : h.logs); else if (kind === 'adobe') g.mat('adobe', k ? tint(h.plaster, 1.03) : h.plaster); else if (kind === 'shake') g.mat('shingle', h.logs); else if (kind === 'marble') g.mat('marble', h.plaster); else if (kind === 'stone') g.mat('rubble', h.stone); else if (kind === 'plank') g.mat('planks', mixc(h.beam, '#a08060', 0.42), { rot: 1 }); else if (kind === 'brick') g.mat('brick', '#a8604a'); else g.mat('plaster', k ? tint(h.plaster, 1.02) : h.plaster);
+  if (kind === 'log') g.mat('logs', k ? tint(h.logs, 1.04) : h.logs); else if (kind === 'adobe') g.mat('adobe', k ? tint(h.plaster, 1.03) : h.plaster); else if (kind === 'shake') g.mat('shingle', h.logs); else if (kind === 'marble') g.mat('marble', h.plaster); else if (kind === 'stone') g.mat('rubble', h.stone); else if (kind === 'plank') g.mat('planks', h.plank || mixc(h.beam, '#a08060', 0.42), { rot: 1 }); else if (kind === 'ashlar') g.mat('ashlar', k ? tint(h.stone, 1.03) : h.stone); else if (kind === 'brick') g.mat('brick', '#a8604a'); else g.mat('plaster', k ? tint(h.plaster, 1.02) : h.plaster);
 };
 
 /** Наружный облик дома. */

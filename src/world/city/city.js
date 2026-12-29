@@ -36,7 +36,7 @@ export class City {
     yield* this.paintGround();
     let n = 0; const H = plan.houses;
     for (const h of H) { buildHouse(h, plan, this.sinks(h.rect.x, h.rect.z), h.gy ? { ...env, gy: h.gy } : env); this.addHouse(h); if (++n % 6 === 0) yield [0.1 + 0.4 * n / H.length, 'Ставим дома']; }
-    yield* this.realm.build(env);
+    yield* this.realm.build(env); plan.weed?.();
     yield [0.86, 'Зажигаем фонари'];
     this.bakeLight(); yield [0.9, 'Наводим красоту'];
     for (const c of this.chunks.values()) { this.mesh(c); yield [0.93, 'Наводим красоту']; }
@@ -46,7 +46,7 @@ export class City {
   }
 
   addHouse(h) {
-    if (h.outside) this.bare.push(h.rect);
+    if (h.outside) this.bare.push(h.rect); if (h.guild) this.bare.push(...h.groomed);
     const R = h.rect, j = h.layout.floors[h.layout.floors.length - 1].zf - h.layout.hz, rect = j ? new Rect(R.wx(0, j / 2), R.wz(0, j / 2), R.hx, R.hz + j / 2, R.r) : R;
     this.interiors.push({ id: h.id || 'h' + h.i, house: h, title: h.title, rect, y0: h.y, y1: h.y + (h.loft ? h.ridge - h.y - 0.1 : h.layout.top), day: h.dayK, lum: h.lumK, spots: h.spots, bar: h.bar, far: h.farK, build: (ctx) => houseInterior(h, this.plan, ctx) });
   }
@@ -62,6 +62,7 @@ export class City {
     for (const h of plan.houses) { const R = h.rect, r = Math.hypot(R.hx, R.hz) + 3; put(R.x - r, R.z - r, R.x + r, R.z + r, (x, z, k) => { const d = R.dist(x, z); if (d < 2.4) mx(k, 1, 0.78 - d * 0.2); if (d < 0.35) occ[k] = 1; }); }
     for (const y of plan.yards) { const R = y.rect, r = Math.hypot(R.hx, R.hz) + 1; put(R.x - r, R.z - r, R.x + r, R.z + r, (x, z, k) => { if (R.dist(x, z) < 0.1) mx(k, 1, y.kind === 'work' ? 0.8 : 0.34); }); }
     for (const id in plan.marks) { const R = plan.marks[id].rect, r = Math.hypot(R.hx, R.hz) + 5; put(R.x - r, R.z - r, R.x + r, R.z + r, (x, z, k) => { const d = R.dist(x, z); if (this.realm.paved.includes(id)) { if (d < 3.4) mx(k, 2, 1.1 - d * 0.18); } else if (d < 3) mx(k, 1, 0.9 - d * 0.2); if (d < 0.35) occ[k] = 1; }); }
+    for (const q of plan.groomed || []) { const R = q.rect, r = Math.hypot(R.hx, R.hz) + q.soft; put(R.x - r, R.z - r, R.x + r, R.z + r, (x, z, k) => { const d = R.dist(x, z); if (d < q.soft) mx(k, q.kind === 'flag' ? 2 : 1, q.v * (1 - Math.max(0, d) / q.soft)); }); } // дворы гильдий
     if (plan.park) { const R = plan.park, r = 17; put(R.x - r, R.z - r, R.x + r, R.z + r, (x, z, k) => { const u = R.lx(x, z), v = R.lz(x, z), e = Math.hypot((u - 1.4) / 7.2, (v - 0.6) / 5.2); if (e < 1.02 || Math.hypot(u + R.hx - 3.4, v + R.hz - 3.2) < 2.6) occ[k] = 1; if (e > 1 && e < 1.28) mx(k, 1, 0.75); }); }
     if (plan.graveyard) { const R = plan.graveyard, r = 15; put(R.x - r, R.z - r, R.x + r, R.z + r, (x, z, k) => { const u = R.lx(x, z), v = R.lz(x, z); if (Math.abs(u) < 0.9 && v > -R.hz + 3.8 && v < R.hz + 3) mx(k, 1, 0.8); if (Math.abs(u) < 1.9 && Math.abs(v + R.hz - 2.3) < 1.7) occ[k] = 1; }); }
     yield [0.07, 'Мостим улицы'];

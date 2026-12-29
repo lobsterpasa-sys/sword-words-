@@ -236,7 +236,7 @@ export class Geom {
     const ico = icosphere(detail), n = ico.v.length / 3, s = this.n, V = [];
     const flat = o.flat ?? false;
     for (let i = 0; i < n; i++) {
-      const X = ico.v[i * 3], Y = ico.v[i * 3 + 1], Z = ico.v[i * 3 + 2], j = 1 + rng.range(-jit, jit);
+      const X = ico.v[i * 3], Y = ico.v[i * 3 + 1], Z = ico.v[i * 3 + 2], j = 1 + (rng ? rng.range(-jit, jit) : jit ? jit * Math.sin(X * 78.23 + Y * 37.7 + Z * 12.99) : 0);
       let py = y + Y * sy * j; if (o.floor !== undefined && py < o.floor) py = o.floor + (py - o.floor) * 0.15;
       V.push(x + X * sx * j, py, z + Z * sz * j);
       if (!flat) this.vert(V[i * 3], py, V[i * 3 + 2], X / sx, Y / sy, Z / sz, X * sx * 1.5 + Z, Y * sy * 1.5 + Z * 0.7, o.aoFn ? o.aoFn(Y) : this.a);

@@ -77,6 +77,12 @@ export function planWild(geo, rng) {
       add(kind, x, z, { yaw: kind === 'cave' || kind === 'mine' || kind === 'fish' || kind === 'wreck' || kind === 'hermit' ? down(x, z) : R.next() * TAU }); count[kind + i] = (count[kind + i] || 0) + 1; need--;
     }
   }
+  // ---------- рыбацкие стоянки и корабли — к самой воде: место встаёт в BACK шагах от кромки, лицом к ней ----------
+  for (const p of all) {
+    if ((p.kind !== 'fish' && p.kind !== 'wreck') || p.name.startsWith('Корабль в песках')) continue; const river = geo.riverFar(p.x, p.z) < 60, g = river ? 4 : 14, back = 13; let x = p.x, z = p.z, y = p.yaw, ok = false;
+    for (let i = 0; i < 420 && !ok; i++) { if (geo.shaped(x, z) < 0.05) { ok = true; break; } if (i % 6 === 0) y = down(x, z, g); x += Math.sin(y); z += Math.cos(y); } if (!ok) continue; let n = down(x, z, g); for (let k = 0; k < 3; k++) { const b = (e) => { let d = -30; while (d < 40 && geo.shaped(x + Math.cos(n) * e + Math.sin(n) * d, z - Math.sin(n) * e + Math.cos(n) * d) > 0.05) d += 0.5; return d; }; n += Math.atan2(b(-9) - b(9), 18); }
+    const X = x - Math.sin(n) * back, Z = z - Math.cos(n) * back; if (all.some((q) => q !== p && Math.hypot(q.x - X, q.z - Z) < q.r + p.r + 12) || !farCity(X, Z, 420) || geo.roadEdge(X, Z) < p.r + 6) continue; p.x = X; p.z = Z; p.yaw = n; p.shore = back;
+  }
   // ---------- земля под каждым местом: ровная или с лёгким уклоном ----------
   for (const p of all) {
     const K = KINDS[p.kind]; if (K.plane > 1) { p.y = geo.shaped(p.x, p.z); continue; } let n = 0, sy = 0, sx = 0, sz = 0, xx = 0, zz = 0; const w = p.way ? geo.ways.find((q) => q.way === p.way) : null; const H = (x, z) => geo.shaped(x, z);
@@ -84,7 +90,7 @@ export function planWild(geo, rng) {
     if (w && (p.on || p.side)) { let bd = 1e9, by = y; for (let i = 0; i < w.pts.length; i += 2) { const d = Math.hypot(w.pts[i][0] - p.x, w.pts[i][1] - p.z); if (d < bd) { bd = d; by = w.y[i]; } } const k = p.on ? 1 : clamp(1.2 - (bd - 6) / 60, 0, 1); y = lerp(y, by + 0.05, k); }
     p.y = Math.max(2.4, y); p.gx = gx; p.gz = gz;
   }
-  geo.wildGrid = G; geo.cX.fill(0x7fffffff); if (geo.kX) geo.kX.fill(0x7fffffff);
+  const G2 = new Grid(); for (const p of all) G2.add(p); geo.wildGrid = G2; geo.cX.fill(0x7fffffff); if (geo.kX) geo.kX.fill(0x7fffffff);
   tracks(geo, rng.fork('просёлки')); geo.cX.fill(0x7fffffff); return all;
 }
 

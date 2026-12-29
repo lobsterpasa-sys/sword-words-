@@ -5,10 +5,18 @@ import { Place } from './place.js';
 import { SettlePlan, settle } from './village.js';
 import { CavePlan, cave } from './caves.js';
 import { HermitPlan, hermit } from './hermits.js';
+import { RuinPlan, ruin } from './ruins.js';
+import { TowerPlan, tower } from './towers.js';
+import { StonePlan, stones } from './stones.js';
+import { CampPlan, camp, CartPlan, cart, BeePlan, bees } from './camps.js';
+import { FishPlan, fish, WreckPlan, wreck } from './water.js';
+import { SpringPlan, spring } from './springs.js';
+import { ShrinePlan, shrine, MilePlan, mile, WellPlan, wellstop, GravePlan, grave } from './road.js';
+import { GiantPlan, giant, MillPlan, mill } from './grand.js';
 
 // Что чем строить. План места создаётся до запекания рельефа (пруды, поля), модели — когда нужны.
 const SETTLE = new Set(['village', 'hamlet', 'farm', 'inn', 'post']);
-const MAKE = { cave: [CavePlan, cave], hermit: [HermitPlan, hermit] }; // вид места: план и строитель
+const MAKE = { cave: [CavePlan, cave], hermit: [HermitPlan, hermit], ruin: [RuinPlan, ruin], tower: [TowerPlan, tower], stones: [StonePlan, stones], camp: [CampPlan, camp], cart: [CartPlan, cart], bees: [BeePlan, bees], fish: [FishPlan, fish], wreck: [WreckPlan, wreck], spring: [SpringPlan, spring], shrine: [ShrinePlan, shrine], mile: [MilePlan, mile], wellstop: [WellPlan, wellstop], grave: [GravePlan, grave], giant: [GiantPlan, giant], mill: [MillPlan, mill] }; // вид места: план и строитель
 export const planOf = (geo, p) => (SETTLE.has(p.kind) ? new SettlePlan(geo, p) : MAKE[p.kind] ? new MAKE[p.kind][0](geo, p) : null);
 /** План места готов: его пруды, холмы и ямы входят в рельеф. */
 function ready(geo, p) { p.plan = planOf(geo, p); if (p.plan?.digs.length) p.dig = p.plan.digs.map((d) => ({ ...d, x: d.x + p.x, z: d.z + p.z })); return p.plan; }

@@ -208,6 +208,28 @@ def g_birds():
     for name, fn, m in (('tit', tit, 3), ('finch', finch, 3), ('blackbird', blackbird, 4), ('cuckoo', cuckoo, 1), ('sparrow', sparrow, 4), ('lark', lark, 2), ('dove', dove, 1), ('nightingale', nightingale, 4), ('drum', drum, 2), ('owl', owl, 1), ('gull', gull, 4), ('hoopoe', hoopoe, 1), ('bulbul', bulbul, 3), ('rooster', rooster, 1), ('raven', raven, 1)):
         for i in range(m): save(f'bird_{name}{i}', air(fn(), .9, .22, 400, 7000), .6, 3)
 # ---------- шаги ----------
+def loops(fn, secs, g0, g1, k0, k1):
+    """Редкие голоса по кругу: хвост последнего переносится в начало."""
+    n = SR * secs; y = np.zeros((n + SR * 7, 2)); t = g0 * R.random()
+    while t < n / SR:
+        x = fn(); p = R.random(); k = k0 + (k1 - k0) * R.random(); o = int(t * SR); e = min(len(y), o + len(x)); y[o:e, 0] += k * x[:e - o] * (1 - p) ** .5; y[o:e, 1] += k * x[:e - o] * p ** .5; t += g0 + (g1 - g0) * R.random()
+    y[:SR * 7] += y[n:n + SR * 7]; return y[:n]
+def g_farm():
+    u = lambda a, b: a + (b - a) * R.random()
+    def cluck():
+        m = R.integers(3, 8); q = [(i * u(.17, .25), u(.05, .09), [u(400, 500), u(600, 740), u(360, 440)], u(.4, .8)) for i in range(m)]
+        if R.random() < .3: q.append((m * .21 + .08, .36, [500, 880, 760, 560], 1., .035, 36))
+        return air(pipe(q, .55, .10), .4, .10, 300, 5000)
+    save('hens', loops(cluck, 18, .5, 1.9, .25, .9), loud=.045)
+    def hoot(): f = u(.94, 1.05); return air(pipe([(0, .62, [f * 790, f * 835, f * 800], .9), (2.1, .10, [f * 800, f * 790], .4), (2.36, 1.35, [f * 790, f * 838, f * 800, f * 770], 1., .012, 13)], .10, .05), 2.2, .4, 300, 4000)
+    save('owl', loops(hoot, 26, 6., 11., .4, 1.), loud=.035)
+    def chirp():
+        k = R.integers(0, 4); f = u(2600, 5200)
+        if k == 0: return pipe([(i * .13, .07, [f, f * 1.12], .8) for i in range(R.integers(3, 8))], .05)
+        if k == 1: return pipe([(i * u(.18, .26), u(.10, .18), [f * u(.7, 1.1) for _ in range(3)], 1.) for i in range(R.integers(3, 6))], .06)
+        if k == 2: return pipe([(0, .5, [f, f * .8], .7, .05, 30), (.6, .2, [f * 1.2, f * .9], .8)], .04)
+        return pipe([(i * .27, .09, [f * (1.25 if i % 2 else 1.)], .8) for i in range(R.integers(4, 9))], .08)
+    save('birds', loops(lambda: air(chirp(), 1.4, .3, 800, 9000), 24, .35, 1.3, .12, .8), loud=.04)
 def g_steps():
     r = R.random; u = lambda a, b: a + (b - a) * r()
     def grains(n, dur, lo, hi, d0, d1, peak=.35):
@@ -236,6 +258,7 @@ def g_doors():
     for i in range(3): save(f'shut{i}', air(add((0, .25 * creak(.22, 110, 70)), (.18, 1.1 * boom()), (.23, .5 * latch())), .5, .12), .75)
     for i in range(3): save(f'chest{i}', add((0, .6 * latch()), (.08, .7 * creak(.42, 80, 160)), (.52, .5 * boom(.6))), .55)
     for i in range(3): save(f'chestx{i}', add((0, .3 * creak(.15, 140, 90)), (.13, .9 * boom(.8)), (.17, .35 * latch())), .6)
+    for i in range(3): save(f'creak{i}', air(add((0, .9 * creak(u(.55, .8), u(60, 80), u(110, 170))), (u(.6, .75), .5 * creak(.3, 130, 80))), .4, .12), .5)
     for i in range(3): save(f'knock{i}', add(*[(j * u(.19, .24), modes(.2, [u(150, 170), u(290, 330), u(520, 600)], [.035, .024, .014], [1, .7, .4], .0008)) for j in range(3)]), .7)
     for i in range(4): save(f'page{i}', add((0, .5 * burst(.3, 1800, 7500, .06, .06)), (.16, .45 * burst(.12, 2600, 9000, .01, .02))), .35)
     for i in range(3): save(f'cloth{i}', burst(.4, 500, 3400, .06, .08), .35)

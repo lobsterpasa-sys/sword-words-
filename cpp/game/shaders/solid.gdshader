@@ -43,6 +43,7 @@ void fragment() {
 	else if (em > 1.5 && em < 2.5) { EMISSION = vec3(1.0, 0.55, 0.2) * 1.6 * lampk * g_expo; }
 	else if (em > 9.5 && em < 10.5) { EMISSION = base * base * mix(2.2, 0.75, lampk) * g_expo; } // грибы и кристаллы
 	else if ((em > 6.5 && em < 7.5) || (em > 10.5 && em < 11.5)) { float k = em > 9.0 ? 1.0 : g_night, p = sin(g_time * (0.9 + mt.w * 0.005) + mt.w); EMISSION = base * 3.2 * k * smoothstep(-0.2, 0.9, p) * g_expo; if (k * p < -0.15) discard; }
+	else if (em > 12.5 && em < 13.5) { float p = pow(max(0.0, sin(g_time * 2.3 + mt.w + g_origin.x)), 6.0); if (p < 0.04) discard; EMISSION = base * 9.0 * p * mix(1.0, 0.35, lampk) * g_expo; } // блеснуло в траве
 	else if (em > 5.5 && em < 6.5) { EMISSION = (g_sky0 * 1.5 + g_sky1 * 0.4) * 1.3; }
 	ALBEDO = clamp(alb, 0.0, 0.92); ROUGHNESS = ro; METALLIC = met; SPECULAR = 0.42;
 	if (room < 0.5) {

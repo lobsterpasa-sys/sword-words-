@@ -7,15 +7,15 @@
 
 namespace five {
 
-std::vector<int> Icons::list(const Props &p) { std::vector<int> l; for (int i = 0; i < int(p.all.size()); i++) if (p.all[i].name.compare(0, 2, "i.") == 0) l.push_back(i); return l; }
+std::vector<int> Icons::list(const Props &p, const std::string &kind) { std::vector<int> l; for (int i = 0; i < int(p.all.size()); i++) if (p.all[i].name.compare(0, 2, kind) == 0) l.push_back(i); return l; }
 bool Icons::open(const String &path, const Props &p) {
 	const std::vector<int> l = list(p); for (int i = 0; i < int(l.size()); i++) at[p.all[l[i]].name.substr(2)] = i; const PackedByteArray b = FileAccess::get_file_as_bytes(path); if (b.is_empty()) return false; Ref<Image> im; im.instantiate(); if (im->load_webp_from_buffer(b) != OK) return false; im->generate_mipmaps(); tex = ImageTexture::create_from_image(im); return true;
 }
 void Icons::draw(CanvasItem *to, const std::string &id, int c, const Rect2 &r, const Color &mod) const { if (tex.is_null()) return; auto it = at.find(id == "book" && c % 5 ? "book" + std::to_string(c % 5) : id); if (it == at.end()) return; to->draw_texture_rect_region(tex, r, Rect2(float(it->second % COLS) * PX, float(it->second / COLS) * PX, PX, PX), mod); }
 
-void Icons::shoot(World &w, Node *parent, const String &out) {
+void Icons::shoot(World &w, Node *parent, const String &out, const std::string &kind) {
 	static const std::set<std::string> LONG = { "knife", "hammer", "axe", "pick", "saw", "shears", "rod", "mirror", "spoon", "pipe", "stick", "dagger", "sword", "mace", "bow", "quill", "arrows" };
-	const Props &p = w.props; const std::vector<int> l = list(p); constexpr int K = 4, Q = PX * K; const int rows = (int(l.size()) + COLS - 1) / COLS; RenderingServer *rs = RenderingServer::get_singleton();
+	const Props &p = w.props; const std::vector<int> l = list(p, kind); constexpr int K = 4, Q = PX * K; const int rows = (int(l.size()) + COLS - 1) / COLS; RenderingServer *rs = RenderingServer::get_singleton();
 	auto *v = memnew(SubViewport); v->set_size(Vector2i(Q, Q)); v->set_use_own_world_3d(true); v->set_transparent_background(true); v->set_update_mode(SubViewport::UPDATE_ALWAYS); v->set_msaa_3d(Viewport::MSAA_4X); parent->add_child(v);
 	Ref<Environment> e; e.instantiate(); e->set_background(Environment::BG_CLEAR_COLOR); e->set_ambient_source(Environment::AMBIENT_SOURCE_DISABLED); e->set_reflection_source(Environment::REFLECTION_SOURCE_DISABLED); e->set_tonemapper(Environment::TONE_MAPPER_FILMIC); e->set_tonemap_white(4.f); auto *cam = memnew(Camera3D); cam->set_environment(e); cam->set_orthogonal(1, .1f, 20); cam->set_position(Vector3(0, 0, 10)); v->add_child(cam); cam->make_current(); rs->camera_set_transform(cam->get_camera_rid(), Transform3D(Basis(), Vector3(0, 0, 10))); /* узлы двигаются только между кадрами, поэтому напрямую */
 	const auto light = [&](const Vector3 &d, const Color &c, float k, bool sh) { auto *q = memnew(DirectionalLight3D); q->set_color(c); q->set_param(Light3D::PARAM_ENERGY, k); q->set_shadow(sh); v->add_child(q); rs->instance_set_transform(q->get_instance(), Transform3D(Basis::looking_at(-d.normalized(), Vector3(0, 1, .001f)), Vector3())); }; light(Vector3(-.52f, .80f, .66f), Color(1, .94f, .84f), 2.5f, false); light(Vector3(.92f, .15f, .30f), Color(.62f, .74f, 1), .95f, false); light(Vector3(-.2f, .35f, -1), Color(1, .84f, .60f), 1.5f, false);

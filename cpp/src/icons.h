@@ -15,9 +15,9 @@ public:
 	/** Нарисовать вещь в прямоугольнике. c — цвет обложки у книг. */
 	void draw(CanvasItem *to, const std::string &id, int c, const Rect2 &r, const Color &mod = Color(1, 1, 1)) const;
 	/** Снять все вещи на лист (только при сборке игры). */
-	static void shoot(World &w, Node *parent, const String &out);
+	static void shoot(World &w, Node *parent, const String &out, const std::string &kind = "i.");
 private:
-	static std::vector<int> list(const Props &p);
+	static std::vector<int> list(const Props &p, const std::string &kind = "i.");
 };
 
 } // namespace five

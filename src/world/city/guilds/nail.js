@@ -98,6 +98,8 @@ export const NAIL = {
   ways: [{ kind: 'cobble', hw: 1.5, p: [[0, D / 2 + 9.2], [0, D / 2 + 5], [0, D / 2 + 0.6]] }],
   h: { zone: 'edge', plank: LOG, fh: [FH], pitch: PITCH, gableFront: true, doorW: 2.3, doorH: 2.75, twin: true, doorStyle: 0, big: true, posts: false, fireW: 2.6, fireD: 0.95, chimZ: 2.6, stairSide: 1, low: 'plank', high: 'plank', plaster: '#d8c49c', stone: STONE, beam: DARK, roof: 'shingle', roofCol: ROOF, accent: '#7a4a2c', sill: '#8f877a', sillLayer: 'flag', roofKind: 'own', roofFn: roof, foot, holes, trim: { wall, door: porch, yard, ownSill: true }, boxes: false, shutters: false, bench: false, jetty: 0, rich: 0.55, loft: attic, lumK: 1.2, dayK: 1.35, skin: { wall: () => ['planks', '#a07c56', { rot: 1 }], floor: () => ['planks', '#8d6b49'] },
     spots: [['desk', 0.15, -4.98, 0, 'vend'], ['buy', 5.2, -6.35, 0, 'vend'], ['cook', 5.95, 3.4, -PI / 2, 'vend'], ['cook', -4.2, -8.0, 0, 'craft'], ['head', -4.35, 1.15, -1.0, 'stand'], ['stand', 1.5, 3.0, -2.3, 'stand'], ['stand', -1.6, 2.6, 2.2, 'stand'], ['stand', -4.9, 6.2, -PI / 2, 'stand'], ['stand', 0.6, -2.7, PI, 'stand'], ['stand', 5.4, -4.5, PI, 'stand']],
+    /** Места испытаний: откуда берут, куда кладут. [вправо, выше (g — от земли), вперёд, куда смотрит] */
+    marks: { pile: [-W / 2 - 0.95, 0.55, 6.2, -PI / 2, 'g'], hearth: [-5.55, 0.42, 2.6, PI / 2], post: [0, 1.35, 2.02, 0], cart: [-8.6, 1.0, D / 2 + 2.7, 0.35, 'g'], kitchen: [4.75, 1.12, 3.3, -PI / 2] },
     slots: [[-9.7, 7.05, PI, 'chop'], [5.95, 14.05, PI, 'craft'], [1.9, 14.7, PI / 2, 'talk', 1], [2.98, 14.7, -PI / 2, 'talk', -1], [-2.2, 12.2, 0.3, 'stand'], [8.7, 13.4, PI, 'stand']] },
 };
 

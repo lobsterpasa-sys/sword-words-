@@ -111,6 +111,18 @@ def lily(sp, seed, H):
         for a in ((0, .9, 1.8) if l < 2 else (0,)): x = np.array([np.cos(a), .35, np.sin(a)]); card(M, o - unit(x) * .11, x, [-np.sin(a) * .4, 1, np.cos(a) * .4], .22, .22, HB['lily'], LH(), 0, 0, .5, 1, -.12, None)
         L.append((None, M))
     return pack3(L, H, .6, 0, .2)
+def brush(sp, seed, H):
+    """Куча хвороста: сухие ветки с сучками, брошенные крест-накрест."""
+    L = []; bk = spc.B['bark_brown_02']
+    for l in range(3):
+        r = np.random.default_rng(seed); W = Mesh(); n = (17, 13, 7)[l]
+        for j in range(n):
+            q = r.uniform(0, 1, 12); a = q[0] * np.pi; d = np.array([np.cos(a), 0, np.sin(a)]); s = .34 + .34 * q[1]; o = np.array([(q[2] - .5) * .3, .02 + H * .8 * (j / n) * (.5 + .5 * q[3]), (q[4] - .5) * .3]); u = np.array([0, 1., 0]); w = np.cross(d, u); R = .007 + .011 * q[5] ** 2; T = [o + d * s * (k - .5) * 2 * .5 + w * .035 * np.sin(k * 5 + q[6] * 6) + u * (.02 * np.sin(k * 7 + q[7] * 6) + (.05 * (k - .5) * (q[8] - .5))) for k in (0, .3, .6, 1)]
+            limb(W, T, [R, R * .9, R * .75, R * .4], (6, 4, 3)[l], bk, (.4, 1.), q[9], (0, .05))
+            if l < 2 and q[10] > .3:
+                for k in (1, 2): e = d * .5 + w * (1 if q[11] > .5 else -1) * .8 + u * .3; limb(W, [T[k], T[k] + e * (.05 + .07 * q[1])], [R * .55, R * .25], (4, 3)[l], bk, (.4, 1.), q[9], (0, .05))
+        L.append((W, None))
+    return pack3(L, H, .4, 0, .8)
 def mushroom(sp, seed, H):
     cap, k = sp['cap'], sp.get('n', 6); L = []
     for l in range(3):
@@ -142,9 +154,9 @@ def shrub(leaf, bloom=None, nb=0, size=.12):
         if bloom: # цветы и плоды — отдельные карточки того же листа невозможны (другой слой), поэтому кладём их в «кору»
             for l in range(3):
                 W = Mesh(); r = np.random.default_rng(seed + 3)
-                for j in range(nb if l < 2 else nb // 2): d = unit(np.abs(r.normal(0, 1, 3)) * [r.choice([-1, 1]), 1, r.choice([-1, 1])]); p = d * [o['R'] * .95, H * .9, o['R'] * .95]; lathe(W, p, [(.001, -size * .5), (size * .5, 0), (.001, size * .5)], (6, 5, 4)[l], BM(), MU[bloom])
+                for j in range(nb if l < 2 else nb // 2): d = unit(np.abs(r.normal(0, 1, 3)) * [r.choice([-1, 1]), 1, r.choice([-1, 1])]); p = d * np.array([o['R'], H, o['R']]) * sp.get('out', .95); lathe(W, p, [(.001, -size * .5), (size * .5, 0), (.001, size * .5)], (6, 5, 4)[l], BM(), MU[bloom])
                 w = W.done(); a = L[l][0]
-                L[l] = (w if a is None else a, L[l][1])
+                L[l] = (w if a is None or sp.get('nowood') else a, L[l][1])
         return pack3(L, H, o['R'], 0, .9)
     return f
 def vine(sp, seed, H):

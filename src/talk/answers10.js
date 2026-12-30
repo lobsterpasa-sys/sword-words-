@@ -472,7 +472,7 @@ Q: Ты же из «$gildN»! Карточку вон из кармана вид
 `;
 
 /** Книга по людям → обычная книга реплик. */
-function turn(src) { const L = []; let who = ''; for (let l of src.split('\n')) { l = l.trim(); if (!l) continue; if (l[0] === '@') { who = l.slice(1); continue; } const m = /^([a-z0-9_]+)(?:\/([a-zA-Z01+\-!^_]+))?: ([\s\S]*)$/.exec(l); if (!m) throw new Error('Не разобрать: ' + l); L.push(`# ${m[1]}\n@${who}${m[2] ? ' ' + m[2] : ''}: ${m[3]}`); } return L.join('\n'); }
+export function turn(src) { const L = []; let who = ''; for (let l of src.split('\n')) { l = l.trim(); if (!l) continue; if (l[0] === '@') { who = l.slice(1); continue; } const m = /^([a-z0-9_]+)(?:\/([a-zA-Z01+\-!^_]+))?: ([\s\S]*)$/.exec(l); if (!m) throw new Error('Не разобрать: ' + l); L.push(`# ${m[1]}\n@${who}${m[2] ? ' ' + m[2] : ''}: ${m[3]}`); } return L.join('\n'); }
 export const GUILDTALK = book(COMMON, book(turn(PEOPLE)));
 
 // ---------- что говорят в зале между собой: [кто, что] ----------

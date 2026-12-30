@@ -1,3 +1,4 @@
+import { METAL } from '../../game/coinage.js';
 import { T, F, P, tint, TAU, spin, open } from './spot.js';
 import { NamedPlan, around, nameOf } from './ruins.js';
 import { stoneBench, lampOnPost, owl } from './decor.js';
@@ -30,7 +31,7 @@ function kiosk(g, y0, w, d, h, m, roof, o = {}) {
 /** Свечи рядком. */
 const candles = (q, L) => { for (const [x, y, z] of L) { q.near.push().move(x, y, z); F.candle(q.near); q.near.pop(); q.flame(x, y + 0.16, z, 0.055, { always: true }); } };
 /** Дары: монеты, хлеб, цветы на уровне y. */
-function gifts(q, x, y, z, w = 0.7) { const g = q.near, r = q.r; for (let i = 0; i < 7; i++) { g.mat('metal', r.pick(['#d3a945', '#b9bcc0', '#b0703c']), { gloss: 0.7 }); g.cyl(x + r.range(-w / 2, w / 2), y, z + r.range(-0.12, 0.12), 0.028, 0.028, 0.008, 8); } g.push().move(x + w * 0.3, y + 0.035, z); g.mat('plaster', '#c98f4e'); g.blob(0, 0, 0, 0.1, 0.05, 0.065, 1, 0.08, r); g.pop(); for (let i = 0; i < 4; i++) { g.mat('leaf', '#7f9a52'); const a = x - w * 0.3 + i * 0.05; g.beam([a, y, z - 0.08], [a + 0.03, y + 0.03, z + 0.14], 0.012, 0.012); g.mat('plain', r.pick(['#d8574a', '#e8d25a', '#8a6fc0', '#f0ece0'])); g.octa(a + 0.03, y + 0.045, z + 0.16, 0.035); } }
+function gifts(q, x, y, z, w = 0.7) { const g = q.near, r = q.r; for (let i = 0; i < 7; i++) { g.mat('metal', r.pick(METAL), { gloss: 0.7 }); g.cyl(x + r.range(-w / 2, w / 2), y, z + r.range(-0.12, 0.12), 0.028, 0.028, 0.008, 8); } g.push().move(x + w * 0.3, y + 0.035, z); g.mat('plaster', '#c98f4e'); g.blob(0, 0, 0, 0.1, 0.05, 0.065, 1, 0.08, r); g.pop(); for (let i = 0; i < 4; i++) { g.mat('leaf', '#7f9a52'); const a = x - w * 0.3 + i * 0.05; g.beam([a, y, z - 0.08], [a + 0.03, y + 0.03, z + 0.14], 0.012, 0.012); g.mat('plain', r.pick(['#d8574a', '#e8d25a', '#8a6fc0', '#f0ece0'])); g.octa(a + 0.03, y + 0.045, z + 0.16, 0.035); } }
 const GIVE = (q, x, y, z, say, ry = PI, label = 'Оставить монетку') => doing(q, x, y, z, label, say, 'coin', { ry, R: 1.8 });
 const S0 = [
   (k) => T.shrine(k.S, ...k.at(0, -1.0), k.yaw, k.c),

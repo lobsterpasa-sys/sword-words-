@@ -38,7 +38,7 @@ function needs(bars, N) { for (const k in bars) { const q = bars[k], v = Math.ro
 const WHAT = { food: 'Утоляет голод', drink: 'Утоляет жажду' };
 /** Чем вещь полезна — одной строкой. */
 function about(s) {
-  const I = ITEMS[s.id], L = [KINDS[I.k]]; if (s.id === 'flask') L.push(s.f ? `воды на ${s.f} ${s.f === 1 ? 'раз' : s.f < 5 ? 'раза' : 'раз'}` : 'пустая: наполните у колодца'); for (const [k, t] of [['f', 'сытость'], ['w', 'вода'], ['hp', 'здоровье'], ['e', 'силы']]) if (I[k] && s.id !== 'flask') L.push(`${t} ${I[k] > 0 ? '+' : '−'}${Math.abs(I[k])}`); if (I.p) L.push(`цена около ${coins(I.p)}`); if (s.w) L.push('краденое, берёт только скупщик'); void WHAT; return L.join(' · ');
+  const I = ITEMS[s.id], L = [KINDS[I.k]]; if (s.id === 'flask') L.push(s.f ? `воды на ${s.f} ${s.f === 1 ? 'раз' : s.f < 5 ? 'раза' : 'раз'}` : 'пустая: наполните у колодца'); for (const [k, t] of [['f', 'сытость'], ['w', 'вода'], ['hp', 'здоровье'], ['e', 'силы']]) if (I[k] && s.id !== 'flask') L.push(`${t} ${I[k] > 0 ? '+' : '−'}${Math.abs(I[k])}`); if (I.p) L.push(`цена около ${coins(I.p, 'g')}`); if (s.w) L.push('краденое, берёт только скупщик'); void WHAT; return L.join(' · ');
 }
 const USE = { eat: 'Съесть', drink: 'Выпить', read: 'Прочитать' };
 

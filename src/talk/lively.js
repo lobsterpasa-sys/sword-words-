@@ -1,7 +1,7 @@
 import { hash01, hashStr } from '../core/rng.js';
 import { angDiff } from '../core/math.js';
 import { nameIn, plural, cap, low } from '../core/ru.js';
-import { number, pat } from './text.js';
+import { number, amount, pat } from './text.js';
 import { mood } from './persona.js';
 import { LANDS } from './lore.js';
 import { like } from '../world/names.js';
@@ -69,7 +69,7 @@ const price = (c, k = 1) => Math.max(3, Math.round((4 + (c.p.rich ?? 0.4) * 20 +
 /** Условленная услуга за монеты: идти следом, открыть секрет, рассказать новость. */
 const errand = (T) => (/ (?:со мной|за мной|в отряд|пойдешь|пойти|проводи|проводишь|служи|охраня|телохранител|наемник|наняться)/.test(T.s) ? 'follow' : / (?:секрет|тайн|признаешься|признайся)/.test(T.s) ? 'secret' : / (?:спой|споешь|песн)/.test(T.s) ? 'sing' : / (?:станцу|танец)/.test(T.s) ? 'dance' : / (?:расскаж|скаж|новост|слух|поделишься)/.test(T.s) ? 'gossip' : '');
 function deal(t, c, T) {
-  const g = t.g, p = c.p, n = number(T.w), what = errand(T); if (c.M.kid) return t.pick(c, 'bribe_no'); if (ROYAL.has(p.job) || (HELP.has(p.job) && what !== 'gossip') || c.R.r < -30) return t.pick(c, 'bribe_no'); if (what === 'follow' && (tied(p) || p.fix || p.act === 'sleep')) return t.pick(c, 'follow_busy'); const cost = price(c, what === 'follow' ? 1.6 : what === 'secret' ? 1.3 : 0.5); if (n === null) { need(t, c, 'bribe', { n: cost, what }); return t.pick(c, 'bribe_ask', { coins: coins(cost) }); } if (n > g.bag.coins) return t.pick(c, 'bribe_none'); if (n < cost) { need(t, c, 'bribe', { n: cost, what }); return t.pick(c, 'bribe_low', { coins: coins(n), need: coins(cost) }); } if (!what && c.M.tr.honest > 0.75) return t.pick(c, 'bribe_no'); need(t, c, 'bribe', { n, what }); return t.pick(c, 'bribe_deal', { coins: coins(n) });
+  const g = t.g, p = c.p, n = amount(T.w), what = errand(T); if (c.M.kid) return t.pick(c, 'bribe_no'); if (ROYAL.has(p.job) || (HELP.has(p.job) && what !== 'gossip') || c.R.r < -30) return t.pick(c, 'bribe_no'); if (what === 'follow' && (tied(p) || p.fix || p.act === 'sleep')) return t.pick(c, 'follow_busy'); const cost = price(c, what === 'follow' ? 1.6 : what === 'secret' ? 1.3 : 0.5); if (n === null) { need(t, c, 'bribe', { n: cost, what }); return t.pick(c, 'bribe_ask', { coins: coins(cost) }); } if (n > g.bag.coins) return t.pick(c, 'bribe_none'); if (n < cost) { need(t, c, 'bribe', { n: cost, what }); return t.pick(c, 'bribe_low', { coins: coins(n), need: coins(cost) }); } if (!what && c.M.tr.honest > 0.75) return t.pick(c, 'bribe_no'); need(t, c, 'bribe', { n, what }); return t.pick(c, 'bribe_deal', { coins: coins(n) });
 }
 /** Когда и куда собирается житель. */
 function plans(t, c, T) {
@@ -107,7 +107,7 @@ Object.assign(H, {
   wayout: (t, c) => { const h = t.g.clock.min / 60, s = show(t, c, { kind: 'need', k: 'out' }); if (h >= 5 && h < 22) return s; if (c.p.job === 'guard') { t.act('gate'); return t.pick(c, 'open_yes'); } return t.pick(c, 'gates_shut') + (s ? ' ' + s : ''); },
   capital: (t, c, q, T) => { const i = t.lore.land(T), L = LANDS[i >= 0 ? i : t.g.realm.i]; return t.pick(c, 'capital', { cityN: L.city, king: L.king }); },
   whohates: (t, c) => { const g = t.g; let b = null, v = -24; for (const i in g.minds.p) { const q = t.list[i], r = q && q !== c.p ? g.minds.of(q).r : 0; if (r < v && t.knowsMan(c.p, q)) { v = r; b = q; } } if (!b) return t.pick(c, 'whohates'); c.who = b.i; return t.pick(c, 'whohates_yes', { who: t.full(b) }); },
-  pockets: simple('pockets'), debt: (t, c) => t.pick(c, c.R.o ? 'debt_ask' : 'debt_none', { coins: coins(c.R.o || 0) }),
+  pockets: simple('pockets'), coinage: simple('coinage'), debt: (t, c) => t.pick(c, c.R.o ? 'debt_ask' : 'debt_none', { coins: coins(c.R.o || 0) }),
   whois: (t, c, q, T) => { if (t.whom(c, T) || t.topic(T) || t.lore.craft(T) || t.lore.place(T) || t.lore.thing(T) || t.lore.land(T) >= 0) return ''; const x = t.unknown(T); if (x && t.g.minds.word(c.p, x)) return ''; return x || /[А-ЯЁ][а-яё]+\s*\??\s*$/.test(T.raw.slice(2)) ? t.pick(c, 'whois_none') : ''; },
   // что делать, что посмотреть
   whattodo: (t, c) => { const L = t.lore.L.filter((q) => !q.wall && q.text && t.lore.dist(q) > 25 && t.lore.dist(q) < 480 && !/^gate/.test(q.key) && !c.said.includes('L' + q.id)).sort((a, b) => t.lore.dist(a) - t.lore.dist(b)).slice(0, 6), k = L.length ? some(t, L) : t.lore.L.find((q) => q.key === 'square'); if (!k) return ''; c.said.push('L' + k.id); if (!t.g.found?.[k.id]) t.mark(k.x, k.z, k.name, k.id); return t.pick(c, 'whattodo', { place: low(k.name), way: wayTo(t, c, { x: k.x, z: k.z, q: k }) }); },

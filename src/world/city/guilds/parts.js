@@ -1,3 +1,4 @@
+import { METAL } from '../../../game/coinage.js';
 import { TAU } from '../../../core/math.js';
 import { tint, mixc } from '../kit.js';
 import * as F from '../furniture.js';
@@ -82,7 +83,7 @@ export function scales(g, s = 1, tilt = 0.1) {
   g.push().scale(s); metal(g, BRASS, 0.65); g.cyl(0, 0, 0, 0.12, 0.09, 0.03, 10, { smooth: true }); g.cyl(0, 0.03, 0, 0.02, 0.014, 0.46, 7, { smooth: true }); g.octa(0, 0.51, 0, 0.03); const L = 0.26; for (const e of [-1, 1]) { const x = e * L * cs(tilt), y = 0.47 + e * L * sn(tilt); g.beam([0, 0.47, 0], [x, y, 0], 0.014, 0.022); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 0.5; g.beam([x, y, 0], [x + cs(a) * 0.085, y - 0.26, sn(a) * 0.085], 0.004, 0.004, [0, 0, 1], false); } g.cyl(x, y - 0.28, 0, 0.055, 0.1, 0.025, 10, { smooth: true, bottom: true, top: false }); g.cyl(x, y - 0.279, 0, 0.05, 0.096, 0.02, 10, { smooth: true }); } g.pop();
 }
 /** Кучка монет. */
-export function coins(g, r, n = 7) { metal(g, '#d8b04a', 0.7); for (let i = 0; i < n; i++) { const a = r.range(0, TAU), d = r.range(0, 0.07), k = r.int(1, 4); g.cyl(cs(a) * d, 0, sn(a) * d, 0.017, 0.017, 0.005 * k, 7, { smooth: true }); } }
+export function coins(g, r, n = 7) { for (let i = 0; i < n; i++) { metal(g, METAL[[0, 1, 0, 2, 0, 1, 0, 1, 2][i % 9]], 0.7); const a = r.range(0, TAU), d = r.range(0, 0.07), k = r.int(1, 4); g.cyl(cs(a) * d, 0, sn(a) * d, 0.017, 0.017, 0.005 * k, 7, { smooth: true }); } }
 /** Полки с добычей: рога, шкуры, склянки, самоцветы, шлемы, грибы. */
 export function lootShelf(g, r, w, h = 2.05, c = '#6d4c32') {
   const d = 0.42, n = Math.max(3, Math.round(h / 0.52)); wood(g, c, 0.75, { rot: 1 }); g.box(-w / 2, 0, 0, w / 2, h, 0.03, 'z'); beam(g, c, 0.9); for (const x of [-w / 2, w / 2]) g.boxc(x, 0, d / 2 + 0.015, 0.06, h + 0.05, d, 'y');

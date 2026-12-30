@@ -27,6 +27,7 @@ import { Pwa } from './pwa.js';
 import { Tour } from './tour.js';
 import { Hints } from './hints.js';
 import { Bag, BELT, make } from './bag.js';
+import { coins } from './money.js';
 import { Needs } from './needs.js';
 import { Hand } from './hand.js';
 import { Drops } from './drops.js';
@@ -230,7 +231,7 @@ export class Game {
   /** Герой без сознания. Упал — очнётся здесь через час; ослаб — его найдут и выходят у ворот. */
   faint(why) {
     const N = this.needs, bad = why !== 'fall' || N.hp <= 0; this.hand.stop(); if (!bad) { this.ui.fade(async () => { this.clock.add(60); this.people.jump = true; this.player.pitch = 0; await breath(); }, () => this.ui.toast('Вы упали с высоты и потеряли сознание. Прошёл час', 'bad', 5)); return; }
-    const cost = Math.min(this.bag.coins, Math.ceil(this.bag.coins * 0.15)); this.ui.fade(async () => { this.clock.add(9 * 60); this.hour = undefined; N.hp = Math.max(N.hp, 45); N.food = Math.max(N.food, 40); N.water = Math.max(N.water, 45); N.rest = Math.max(N.rest, 60); N.tipsy = 0; if (cost) this.bag.pay(cost); const S = this.realm.spawn(this.city); this.player.stand(); await this.place(S.x, null, S.z, S.yaw, 0.03); this.gateInit(); }, () => { this.ui.banner('Вы очнулись', 'Добрые люди нашли вас и выходили', 4.5); if (cost) this.ui.toast(`За лекаря и похлёбку ушло монет: ${cost}`, '', 6); this.save('auto'); });
+    const cost = Math.min(this.bag.coins, Math.ceil(this.bag.coins * 0.15)); this.ui.fade(async () => { this.clock.add(9 * 60); this.hour = undefined; N.hp = Math.max(N.hp, 45); N.food = Math.max(N.food, 40); N.water = Math.max(N.water, 45); N.rest = Math.max(N.rest, 60); N.tipsy = 0; if (cost) this.bag.pay(cost); const S = this.realm.spawn(this.city); this.player.stand(); await this.place(S.x, null, S.z, S.yaw, 0.03); this.gateInit(); }, () => { this.ui.banner('Вы очнулись', 'Добрые люди нашли вас и выходили', 4.5); if (cost) this.ui.toast(`За лекаря и похлёбку: ${coins(cost)}`, '', 6); this.save('auto'); });
   }
 
   // ---------- вещи ----------
@@ -274,7 +275,7 @@ export class Game {
   drinkAt(fill) { const N = this.needs, F = this.bag.slots.filter((s) => s?.id === 'flask'); if (fill) { for (const s of F) s.f = ITEMS.flask.fill; this.bag.touch(); this.audio.ui('splash', 0.35); this.ui.toast('Фляга наполнена', 'good'); return; } if (N.water > 98) { this.ui.toast('Пить не хочется'); return; } N.water = Math.min(100, N.water + 45); this.audio.ui('gulp', 0.8); this.ui.toast('Холодная вода освежает'); }
   // ---------- сон ----------
   /** Лечь в кровать: в трактире — если комната снята, в чужом доме — если пустили. */
-  lie(b) { const why = this.law.bed(this.city.rooms.cur); if (why === 'rent') this.ui.toast('Комната стоит 6 монет. Спросите у хозяина трактира'); else if (why) this.ui.toast('Чужая кровать. Попросите хозяев пустить вас на ночь'); else if (this.cantWait()) this.ui.toast(this.cantWait()); else this.ui.open('sleep', b); }
+  lie(b) { const why = this.law.bed(this.city.rooms.cur); if (why === 'rent') this.ui.toast('Комната стоит 6 бронзовых. Спросите у хозяина трактира'); else if (why) this.ui.toast('Чужая кровать. Попросите хозяев пустить вас на ночь'); else if (this.cantWait()) this.ui.toast(this.cantWait()); else this.ui.open('sleep', b); }
   /** Проспать m минут: силы возвращаются, город живёт дальше. */
   async sleep(m) {
     const ui = this.ui, N = this.needs, c = this.clock; if (this.busy) return; ui.chat.close(); this.hand.stop(); this.audio.ui('cloth'); await ui.fade(async () => { N.pass(m, 'sleep'); N.food = Math.max(N.food, 7); N.water = Math.max(N.water, 7); c.add(m); this.hour = undefined; this.people.jump = true; this.gateInit(); this.tasks.tick(); this.player.pitch = 0; await breath(); }, () => { ui.banner(partOfDay(c.min), `${c.date}, ${hhmm(c.min)}`, 3.6); const D = DREAMS[Math.floor(hash01(c.day, Math.floor(m), 31) * DREAMS.length)]; if (m > 150) ui.toast(D, '', 6); this.stats.slept = (this.stats.slept || 0) + 1; this.save('auto'); });

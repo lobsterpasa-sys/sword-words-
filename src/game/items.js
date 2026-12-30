@@ -1,7 +1,9 @@
 // Каталог вещей. Слова: [именительный, винительный, родительный, родительный множественный].
 // k — род: food еда, drink питьё, tool орудия, arms оружие, mat припасы, wear одежда, gem ценности, toy забавы, book бумаги.
-// p — цена в монетах, st — сколько ложится в одну ячейку. f сытость, w жажда, hp здоровье, e силы.
+// p — цена в бронзовых монетах (счёт денег — money.js), st — сколько ложится в одну ячейку. f сытость, w жажда, hp здоровье, e силы.
 // use — что делает рука: eat, drink, read, swing, play, ring, dice, look, comb.
+
+import { coins } from './money.js';
 
 const I = {}; let order = 0;
 const add = (id, k, words, p, st, o = {}) => { const w = words.split('|'); I[id] = { id, k, n: w[0], acc: w[1] || w[0].toLowerCase(), gen: w[2] || w[1] || w[0].toLowerCase(), many: w[3] || w[2] || w[0].toLowerCase(), p, st, i: order++, ...o }; };
@@ -124,12 +126,12 @@ add('book', 'book', 'Книга|книгу|книги|книг', 15, 1, { use: '
 add('letter', 'book', 'Письмо||письма|писем', 0, 1, { use: 'read' });
 
 later();
-/** Монеты лежат в сундуках стопкой, а у героя уходят в кошель. */
+/** Монеты лежат в сундуках стопкой, а у героя уходят в кошель. Счёт в бронзовых: стопка из 35 — это 3 серебряные и 5 бронзовых. */
 add('coins', 'money', 'Монеты|монеты|монет|монет', 1, 999);
 export const ITEMS = I, IDS = Object.keys(I).filter((k) => k !== 'coins');
 export const KINDS = { food: 'Еда', drink: 'Питьё', tool: 'Орудия и утварь', arms: 'Оружие', mat: 'Припасы', wear: 'Одежда', gem: 'Ценности', toy: 'Забавы', book: 'Бумаги' };
 /** Русское число: one яблоко, few яблока, many яблок. */
 export const plural = (n, one, few, many) => { const a = Math.abs(n) % 100, b = a % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b > 1 && b < 5 ? few : many; };
-export const coins = (n) => `${n} ${plural(n, 'монета', 'монеты', 'монет')}`;
+export { coins };
 /** «Яблоко», «яблоко — 3». */
 export const label = (s) => s.id === 'coins' ? coins(s.n) : (s.t ? `${ITEMS[s.id].n} «${s.t}»` : ITEMS[s.id].n) + (s.n > 1 ? ` × ${s.n}` : '');

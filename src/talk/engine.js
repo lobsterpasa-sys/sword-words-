@@ -11,6 +11,7 @@ import { H, G, reply as answerTo, openShop } from './handlers.js';
 import './lively.js';
 import { like } from '../world/names.js';
 import { coins } from '../game/items.js';
+import { given } from '../game/money.js';
 import { guild } from '../game/guilds.js';
 
 // Разговор. Житель слышит любую фразу: понимает намерения, помнит, о ком и о чём шла речь, отвечает по характеру,
@@ -75,7 +76,7 @@ export class Talk {
   /** Реплика из списка id: по характеру, настроению и без повторов. o — поправки к состоянию, noq — без вопросов. */
   pick(c, id, v = {}, o = {}) {
     const L = typeof id === 'string' ? this.lib.B.get(id) : id; if (!L) { this.miss?.('нет списка ' + id); return ''; }
-    const s = { ...this.state(c), ...o }, got = {}, val = (k) => { if (k in got) return got[k]; let x = k === 'coinsN' ? v.coins : k in v ? v[k] : this.base(c, k); if (typeof x === 'function') x = x(); if (k === 'coins' && x) x = String(x).replace(/1 монета$/, '1 монету'); return got[k] = x === undefined || x === null || x === '' ? null : x; }; if (s.st === 'k') s.own = L.some((q) => q.st.includes('k'));
+    const s = { ...this.state(c), ...o }, got = {}, val = (k) => { if (k in got) return got[k]; let x = k === 'coinsN' ? v.coins : k === 'priceA' ? v.price : k in v ? v[k] : this.base(c, k); if (typeof x === 'function') x = x(); if ((k === 'coins' || k === 'priceA') && x) x = given(x); return got[k] = x === undefined || x === null || x === '' ? null : x; }; if (s.st === 'k') s.own = L.some((q) => q.st.includes('k'));
     const age = (q) => { const i = c.said.lastIndexOf(q.id), n = c.said.length - i; if (i >= 0) return n < 25 ? 0.004 : 0.05; return this.recent.includes(q.id) ? 0.3 : 1; }, fit = (q) => (o.noq && q.q ? 0 : 1) * (q.v.every((k) => val(k) !== null) ? 1 : 0); let W = L.map((q) => (fit(q) ? weight(q, s) * age(q) : 0)); const some = () => W.some((w) => w > 0);
     if (!some()) W = L.map((q) => (fit(q) && !q.job && !q.st && !/[-+!NFMOPREVTSCIXY01WUKJGQZ]/.test(q.c) ? age(q) * out(q, s) : 0)); if (!some() && o.noq) return this.pick(c, id, v, { ...o, noq: false }); if (!some()) W = L.map((q) => (q.v.every((k) => val(k) !== null) && !q.job && !!s.why === q.c.includes('Y') && !/[FMOPREVTSCIXWUKJGQZ]/.test(q.c) ? age(q) * 0.5 * out(q, s) : 0)); if (!some()) { if (!o.quiet) this.miss?.('пусто ' + (typeof id === 'string' ? id : 'тема')); return ''; }
     let x = this.r.next() * W.reduce((a, b) => a + b, 0), i = 0; for (; i < W.length - 1; i++) if ((x -= W[i]) <= 0) break; while (!W[i]) i--; const q = L[i]; c.said.push(q.id); if (c.said.length > 80) c.said.shift(); this.recent.push(q.id); if (this.recent.length > 50) this.recent.shift(); if (typeof id === 'string') c.id = id; return PLAIN.has(id) ? fill(q.t, c.p.female, got, false, this.she) : this.put(c, q.t, got);

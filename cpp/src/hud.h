@@ -20,10 +20,14 @@ public:
 	void cell(CanvasItem *to, const Rect2 &r, const Cell &c, int look = 0, const String &key = String(), const String &price = String()) const;
 	/** Строка: at −1 — от точки вправо, 0 — посередине, 1 — влево. edge — толщина обводки. */
 	void write(CanvasItem *to, const Ref<Font> &f, const Vector2 &p, const String &s, int size, const Color &c, int at = -1, int edge = 0) const;
+	/** Монета из металла k: 0 — бронза с колосом, 1 — серебро с башней, 2 — золото с короной. c — середина, r — радиус. */
+	void coin(CanvasItem *to, const Vector2 &c, float r, int k, float a = 1) const;
+	/** Сумма монетами: «1 золотая 2 серебряные 5 бронзовых». n — в бронзовых: десять бронзовых — серебряная, десять серебряных — золотая. Возвращает ширину; to = nullptr — только измерить. */
+	float money(CanvasItem *to, const Vector2 &p, int n, int size, const Color &c, int at = -1, int edge = 0) const;
 	/** Здоровье, сытость, вода, силы. */
 	void needs(CanvasItem *to, const Rect2 &r, const float v[4], double t) const;
 private:
-	Ref<StyleBoxFlat> box, sel, cur, hot, tag;
+	Ref<StyleBoxFlat> box, sel, cur, hot, tag; Ref<Texture2D> mint[3];
 };
 
 /** Пояс внизу экрана: восемь вещей под рукой, полоски сил, кошелёк. */

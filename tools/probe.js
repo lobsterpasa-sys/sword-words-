@@ -33,6 +33,7 @@ globalThis.probe = (g) => {
     if (k === 'hold') { const t = G.force(a); if (b && t) t.S.forEach((q) => { q.ok = 1; }); G.sync(true); return [t ? `# взято: ${t.t}` : `oops ${a} не составилось`]; }
     if (k === 'pay') { const m = g.bag.coins, c = clerk(), t = T0(); pay = [m, t.k]; return ['hour 10', ...home(), 'wait 2.5', `person ${c.i}`, 'wait .4', `do gact ["desk","${G.my.g}"]`, 'wait .5', 'window Сдать', 'wait .5', 'plan ["paid"]']; }
     if (k === 'paid') return [g.bag.coins > pay[0] ? `# ${pay[1]}: выполнено, +${g.bag.coins - pay[0]} монет, очков ${G.my.pts}` : `oops ${pay[1]}: не заплатили`, 'log', 'key Escape', 'wait .3'];
+    if (k === 'coins') { g.bag.coins = a; g.bag.touch(); return ['wait .2']; }
     if (k === 'hand') { /* вещь в руку: plan ["hand","rod",1] */ g.bag.slots[0] = null; g.bag.slots[0] = make(a, b || 1, {}); g.bag.touch(); g.select(-1); g.select(0); return ['wait .5']; }
     if (k === 'bagged') return [`# в рюкзаке: ${g.bag.slots.filter(Boolean).map((s) => `${s.id}×${s.n}`).join(' ')}`];
     return next(a);

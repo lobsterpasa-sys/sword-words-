@@ -1,4 +1,5 @@
 import { ITEMS, KINDS, coins, label } from '../game/items.js';
+import { shine } from '../game/money.js';
 import { BELT, put, shift, twin } from '../game/bag.js';
 
 // Окно с вещами: рюкзак, открытый сундук или лавка. Здесь правила — что можно положить, купить, украсть; ячейки рисует тело.
@@ -7,9 +8,9 @@ import { BELT, put, shift, twin } from '../game/bag.js';
 const USE = { eat: 'Съесть', drink: 'Выпить', read: 'Прочитать' };
 /** Чем вещь полезна — одной строкой. */
 export function about(s) {
-  const I = ITEMS[s.id], L = [KINDS[I.k]]; if (s.id === 'flask') L.push(s.f ? `воды на ${s.f} ${s.f > 1 && s.f < 5 ? 'раза' : 'раз'}` : 'пустая: наполните у колодца'); for (const [k, t] of [['f', 'сытость'], ['w', 'вода'], ['hp', 'здоровье'], ['e', 'силы']]) if (I[k] && s.id !== 'flask') L.push(`${t} ${I[k] > 0 ? '+' : '−'}${Math.abs(I[k])}`); if (I.p) L.push(`цена около ${coins(I.p)}`); if (s.w) L.push('краденое, берёт только скупщик'); return L.join(' · ');
+  const I = ITEMS[s.id], L = [KINDS[I.k]]; if (s.id === 'flask') L.push(s.f ? `воды на ${s.f} ${s.f > 1 && s.f < 5 ? 'раза' : 'раз'}` : 'пустая: наполните у колодца'); for (const [k, t] of [['f', 'сытость'], ['w', 'вода'], ['hp', 'здоровье'], ['e', 'силы']]) if (I[k] && s.id !== 'flask') L.push(`${t} ${I[k] > 0 ? '+' : '−'}${Math.abs(I[k])}`); if (s.id === 'coins') L.push('10 бронзовых = 1 серебряная, 10 серебряных = 1 золотая'); else if (I.p) L.push(`цена около ${coins(I.p, 'g')}`); if (s.w) L.push('краденое, берёт только скупщик'); return L.join(' · ');
 }
-const cell = (s) => (s ? [s.id, s.n, s.c || 0, s.w ? 1 : 0, s.id === 'flask' ? s.f / ITEMS.flask.fill : -1] : 0);
+const cell = (s) => (s ? [s.id, s.n, s.id === 'coins' ? shine(s.n) : s.c || 0, s.w ? 1 : 0, s.id === 'flask' ? s.f / ITEMS.flask.fill : -1] : 0);
 
 export class Window {
   constructor(g) { this.g = g; this.on = false; this.cur = null; this.box = this.shop = null; this.do = {}; }

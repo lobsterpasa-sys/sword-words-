@@ -11,7 +11,7 @@ std::vector<int> Icons::list(const Props &p, const std::string &kind) { std::vec
 bool Icons::open(const String &path, const Props &p) {
 	const std::vector<int> l = list(p); for (int i = 0; i < int(l.size()); i++) at[p.all[l[i]].name.substr(2)] = i; const PackedByteArray b = FileAccess::get_file_as_bytes(path); if (b.is_empty()) return false; Ref<Image> im; im.instantiate(); if (im->load_webp_from_buffer(b) != OK) return false; im->generate_mipmaps(); tex = ImageTexture::create_from_image(im); return true;
 }
-void Icons::draw(CanvasItem *to, const std::string &id, int c, const Rect2 &r, const Color &mod) const { if (tex.is_null()) return; auto it = at.find(id == "book" && c % 5 ? "book" + std::to_string(c % 5) : id); if (it == at.end()) return; to->draw_texture_rect_region(tex, r, Rect2(float(it->second % COLS) * PX, float(it->second / COLS) * PX, PX, PX), mod); }
+void Icons::draw(CanvasItem *to, const std::string &id, int c, const Rect2 &r, const Color &mod) const { if (tex.is_null()) return; auto it = at.find(look_of(id, c)); if (it == at.end()) return; to->draw_texture_rect_region(tex, r, Rect2(float(it->second % COLS) * PX, float(it->second / COLS) * PX, PX, PX), mod); }
 
 void Icons::shoot(World &w, Node *parent, const String &out, const std::string &kind) {
 	static const std::set<std::string> LONG = { "knife", "hammer", "axe", "pick", "saw", "shears", "rod", "mirror", "spoon", "pipe", "stick", "dagger", "sword", "mace", "bow", "quill", "arrows" };

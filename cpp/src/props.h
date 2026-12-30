@@ -6,14 +6,17 @@
 
 namespace five {
 
+/** Имя картинки и модели: у книг — по цвету, у кучки монет — по металлу (бронза, серебро, золото). */
+inline std::string look_of(const std::string &id, int c) { return id == "book" && c % 5 ? id + std::to_string(c % 5) : id == "coins" && c % 3 ? id + std::to_string(c % 3) : id; }
+
 struct Prop { std::string name; Ref<ArrayMesh> mesh; AABB box; };
 
 class Props {
 public:
 	std::vector<Prop> all; const Looks *looks = nullptr;
 	bool open(const String &path, const Looks *l); int find(const std::string &name) const { const auto it = ids.find(name); return it == ids.end() ? -1 : it->second; }
-	/** Модель вещи из рюкзака: у книг — по цвету. */
-	int item(const std::string &id, int c = 0) const { if (id == "book" && c % 5) { const int k = find("i.book" + std::to_string(c % 5)); if (k >= 0) return k; } return find("i." + id); }
+	/** Модель вещи из рюкзака. */
+	int item(const std::string &id, int c = 0) const { return find("i." + look_of(id, c)); }
 private:
 	std::unordered_map<std::string, int> ids;
 };

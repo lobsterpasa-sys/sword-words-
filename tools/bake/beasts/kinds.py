@@ -21,8 +21,8 @@ def off(a, *d): return tuple(np.add(a, d))
 def sums(B, at, *names): return sum(B[:, i] for n, i in at.items() if any(n.startswith(q) for q in names))
 def tabby(P, N, B, at):
     """Полосы кошки: поперёк спины, кольцами на лапах и хвосте, от глаз по щекам, буквой «М» на лбу."""
-    x, y, z = P.T; leg = sums(B, at, 'arm', 'fore', 'cannon', 'hoof', 'shin', 'hock', 'pad') + sums(B, at, 'thigh') * .55 + sums(B, at, 'blade') * .3; tail = sums(B, at, 'tail'); head = sums(B, at, 'head', 'jaw', 'ear'); trunk = np.clip(1 - leg - tail - head, 0, 1); up = np.clip((N[:, 1] - .15) / .45, 0, 1); hp = up * np.abs(x) / .0098 + (1 - up) * (y / .0125 + z / .05)
-    ph = trunk * z / .024 + leg * y / .019 + tail * z / .034 + head * hp; st = trunk * np.clip((N[:, 1] + .75) / .5, 0, 1) + leg * .8 + tail + head * np.clip((.2135 - z) / .012, 0, 1) * .85; return ph, st
+    x, y, z = P.T; leg = sums(B, at, 'arm', 'fore', 'cannon', 'hoof', 'shin', 'hock', 'pad') + sums(B, at, 'thigh') * .55 + sums(B, at, 'blade') * .3; tail = sums(B, at, 'tail'); head = sums(B, at, 'head', 'jaw', 'ear'); trunk = np.clip(1 - leg - tail - head, 0, 1); up = np.clip((N[:, 1] - .15) / .45, 0, 1); hp = up * np.abs(x) / .0098 + (1 - up) * (y / .0150 + z / .05)
+    ph = trunk * z / .031 + leg * y / .025 + tail * z / .042 + head * hp; st = trunk * np.clip((N[:, 1] + .75) / .5, 0, 1) + leg * .8 + tail + head * np.clip((.2135 - z) / .012, 0, 1) * .85; return ph, st
 
 
 def cat():
@@ -59,5 +59,5 @@ KINDS = {'cat': cat}
 P0 = dict
 ACTS = {
     # strand — прядей на метр, shag — длина шерсти к написанной, sheen — блеск, spot — размер пятна (м); позы: y — высота таза к обычной, повороты в рад (плюс — носом вниз), f — перёд, h — зад, a — наклон пясти
-    'cat': dict(strand=430, shag=1.0, sheen=.6, spot=.05, tail=.10, breath=2.4, ease=4.2, pose=dict(stand=P0(neck1=.16, neck2=.04, t0=.25, t1=.10), sit=P0(y=.36, pitch=-.80, loin=.10, chest=.30, neck1=.22, neck2=.05, fz=-.004, hz=.067, ha=-1.10, t0=.62, t1=.10, side=.34, hx=.008), lie=P0(y=.47, pitch=.02, loin=-.04, chest=.02, neck1=-.02, fz=.060, fa=-1.30, fx=-.004, hz=.080, hx=.012, ha=-1.10, t0=-.32, t1=.10, side=.36), eat=P0(y=.92, pitch=.16, chest=.22, neck1=.62, neck2=.42, head=.62, hz=.02, t0=.15, t1=.06), crouch=P0(y=.62, pitch=.03, chest=.05, neck1=.12, neck2=-.10, fz=.012, hz=.055, ha=-.45, t0=-.20, t1=.05), held=P0(y=1.0, pitch=-.25, loin=.30, chest=.20, neck1=.05, neck2=.02, fz=.035, fy=.050, fa=.55, hz=.060, hy=.075, ha=-.35, t0=-.7, t1=-.10, side=.12))),
+    'cat': dict(strand=430, shag=1.0, sheen=.6, spot=.05, tail=.10, breath=2.4, ease=4.2, pose=dict(stand=P0(neck1=.16, neck2=.04, t0=.25, t1=.10), sit=P0(y=.38, z=.022, pitch=-1.02, loin=.06, chest=.44, neck1=.30, neck2=.10, fz=-.036, hz=.078, ha=-1.16, t0=.86, t1=.10, side=.36, hx=.010), lie=P0(y=.43, pitch=.05, loin=-.06, chest=-.02, neck1=.06, neck2=.04, fz=.050, fa=-1.36, fx=-.010, hz=.086, hx=.014, ha=-1.20, t0=-.36, t1=.12, side=.42), eat=P0(y=.92, pitch=.16, chest=.22, neck1=.62, neck2=.42, head=.62, hz=.02, t0=.15, t1=.06), crouch=P0(y=.62, pitch=.03, chest=.05, neck1=.12, neck2=-.10, fz=.012, hz=.055, ha=-.45, t0=-.20, t1=.05), held=P0(y=1.0, pitch=-.25, loin=.30, chest=.20, neck1=.05, neck2=.02, fz=.035, fy=.050, fa=.55, hz=.060, hy=.075, ha=-.35, t0=-.7, t1=-.10, side=.12))),
 }

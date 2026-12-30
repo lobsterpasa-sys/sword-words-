@@ -114,6 +114,8 @@ export class Guild {
     const g = this.g, q = this.my && this.board(this.my.g).L.find((x) => x.id === id); if (!q) return ''; const no = this.why(q); if (no) { g.ui.toast(no, 'bad'); return no; } const t = JSON.parse(JSON.stringify(q)); delete t.by; delete t.at; t.took = g.clock.day; t.till = g.clock.abs + TERM[t.r] * D1; if (t.item) { const { n = 1, back, ...o } = t.item, s = make(o.id, n, { ...(o.t ? { t: o.t } : {}), ...(o.b ? { b: o.b } : {}) }); if (!g.bag.room(s)) { g.ui.toast('В рюкзаке нет места для вещей к заданию', 'bad'); return 'нет места'; } g.give(s); void back; }
     this.T.push(t); this.track = t.id; this.last = [t.k, ...this.last.filter((k) => k !== t.k)].slice(0, 2); g.audio.ui('page'); g.ui.toast(`Задание взято: ${t.t}`, 'good', 5); this.note(`Взято: ${t.t}`); this.sync(true); g.save(); return '';
   }
+  /** Для проверок (tools/probe.js): взять дело нужного вида. */
+  force(k) { const g = this.my.g, b = this.board(g), P = KINDS[k] || CROWN[k]; for (let i = 0; i < 40; i++) { const t = P.make(new Bench(this, g, new RNG(`проба${k}${i}${this.today}`))); if (!t) continue; const q = { id: `x${this.today}${b.L.length}`, k, g, r: P.r ?? E, day: this.today, ...t, t: t.t[IX[g]] }; b.L.push(q); this.take(q.id); return this.T.find((x) => x.id === q.id) || null; } return null; }
   /** Отказаться от дела: выданное вернуть, репутация немного упадёт. */
   quit(id, late) { const g = this.g, i = this.T.findIndex((t) => t.id === id); if (i < 0) return; const t = this.T[i]; this.T.splice(i, 1); this.giveBack(t); this.drop_(t); this.rep[t.g] = (this.rep[t.g] || 0) - 2; if (this.my) this.my.pts = max(0, this.my.pts - (late ? 4 : 2)); this.note(`${late ? 'Срок вышел' : 'Отказ'}: ${t.t}`); if (late) g.ui.toast(`Срок вышел: ${t.t}`, 'bad', 6); const q = this.B[t.g]?.L.find((x) => x.id === id); if (q) q.done = 1; this.sync(true); g.save(); }
   giveBack(t) { const b = this.g.bag; if (!t.item) return; const n = t.item.n || 1; if (t.item.id === 'letter' || t.item.id === 'parcel') { for (let i = 0; i < b.slots.length; i++) { const s = b.slots[i]; if (s?.id === t.item.id && s.t === t.item.t) { b.slots[i] = null; b.touch(); } } } else if (t.item.back) b.drop(t.item.id, n); }
@@ -128,12 +130,12 @@ export class Guild {
   step(t) { let a = 0; t.S.forEach((s, i) => { if (s.ok) a = i + 1; }); for (let i = a; i < t.S.length; i++) { const s = t.S[i]; if (s.k === 'have' && this.has(s)) continue; return s; } return null; }
   ready(t) { return !this.step(t); }
   /** Шаг выполнен. */
-  ok(t, s) { s.ok = 1; const g = this.g, n = this.step(t); g.audio.ui(n ? 'item' : 'good', 0.8); if (!n) g.ui.toast(`Готово: ${t.t}. Доложите в гильдии`, 'good', 6); g.dirtySince += 5; this.sync(true); }
+  ok(t, s) { s.ok = 1; const g = this.g, n = this.step(t); g.audio.ui(n ? 'item' : 'good', 0.8); if (!n) g.ui.toast(`Готово: ${t.t}${/[!?.…]$/.test(t.t) ? '' : '.'} Доложите в гильдии`, 'good', 6); g.dirtySince += 5; this.sync(true); }
   /** Строка для экрана: что делать сейчас. */
   line(t) {
     const s = this.step(t); if (!s) return `Доложить в гильдии: ${this.short(t.g)}`; switch (s.k) {
       case 'have': return s.id2 ? `${s.t}: ${low(ITEMS[s.id].n)} ${min(s.n, this.count(s.id))}/${s.n}, ${low(ITEMS[s.id2].n)} ${min(s.n2, this.count(s.id2))}/${s.n2}` : `${s.t} ${min(s.n, this.count(s.id))}/${s.n}`;
-      case 'spots': return s.L.length > 1 ? `${s.t} ${(s.done || []).length}/${s.L.length}${s.when === 'night' && !this.dark() ? ' (с 22 до 4 часов)' : ''}` : s.t; case 'water': return this.load_?.of === t.id ? `Ведро полно: отнести к двери, не бежать (${s.q || 0}/${s.n})` : `${s.t} ${s.q || 0}/${s.n}: набрать ведро у колодца`; case 'poll': return `${s.t} ${(s.done || []).length}/${s.n}`; case 'round': return `${s.t} ${(s.done || []).length}/${s.L.length}`; case 'lead': return s.on ? `Проводить до места: ${s.to}` : s.t; case 'cat': return this.load_?.k === 'cat' ? 'Кот на руках' : s.t; default: return s.t; }
+      case 'spots': return s.L.length > 1 ? `${s.t} ${(s.done || []).length}/${s.L.length}${s.when === 'night' && !this.dark() ? ' (с 22 до 4 часов)' : ''}` : s.t; case 'water': return this.load_?.of === t.id ? `Ведро полно: отнести к двери, не бежать (${s.q || 0}/${s.n})` : `${s.t} ${s.q || 0}/${s.n}: набрать ведро у колодца`; case 'poll': return `${s.t} ${(s.done || []).length}/${s.n}`; case 'round': return `${s.t} ${(s.done || []).length}/${s.L.length}`; case 'lead': return s.on ? `Проводить до места: ${s.to}` : s.t; case 'cat': return this.load_?.k === 'cat' ? `${s.n} на руках: отнести домой` : s.t; default: return s.t; }
   }
   dark() { const m = this.g.clock.min; return m >= 1320 || m < 240; }
   /** Что задание просит от этого человека: [дело, шаг, что сказать]. */

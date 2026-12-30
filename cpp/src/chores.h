@@ -24,7 +24,7 @@ public:
 	/** Руки заняты: рисует их сам. free — обычная вещь уже убрана из рук. */
 	bool hands(float dt, const Transform3D &C, float W, float H, RID sc, bool in, bool free, Hands &arms, const Vector3 &sway); void drop_hands() { tool.hide(); held.hide(); lap.update(0, Vector3(), false); k = 0; pose.clear(); }
 	/** Удочка в руке: как её наклонить и где кончик. */
-	bool fishing() const { return rod.st > 0; } void rod_pose(float &x, float &y, float &z, float &rx, float &ry) const; void rod_line(const Vector3 &tip, RID sc); void cast(); void pull(); void reel() { rod.st = 0; }
+	bool fishing() const { return rod.st > 0; } bool biting() const { return rod.st == 3; } String rod_now() const { return itos(rod.st); } void rod_pose(float &x, float &y, float &z, float &rx, float &ry) const; void rod_line(const Vector3 &tip, RID sc); void cast(); void pull(); void reel() { rod.st = 0; }
 	/** Пропавший кот: сидит, пугается бегущих, идёт на угощение. */
 	struct Stray { bool on = false; String id, name; int coat = -1; double x = 0, z = 0, nx = 0, nz = 0; float y = 0, ny = 0, nyaw = 0, yaw = 0, t = 0, mew = 4, dir = 0; int worn = -1, mood = 0; /* 0 сидит, 1 удирает, 2 идёт на угощение, 3 ест, 4 трётся рядом */ bool fresh = false; Beast b; } cat; Beast lap; /* кот на руках */ int lap_coat = 0; void prowl(float dt, bool live);
 	struct { bool on = false; int kind = 0; String id, act; std::string what; int64_t crop = 0; double x = 0, z = 0, px = 0, pz = 0; float y = 0, H = 0, t = 0, sec = 1; } job; void start(const Hit &h); float still = -1; /* для снимков: дело замерло на этой доле */

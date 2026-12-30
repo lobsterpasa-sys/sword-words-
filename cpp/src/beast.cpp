@@ -43,7 +43,7 @@ RID Beasts::fur(Breed &b) { if (made != shells) { for (auto &q : all) if (q->fur
 
 Coat coat_of(const std::string &b, int n) {
 	Coat c; const auto C = [](float r, float g, float q) { return Color(r, g, q); }; c.odd = n * .37f;
-	if (b == "cat") { static const float E[4][3] = { { .74f, .52f, .12f }, { .80f, .68f, .12f }, { .55f, .64f, .20f }, { .38f, .58f, .76f } }; n &= 3; c.eye = C(E[n][0], E[n][1], E[n][2]); if (n == 0) { c.a = C(.80f, .50f, .25f); c.b = C(.62f, .32f, .13f); c.c = C(.95f, .92f, .86f); c.stripe = .85f; c.white = .95f; } else if (n == 1) { c.a = C(.10f, .092f, .095f); c.b = C(.07f, .065f, .068f); c.c = C(.14f, .13f, .13f); c.white = .4f; } else if (n == 2) { c.a = C(.58f, .53f, .46f); c.b = C(.20f, .175f, .15f); c.c = C(.84f, .80f, .73f); c.stripe = 1; c.white = .72f; } else { c.a = C(.93f, .91f, .87f); c.b = C(.46f, .45f, .45f); c.c = C(.95f, .93f, .90f); c.patch = .004f; c.white = 1; } }
+	if (b == "cat") { static const float E[4][3] = { { .74f, .52f, .12f }, { .80f, .68f, .12f }, { .55f, .64f, .20f }, { .38f, .58f, .76f } }; n &= 3; c.eye = C(E[n][0], E[n][1], E[n][2]); if (n == 0) { c.a = C(.87f, .63f, .41f); c.b = C(.72f, .44f, .235f); c.c = C(.97f, .94f, .89f); c.stripe = .85f; c.white = .95f; } else if (n == 1) { c.a = C(.10f, .092f, .095f); c.b = C(.07f, .065f, .068f); c.c = C(.14f, .13f, .13f); c.white = .4f; } else if (n == 2) { c.a = C(.64f, .59f, .52f); c.b = C(.27f, .24f, .21f); c.c = C(.88f, .85f, .79f); c.stripe = .92f; c.white = .72f; } else { c.a = C(.93f, .91f, .87f); c.b = C(.46f, .45f, .45f); c.c = C(.95f, .93f, .90f); c.patch = .004f; c.white = 1; } }
 	return c;
 }
 

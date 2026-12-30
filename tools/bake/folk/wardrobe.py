@@ -51,29 +51,33 @@ def wear(fn): W[fn.__name__] = fn; return fn
 # ——— мужское ———
 def notch(d, w=.0045): return lambda P, a: slit(P, a, w, y1=d) # разрез у ворота
 @wear
-def tunic(): return make('tunic', 1, under=['trousers'], belts=[(1.04,)], hem=.60, neck=-.004, ease=lambda y, a: .026 + .012 * ss(1.3, 1.05, y), flare=lambda y, a: .13 * ss(1.0, .55, y), arm_ease=arm(.022, .018, .014, .010, .009), warp=notch(.105), lace=(.0045, 1.30, 1.6, .016))
+def tunic(): return make('tunic', 1, under=['trousers'], belts=[(1.04,)], hem=.60, neck=-.013, ease=lambda y, a: .026 + .012 * ss(1.3, 1.05, y), flare=lambda y, a: .13 * ss(1.0, .55, y), arm_ease=arm(.022, .018, .014, .010, .009), warp=notch(.105), lace=(.0045, 1.30, 1.6, .016))
 @wear
-def shirt(): return make('shirt', 1, under=['trousers'], hem=.80, neck=-.006, ease=lambda y, a: .032 + .016 * ss(1.3, 1.0, y), flare=lambda y, a: .025 * ss(1.0, .75, y), arm_ease=arm(.030, .030, .028, .024, .010), warp=notch(.15, .005), lace=(.005, 1.25, 1.6, .034))
+def shirt(): return make('shirt', 1, under=['trousers'], hem=.80, neck=-.012, ease=lambda y, a: .032 + .016 * ss(1.3, 1.0, y), flare=lambda y, a: .025 * ss(1.0, .75, y), arm_ease=arm(.030, .030, .028, .024, .010), warp=notch(.15, .005), lace=(.005, 1.25, 1.6, .034))
 @wear
-def longtunic(): return make('longtunic', 1, under=['trousers'], belts=[(1.02,)], hem=.33, neck=-.004, ease=lambda y, a: .028 + .012 * ss(1.3, 1.05, y), flare=lambda y, a: .18 * ss(1.0, .35, y), arm_ease=arm(.022, .018, .015, .011, .009), warp=notch(.105), lace=(.0045, 1.30, 1.6, .016))
+def rolled(): return make('rolled', 1, under=['trousers'], hem=.80, sleeve=.56, neck=-.010, ease=lambda y, a: .032 + .016 * ss(1.3, 1.0, y), flare=lambda y, a: .025 * ss(1.0, .75, y), arm_ease=arm(.030, .030, .015, .0095, .0095), warp=notch(.15, .005), lace=(.005, 1.25, 1.6, .034))
 @wear
-def robe(): return make('robe', 1, under=['trousers'], belts=[(1.03, .008, .014, 6e-7)], hem=.105, neck=-.004, ease=lambda y, a: .034 + .015 * ss(1.3, 1.05, y), flare=lambda y, a: .19 * ss(1.05, .1, y), arm_ease=arm(.026, .028, .034, .048, .060), sim=dict(steps=320))
+def linen(): return make('linen', 1, under=['trousers'], hem=.86, neck=-.025, ease=lambda y, a: .010 + .004 * ss(1.3, 1.0, y), arm_ease=arm(.012, .010, .008, .006, .0055), warp=notch(.10), lace=(.0045, 1.30, 1.6, .014), sim=dict(steps=220))
+@wear
+def longtunic(): return make('longtunic', 1, under=['trousers'], belts=[(1.02,)], hem=.33, neck=-.013, ease=lambda y, a: .028 + .012 * ss(1.3, 1.05, y), flare=lambda y, a: .18 * ss(1.0, .35, y), arm_ease=arm(.022, .018, .015, .011, .009), warp=notch(.105), lace=(.0045, 1.30, 1.6, .016))
+@wear
+def robe(): return make('robe', 1, under=['trousers'], belts=[(1.03, .008, .014, 6e-7)], hem=.115, neck=-.012, ease=lambda y, a: .034 + .015 * ss(1.3, 1.05, y), flare=lambda y, a: .19 * ss(1.05, .1, y), arm_ease=arm(.026, .028, .034, .048, .060), sim=dict(steps=320))
 @wear
 def gambeson(): return make('gambeson', 1, under=['trousers'], belts=[(1.03, .012, .012, 3e-7)], hem=.66, neck=-.016, ease=lambda y, a: .020 + .004 * ss(1.3, 1.05, y), flare=lambda y, a: .05 * ss(1.0, .66, y), arm_ease=arm(.020, .017, .015, .012, .010), grow=.004, sim=dict(bend=2e-8, stretch=5e-9, steps=220))
 @wear
-def mail(): return make('mail', 1, under=['trousers'], belts=[(1.03, .010, .014, 5e-7)], hem=.70, sleeve=.44, neck=-.006, ease=lambda y, a: .028, flare=lambda y, a: .035 * ss(1.0, .7, y), arm_ease=arm(.026, .026, .026, .026, .026), sim=dict(bend=2e-6, stretch=8e-9, g=14))
+def mail(): return make('mail', 1, under=['trousers'], belts=[(1.03, .010, .014, 5e-7)], hem=.70, sleeve=.44, neck=-.014, ease=lambda y, a: .028, flare=lambda y, a: .035 * ss(1.0, .7, y), arm_ease=arm(.026, .026, .026, .026, .026), sim=dict(bend=2e-6, stretch=8e-9, g=14))
 @wear
-def vest(): return make('vest', 1, under=['shirt'], hem=.84, sleeve=0, neck=.010, neck_front=.030, ease=lambda y, a: .034 + .010 * ss(1.2, 1.0, y), flare=lambda y, a: .05 * ss(1.0, .84, y), warp=lambda P, a: np.maximum(armhole(P, 1, .004, -.038), slit(P, a, .030, 3)), lace=(.030, .92, 1.6, .03), sim=dict(bend=4e-8, steps=200))
+def vest(): return make('vest', 1, under=['shirt'], hem=.84, sleeve=0, neck=.002, neck_front=.034, ease=lambda y, a: .034 + .010 * ss(1.2, 1.0, y), flare=lambda y, a: .05 * ss(1.0, .84, y), warp=lambda P, a: np.maximum(armhole(P, 1, .004, -.038), slit(P, a, .030, 3)), lace=(.030, .92, 1.6, .03), sim=dict(bend=4e-8, steps=200))
 @wear
-def jerkin(): return make('jerkin', 1, under=['tunic'], belts=[(1.04, .020, .014, 6e-8)], hem=.80, sleeve=0, neck=.004, neck_front=.016, ease=lambda y, a: .030 + .006 * ss(1.2, 1.0, y), flare=lambda y, a: .07 * ss(1.03, .80, y), warp=lambda P, a: np.maximum(armhole(P, 1, .0, -.038), slit(P, a, .006)), lace=(.006, 1.02, 1.6, .008), sim=dict(bend=2.5e-8, steps=200))
+def jerkin(): return make('jerkin', 1, under=['tunic'], belts=[(1.04, .020, .014, 6e-8)], hem=.80, sleeve=0, neck=-.004, neck_front=.016, ease=lambda y, a: .030 + .006 * ss(1.2, 1.0, y), flare=lambda y, a: .07 * ss(1.03, .80, y), warp=lambda P, a: np.maximum(armhole(P, 1, .0, -.038), slit(P, a, .006)), lace=(.006, 1.02, 1.6, .008), sim=dict(bend=2.5e-8, steps=200))
 @wear
-def tabard(): return make('tabard', 1, belts=[(1.03, .040, .014, 6e-7)], under=['mail'], hem=.56, sleeve=0, neck=-.002, ease=lambda y, a: .050, flare=lambda y, a: .04 * ss(1.0, .5, y), warp=lambda P, a: np.maximum(armhole(P, 1, .012), side(P, a, 1.03, .05)), sim=dict(bend=6e-7))
+def tabard(): return make('tabard', 1, belts=[(1.03, .040, .014, 6e-7)], under=['mail'], hem=.56, sleeve=0, neck=-.010, ease=lambda y, a: .050, flare=lambda y, a: .04 * ss(1.0, .5, y), warp=lambda P, a: np.maximum(armhole(P, 1, .0, -.022), side(P, a, 1.24, .035)), sim=dict(bend=1.5e-7, steps=260))
 @wear
-def kaftan(): return make('kaftan', 1, under=['trousers'], belts=[(1.04, .012, .03, 4e-7)], hem=.20, neck=-.002, neck_front=.02, ease=lambda y, a: .036 + .012 * ss(1.3, 1.05, y), flare=lambda y, a: .17 * ss(1.05, .3, y), arm_ease=arm(.028, .030, .034, .042, .05), warp=lambda P, a: slit(P, a, .007, y0=1.0, w0=.08), lace=(.007, .99, 1.6, .0), sim=dict(steps=320))
+def kaftan(): return make('kaftan', 1, under=['trousers'], belts=[(1.04, .012, .03, 4e-7)], hem=.20, neck=-.010, neck_front=.02, ease=lambda y, a: .036 + .012 * ss(1.3, 1.05, y), flare=lambda y, a: .17 * ss(1.05, .3, y), arm_ease=arm(.028, .030, .034, .042, .05), warp=lambda P, a: slit(P, a, .007, y0=1.0, w0=.08), lace=(.007, .99, 1.6, .0), sim=dict(steps=320))
 @wear
 def cote(): return make('cote', 1, under=['trousers'], belts=[(.98, .012, .012, 4e-7)], hem=.70, neck=-.012, ease=lambda y, a: .014 + .010 * ss(1.35, 1.2, y) - .004 * ss(1.15, 1.05, y), flare=lambda y, a: .11 * ss(1.03, .7, y), arm_ease=arm(.018, .015, .012, .008, .007), sim=dict(bend=1.2e-7, steps=240))
 @wear
-def surcoat(): return make('surcoat', 1, belts=[(1.02, .012, .014, 5e-7)], hem=.42, sleeve=0, neck=-.002, ease=lambda y, a: .036, flare=lambda y, a: .16 * ss(1.0, .42, y), warp=lambda P, a: armhole(P, 1, .012), under=['mail'])
+def surcoat(): return make('surcoat', 1, belts=[(1.02, .012, .014, 5e-7)], hem=.42, sleeve=0, neck=-.010, ease=lambda y, a: .036, flare=lambda y, a: .16 * ss(1.0, .42, y), warp=lambda P, a: armhole(P, 1, .0, -.022), under=['mail'])
 
 
 def armhole(P, sex, r, edge=-.05):
@@ -92,8 +96,8 @@ def slit(P, a, w, k=1, y0=9., w0=None, y1=None):
 
 
 def side(P, a, y0, w):
-    """Разрезы по бокам ниже пояса и от проймы до пояса."""
-    f = form(1.); y = P[:, 1] - f.foot; return np.where(np.abs(P[:, 0]) > .05, w * .5 - np.abs(P[:, 2] - .01), -1)
+    """Разрезы по бокам от проймы (высота y0) до подола."""
+    f = form(1.); y = P[:, 1] - f.foot; return np.where((np.abs(P[:, 0]) > .05) & (y < y0), w * .5 - np.abs(P[:, 2] - .01), -1)
 
 
 # ——— ноги и обувь ———
@@ -148,7 +152,11 @@ def apron():
     f = form(1); return make('apron', 1, hang=False, belts=[(1.045, .022, .014, 3e-8)], under=['tunic'], hem=.50, sleeve=0, ease=lambda y, a: .050, flare=lambda y, a: .10 * ss(1.0, .5, y), warp=lambda P, a: np.maximum(P[:, 1] - f.foot - 1.055, (np.abs(a) - 1.15) * .12), sim=dict(bend=1.5e-7))
 @wear
 def bib():
-    f = form(1); return make('bib', 1, belts=[(1.045, .024, .014, 3e-8), (1.30, .030, .02, 1e-8)], under=['tunic'], hem=.46, sleeve=0, neck=.04, ease=lambda y, a: .050, flare=lambda y, a: .10 * ss(1.0, .5, y), warp=lambda P, a: np.maximum(np.maximum(P[:, 1] - f.foot - 1.31, (np.abs(a) - 1.25) * .12), np.where((P[:, 1] > f.foot + 1.06) | (P[:, 2] < 0), np.abs(P[:, 0]) - .125 - .10 * ss(1.12, 1.05, P[:, 1] - f.foot), -1)), sim=dict(bend=6e-8))
+    """Фартук с нагрудником: лямки через плечи до пояса сзади, завязка вокруг талии."""
+    f = form(1)
+    def keep(P, a):
+        y = P[:, 1] - f.foot; x = np.abs(P[:, 0]); front = np.maximum(np.maximum(y - 1.31, (np.abs(a) - 1.25) * .12), np.where((y > 1.06) | (P[:, 2] < 0), x - .125 - .10 * ss(1.12, 1.05, y), -1)); front = np.where(P[:, 2] > -.02, front, np.maximum(front, .02)); s = np.where(P[:, 2] > 0, .100, .072); strap = np.maximum(np.abs(x - s) - .0135, 1.04 - y); strap = np.where((P[:, 2] > 0) & (y < 1.27), .02, strap); tie = np.abs(y - 1.050) - .0135; return np.minimum(np.minimum(front, strap), tie)
+    return make('bib', 1, belts=[(1.045, .024, .014, 3e-8), (1.30, .030, .02, 1e-8)], under=['tunic'], hem=.46, sleeve=0, neck=-.03, ease=lambda y, a: .050 - .020 * ss(1.30, 1.44, y), flare=lambda y, a: .10 * ss(1.0, .5, y), warp=keep, sim=dict(bend=6e-8))
 @wear
 def wapron():
     f = form(0); return make('wapron', 0, hang=False, belts=[(.995, .020, .014, 3e-8)], under=['kirtle'], hem=.22, sleeve=0, ease=lambda y, a: .030, flare=lambda y, a: .30 * ss(1.0, .1, y), warp=lambda P, a: np.maximum(P[:, 1] - f.foot - 1.005, (np.abs(a) - .95) * .12), sim=dict(bend=1.2e-7))
@@ -158,19 +166,23 @@ def wapron():
 def notch0(d, w=.0045):
     f = form(0); return lambda P, a: np.where(P[:, 2] > 0, np.minimum(w - np.abs(P[:, 0]), (P[:, 1] - (f.j('neck01')[1] - .035 - d)) * .5), -1)
 @wear
-def kirtle(): return make('kirtle', 0, hem=.115, neck=.006, neck_front=.020, ease=lambda y, a: .010 + .004 * ss(1.2, 1.05, y), flare=lambda y, a: .28 * ss(1.0, .05, y), arm_ease=arm(.012, .010, .009, .007, .006), sim=dict(steps=320))
+def kirtle(): return make('kirtle', 0, hem=.165, neck=-.008, neck_front=.014, ease=lambda y, a: .010 + .004 * ss(1.2, 1.05, y), flare=lambda y, a: .28 * ss(1.0, .05, y), arm_ease=arm(.012, .010, .009, .007, .006), sim=dict(steps=320))
 @wear
-def gown(): return make('gown', 0, belts=[(.96, .008, .014, 3e-7)], hem=.095, neck=.012, neck_front=.028, ease=lambda y, a: .018 + .006 * ss(1.2, 1.05, y), flare=lambda y, a: .32 * ss(1.02, .05, y), arm_ease=arm(.014, .013, .018, .050, .078), sim=dict(steps=340))
+def gown(): return make('gown', 0, belts=[(.96, .008, .014, 3e-7)], hem=.145, neck=.000, neck_front=.022, ease=lambda y, a: .018 + .006 * ss(1.2, 1.05, y), flare=lambda y, a: .32 * ss(1.02, .05, y), arm_ease=arm(.014, .013, .018, .050, .078), sim=dict(steps=340))
 @wear
-def blouse(): return make('blouse', 0, belts=[(1.0, .003, .02)], hem=.80, neck=-.002, neck_front=.008, ease=lambda y, a: .032, flare=lambda y, a: 0 * y, arm_ease=arm(.030, .032, .034, .030, .008), warp=notch0(.06, .005), lace=(.005, 1.18, 1.5, .020))
+def blouse(): return make('blouse', 0, belts=[(1.0, .003, .02)], hem=.80, neck=-.010, neck_front=.006, ease=lambda y, a: .032, flare=lambda y, a: 0 * y, arm_ease=arm(.030, .032, .034, .030, .008), warp=notch0(.06, .005), lace=(.005, 1.18, 1.5, .020))
+@wear
+def rolled0(): return make('rolled0', 0, belts=[(1.0, .003, .02)], hem=.80, sleeve=.56, neck=-.008, neck_front=.008, ease=lambda y, a: .032, flare=lambda y, a: 0 * y, arm_ease=arm(.030, .032, .015, .0090, .0090), warp=notch0(.06, .005), lace=(.005, 1.18, 1.5, .020))
+@wear
+def shift(): return make('shift', 0, hem=.86, neck=-.021, neck_front=.004, ease=lambda y, a: .0055, arm_ease=arm(.007, .006, .005, .0045, .0045), sim=dict(steps=200))
 @wear
 def skirt():
-    f = form(0); return make('skirt', 0, hang=False, belts=[(.995, .006, .016, 5e-8)], hem=.13, sleeve=0, ease=lambda y, a: .012, flare=lambda y, a: .27 * ss(1.0, .05, y), warp=lambda P, a: P[:, 1] - f.foot - 1.005, sim=dict(steps=240))
+    f = form(0); return make('skirt', 0, hang=False, belts=[(.995, .006, .016, 5e-8)], hem=.165, sleeve=0, ease=lambda y, a: .012, flare=lambda y, a: .27 * ss(1.0, .05, y), warp=lambda P, a: P[:, 1] - f.foot - 1.005, sim=dict(steps=240))
 @wear
 def bodice():
     f = form(0); return make('bodice', 0, belts=[(y, .0105, .02, 1e-8) for y in np.arange(.94, 1.20, .035)], under=['blouse'], hem=.915, sleeve=0, neck=.004, neck_front=.095, ease=lambda y, a: .018, warp=lambda P, a: np.maximum(armhole(P, 0, -.012, -.030), slit(P, a, .010)), lace=(.010, .92, 1.5, .0), sim=dict(bend=2e-8, stretch=5e-9, steps=180, g=2))
 @wear
-def dress3(): return make('dress3', 0, belts=[(.98, .010, .03, 6e-7)], hem=.09, neck=.0, neck_front=.012, ease=lambda y, a: .030, flare=lambda y, a: .20 * ss(1.02, .1, y), arm_ease=arm(.026, .028, .032, .042, .050), warp=notch0(.09), lace=(.0045, 1.15, 1.5, .014), sim=dict(steps=320))
+def dress3(): return make('dress3', 0, belts=[(.98, .010, .03, 6e-7)], hem=.145, neck=-.010, neck_front=.010, ease=lambda y, a: .030, flare=lambda y, a: .20 * ss(1.02, .1, y), arm_ease=arm(.026, .028, .032, .042, .050), warp=notch0(.09), lace=(.0045, 1.15, 1.5, .014), sim=dict(steps=320))
 
 
 if __name__ == '__main__':

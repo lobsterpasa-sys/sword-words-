@@ -14,6 +14,7 @@ struct Look {
 	float sex = 1, age = 30, muscle = .5f, weight = .5f, height = .5f, prop = .5f, race[3] = { 1, 0, 0 };
 	std::vector<std::pair<int, float>> face; std::vector<Item> wear; // одежда — изнутри наружу
 	int hair = -1, beard = -1, skin = 0, brow = 0; uint32_t hairc = 0x4a3420, eye = 0x5a7a8a, tint = 0xffffff, beltc = 0; float stubble = 0, freckle = 0, grey = 0;
+	std::string props; // что висит на поясе и за спиной: «+hipsword +sidebag »
 };
 
 /** Готовые сетки человека: ближняя (кожа, одежда, волосы) и дальняя (одна раскрашенная). */

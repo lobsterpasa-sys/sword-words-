@@ -31,7 +31,7 @@ struct Man {
 	float talk = 0, mood = 0, anger = 0, fear = 0, clap = 0, bow = 0, joy = 0, wave = 0; String line; float line_t = 0, line_n = 1; std::string emo; float emo_t = 0;
 	/** Просьба героя: стоять рядом, идти следом, вести. */
 	struct Ask { bool on = false, go = false; Vector3 p; float yaw = 0, sp = 1.4f; std::vector<int> doors; } ask; // doors — наружные двери на его дороге
-	Gear gear[2]; Held held[2], quilt; Worn worn; std::string tool, guise; bool gown = false; std::unique_ptr<Figure> f, dressing; float idle = 0, gone = 0, skip = 0; int seen = 0; uint8_t pose = 255, pick = 0; float pose_t = 0, flip = 0;
+	Gear gear[2]; Held held[2], quilt; Worn worn; std::string tool, guise, props /* что висит на поясе */; bool gown = false; std::unique_ptr<Figure> f, dressing; float idle = 0, gone = 0, skip = 0; int seen = 0; uint8_t pose = 255, pick = 0; float pose_t = 0, flip = 0;
 	Vector3 at() const { return Vector3(x, y, z); }
 };
 struct Spot { Vector3 p; float yaw = 0, u = 0; std::string act; bool low = false; int by = -1; Color dye{ .45f, .33f, .28f }; };

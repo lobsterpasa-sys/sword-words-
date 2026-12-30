@@ -1,7 +1,7 @@
 // Пробный игрок для проверок в движке: приставляется к уму спереди (cat tools/probe.js soul.js), в игру не входит.
 // Приказ прогулки «plan [...]» получает отсюда следующие приказы: plan ["join","nail"], plan ["task","litter"], plan ["next",40].
 globalThis.probe = (g) => {
-  const G = g.guild, /* где растёт у Аренбурга */ HERB = { mint: [-212, -212], chamomile: [0, 300], yarrow: [-300, 0], moonwort: [300, 0], arnica: [304, 304], wood: [300, 0], nettle: [300, 0], berries: [300, 0] }, home = () => (g.at === 10000 ? [] : ['pos 17.8 184.3 1.57', 'wait 2']), talk = (i, x) => [...home(), `person ${i}`, 'wait .4', 'aimed 5', 'use', 'wait .9', `text ${x}`, 'wait .9', 'key Escape', 'wait .3'];
+  const G = g.guild, /* где растёт у Аренбурга */ HERB = { mint: [-212, -212], chamomile: [0, 300], yarrow: [-300, 0], moonwort: [300, 0], arnica: [304, 304], wood: [300, 0], nettle: [300, 0], berries: [300, 0] }, home = () => (g.at === 10000 ? [] : ['pos 17.8 184.3 1.57', 'wait 2']), talk = (i, x) => [...home(), `person ${i}`, 'wait .08', 'aimed 5', 'use', 'wait .9', `text ${x}`, 'wait .9', 'key Escape', 'wait .3'];
   let last = '', same = 0, cur = '', there = '';
   const clerk = () => G.clerk(G.my?.g || cur), T0 = () => G.T[0];
   /** Ход следующего шага. */
@@ -28,6 +28,8 @@ globalThis.probe = (g) => {
     if (k === 'exam') { G.my.pts = 73; const c = clerk(); return ['hour 10', ...home(), 'wait 2.5', ...talk(c.i, 'Хочу сдать экзамен').slice(0, -2), 'text Да', 'wait .9', 'key Escape', 'wait .3', 'plan ["trial",24]']; }
     if (k === 'in') { cur = a; G.enroll(a); G.showCard = 0; if (b) G.my.r = b; G.sync(true); return ['wait .3']; }
     if (k === 'task') { last = ''; there = ''; same = 0; for (const t of [...G.T]) G.quit(t.id); for (let i = 0; i < g.bag.slots.length; i++) g.bag.slots[i] = null; g.bag.touch(); const t = G.force(a); return t ? [`# ${t.t}`, 'wait .5', 'spots', 'plan ["next",40]'] : [`oops задание ${a} не составилось`]; }
+    /* где человек сейчас: дома за дверью — подойти к двери, постучать, дождаться ответа */
+    if (k === 'visit') { const p = g.people.list.find((q) => q.i === a), o = p?.home?.o; return [`# ${p?.name} ${p?.family}: ${p?.job}, дом ${p?.home?.id} «${o?.title || ''}», видно ${p?.vis}, занятие ${p?.act}, комната ${p?.room?.id ?? '-'}`, ...(p && !p.vis && p.home?.id ? [`house ${p.home.id}`, 'wait .6', 'say', 'use', 'wait 5', 'log', 'say'] : []), `person ${a}`, 'wait .08', 'aimed 5', 'use', 'wait .9', `text ${b || 'Здравствуйте'}`, 'wait .9', 'log']; }
     if (k === 'hold') { const t = G.force(a); if (b && t) t.S.forEach((q) => { q.ok = 1; }); G.sync(true); return [t ? `# взято: ${t.t}` : `oops ${a} не составилось`]; }
     if (k === 'pay') { const m = g.bag.coins, c = clerk(), t = T0(); pay = [m, t.k]; return ['hour 10', ...home(), 'wait 2.5', `person ${c.i}`, 'wait .4', `do gact ["desk","${G.my.g}"]`, 'wait .5', 'window Сдать', 'wait .5', 'plan ["paid"]']; }
     if (k === 'paid') return [g.bag.coins > pay[0] ? `# ${pay[1]}: выполнено, +${g.bag.coins - pay[0]} монет, очков ${G.my.pts}` : `oops ${pay[1]}: не заплатили`, 'log', 'key Escape', 'wait .3'];

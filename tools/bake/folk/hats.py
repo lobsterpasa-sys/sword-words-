@@ -78,15 +78,15 @@ def reg(fn): W[fn.__name__] = fn; return fn
 
 
 @reg
-def coif(): return cloth('coif', .5, (58, 42, 62), lambda a, d: np.where(np.abs(a) < 1.2, -.118, -.085 - .02 * ss(1.2, 2.2, np.abs(a))), off=.0065, loose=10)
+def coif(): return cloth('coif', .5, (58, 32, 62), lambda a, d: np.where(np.abs(a) < 1.2, -.118, -.085 - .02 * ss(1.2, 2.2, np.abs(a))), off=.0065, loose=10)
 @reg
-def coifmail(): return cloth('coifmail', 1, (50, 36, 66), lambda a, d: -.265 - .03 * np.cos(a), off=.010, loose=60)
+def coifmail(): return cloth('coifmail', 1, (50, 30, 66), lambda a, d: -.265 - .03 * np.cos(a), off=.010, loose=60)
 @reg
-def kerchief(): return cloth('kerchief', 0, (62, 50, 80), lambda a, d: -.150 - .085 * ss(1.3, 2.6, np.abs(a)), off=.012, loose=50, fold=lambda a, y, d: .0035 * np.sin(a * 13 + y * 30) * ss(-.02, -.10, y))
+def kerchief(): return cloth('kerchief', 0, (60, 35, 80), lambda a, d: -.150 - .085 * ss(1.3, 2.6, np.abs(a)), off=.012, loose=50, fold=lambda a, y, d: .0035 * np.sin(a * 13 + y * 30) * ss(-.02, -.10, y))
 @reg
-def wimple(): return cloth('wimple', 0, (52, 40, 60), lambda a, d: -.235 - .10 * ss(1.0, 2.6, np.abs(a)), off=.011, loose=80, fold=lambda a, y, d: .0045 * np.sin(a * 11 + y * 22) * ss(-.04, -.16, y))
+def wimple(): return cloth('wimple', 0, (52, 30, 60), lambda a, d: -.235 - .10 * ss(1.0, 2.6, np.abs(a)), off=.011, loose=80, fold=lambda a, y, d: .0045 * np.sin(a * 11 + y * 22) * ss(-.04, -.16, y))
 @reg
-def hood(): return cloth('hood', 1, (54, 42, 74), lambda a, d: -.300 - .035 * np.cos(a), off=.016, loose=110, fold=lambda a, y, d: .005 * np.sin(a * 9 + y * 18) * ss(-.05, -.18, y) + .020 * ss(.02, .10, y) * ss(.0, -.08, d[:, 2]))
+def hood(): return cloth('hood', 1, (54, 34, 74), lambda a, d: -.300 - .035 * np.cos(a), off=.016, loose=110, fold=lambda a, y, d: .005 * np.sin(a * 9 + y * 18) * ss(-.05, -.18, y) + .020 * ss(.02, .10, y) * ss(.0, -.08, d[:, 2]))
 @reg
 def straw(): return turned('straw', .5, [(.004, .150, 1), (.045, .149, 1.10), (.074, .135, 1.18), (.086, .095, 1.20), (.092, .050, 1.20), (.104, .043, 1.18), (.150, .036, 1.10), (.205, .022, 1.05), (.222, .014, 1.04)], wob=lambda a, t: (.004 * rough(a, 2, 0) * ss(.5, 1, t), .010 * rough(a, 2, 1) * ss(.55, 1, t)))
 @reg
@@ -100,7 +100,7 @@ def turban():
     def wob(a, t): k = 5.5 * t * TAU / 2 + 1.1 * np.sin(a + .6); return .011 * np.abs(np.sin(k)) ** .7 * ss(.02, .2, t) * ss(1.0, .92, t), .006 * np.sin(a - .4) * ss(.3, .9, t)
     return turned('turban', 1, [(.004, .162, 1), (.040, .162, 1.06), (.075, .152, 1.10), (.104, .128, 1.12), (.118, .095, 1.13), (.118, .062, 1.14), (.104, .036, 1.16), (.090, .030, 1.18)], wob=wob)
 @reg
-def kettle(): return turned('kettle', 1, [(.003, .160, 1), (.030, .157, 1.08), (.060, .143, 1.14), (.083, .112, 1.18), (.094, .068, 1.19), (.0965, .048, 1.19), (.106, .043, 1.18), (.140, .022, 1.13), (.170, .001, 1.10), (.171, -.003, 1.10)], wob=lambda a, t: (0 * a, .006 * np.maximum(0, 1 - np.abs(np.sin(a)) * 9) * ss(.62, .2, t)))
+def kettle(): return turned('kettle', 1, [(.003, .166, 1), (.030, .163, 1.08), (.060, .149, 1.14), (.083, .118, 1.18), (.094, .078, 1.19), (.0965, .062, 1.19), (.106, .058, 1.18), (.140, .043, 1.13), (.168, .029, 1.10), (.169, .025, 1.10)], wob=lambda a, t: (0 * a, .006 * np.maximum(0, 1 - np.abs(np.sin(a)) * 9) * ss(.62, .2, t)))
 @reg
 def nasal():
     def bar(f, C):

@@ -31,6 +31,16 @@ def small(t, size=SIZE):
     return np.clip(np.stack([L, A], -1), 0, 1)
 
 
+def comb(size=SIZE * 2):
+    """Гладко лежащие пряди для причёсок, у которых картинки прядей нет."""
+    r = np.random.default_rng(9); g = lambda y, x: (lambda q: q / q.std())(gaussian_filter(r.standard_normal((size, size)), (y, x), mode='wrap')); n = np.clip(.5 + .115 * g(70, 1.3) + .10 * g(120, 5.) + .075 * g(36, .7) + .06 * g(150, 16.), 0, 1); return np.stack([n, np.ones_like(n)], -1).astype(np.float32)
+
+
+def whorl(P, T, zc):
+    """Развёртка от макушки: v — вдоль пряди, u — вокруг (четыре повтора); шов на затылке раздвоен."""
+    top = P[:, 1].max(); c = np.array([0, top - .115, zc]); ax = np.array([0, .100, -.055]); ax /= np.linalg.norm(ax); e1 = np.array([1., 0, 0]); e2 = np.cross(ax, e1); d = P - c; d /= np.linalg.norm(d, axis=1, keepdims=True); th = np.arccos(np.clip(d @ ax, -1, 1)); u = np.arctan2(d @ e1, d @ e2) / np.pi * 2; q = np.stack([u, th * .55], 1)[T]; w = (q[..., 0].max(1) - q[..., 0].min(1)) > 2; q[..., 0] = np.where(w[:, None] & (q[..., 0] < 0), q[..., 0] + 4, q[..., 0]); X = np.concatenate([P[T].reshape(-1, 3), q.reshape(-1, 2)], 1); _, a, b = np.unique(np.round(X * 1e5).astype(np.int64), axis=0, return_index=True, return_inverse=True); return X[a, :3], X[a, 3:], b.ravel().reshape(-1, 3)
+
+
 def grip(P, C, V, k=6):
     """Держатели: k ближайших точек тела с плавными долями (седьмая — с нулевой)."""
     d, i = cKDTree(V[C]).query(P, k=k + 1); r = d[:, -1:]; w = np.clip(1 - d[:, :-1] / r, 1e-4, 1) ** 2 / (d[:, :-1] + .006) ** 2; return C[i[:, :-1]], w / w.sum(1, keepdims=True)
@@ -54,25 +64,27 @@ def put(R, X, J):
     dense = np.nonzero(skin)[0]; ctl = np.concatenate([sample(V, skin & hd, 420), sample(V, skin & ~hd & (y > .1) & (R['hand'] < .1) & (np.abs(V[:, 0]) < .3), 120)]); T0 = R['cage']['skin']; body = (V, T0); layers = []; seen = {}; J['hair'] = []; SN = F.normal(); hs = np.nonzero(skin & (y > F.J['neck01'][1] - .02))[0]; zone = None; sm = net.smoother(T0, len(V)); jh = F.J['neck03'][1]; sh = F.J['clavicle.L'][1]
     for n, (count, who, kind) in STYLES.items():
         c = clo.Clo(A[n]); P = c.fit(full); _, a, b = np.unique(np.round(np.concatenate([P * 1e5, c.uv * 1e5], 1)).astype(np.int64), axis=0, return_index=True, return_inverse=True); P = P[a]; c.uv = c.uv[a]; T = b.ravel()[c.T]; t = c.tex['diffuseTexture']; key = {'bob_curled_under_bangs': 'bob', 'bob_inverted': 'bob', 'bob_blunt': 'bob', 'unkempt_mhbraidfr': 'braid', 'rev_fr_braidbun1': 'braid', 'braid01': 'braid'}.get(n, n)
-        if key not in seen: tx, ang = strands(t, lash=kind == 2); seen[key] = (len(layers), ang); layers.append(small(tx))
+        flat = n == 'hair_05'
+        if flat: P, q, T = whorl(P, T, F.J['head'][2]); c.uv = np.stack([q[:, 0], 1 - q[:, 1]], 1)
+        if key not in seen: tx, ang = (comb(), None) if flat else strands(t, lash=kind == 2); seen[key] = (len(layers), ang); layers.append(small(tx))
         lay, ang = seen[key]; uv = np.stack([c.uv[:, 0], 1 - c.uv[:, 1]], 1)
         # кожа под волосами: у корней темнее, как настоящая голова
         root = np.zeros(len(V))
         if kind < 2:
             root[hs] = dense_on(P, T, uv, layers[lay][..., 1], V[hs], SN[hs])
-            for _ in range(2): root = root * .5 + (sm @ root) * .5
+            for _ in range(7): root = root * .5 + (sm @ root) * .5
             if zone is None: zone = np.clip(root * 1.5, 0, 1) # первая причёска — самая короткая: по ней и граница волос
             if kind == 0: root = root * zone
         # нормали: карточка плюс «наружу от головы» — свет ложится мягко
-        N = sew.smooth_normals(P, T); q = V[dense]; nd, ni = cKDTree(q).query(P, k=12); out = P - q[ni].mean(1); out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-9; ctr = np.array([0, full[R['base'].body][:, 1].max() - .13, F.J['head'][2]]); rad = P - ctr; rad[:, 1] *= .55; rad /= np.linalg.norm(rad, axis=1, keepdims=True) + 1e-9; k = np.clip((.10 - np.abs(P[:, 1] - ctr[1])) / .06, 0, 1)[:, None]; g = rad * k + out * (1 - k); s = np.sign((N * g).sum(1, keepdims=True)); N = N * s * .55 + g; N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
+        N = sew.smooth_normals(P, T); q = V[dense]; nd, ni = cKDTree(q).query(P, k=12); out = P - q[ni].mean(1); out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-9; ctr = np.array([0, full[R['base'].body][:, 1].max() - .13, F.J['head'][2]]); rad = P - ctr; rad[:, 1] *= .55; rad /= np.linalg.norm(rad, axis=1, keepdims=True) + 1e-9; k = np.clip((.10 - np.abs(P[:, 1] - ctr[1])) / .06, 0, 1)[:, None]; g = rad * k + out * (1 - k); s = np.sign((N * g).sum(1, keepdims=True)); N = N * s * .24 + g; N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
         # направление прядей
         e1, e2 = P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]; d1, d2 = uv[T[:, 1]] - uv[T[:, 0]], uv[T[:, 2]] - uv[T[:, 0]]; det = d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1]; det = np.where(np.abs(det) < 1e-12, 1e-12, det); du = (e1 * d2[:, 1:] - e2 * d1[:, 1:]) / det[:, None]; dv = (e2 * d1[:, :1] - e1 * d2[:, :1]) / det[:, None]
         if ang is None: a = np.full(len(T), np.pi / 2)
         else: m = uv[T].mean(1) % 1; z = np.exp(2j * ang); h = ang.shape[0]; a = .5 * np.angle(map_coordinates(z.real, [m[:, 1] * h, m[:, 0] * h], order=1, mode='wrap') + 1j * map_coordinates(z.imag, [m[:, 1] * h, m[:, 0] * h], order=1, mode='wrap'))
         g = du * np.cos(a)[:, None] + dv * np.sin(a)[:, None]; g /= np.linalg.norm(g, axis=1, keepdims=True) + 1e-9; g *= np.where((g * [0, -1, -.3]).sum(1, keepdims=True) < 0, -1, 1); D = np.zeros_like(P)
         for i in range(3): np.add.at(D, T[:, i], g)
-        D /= np.linalg.norm(D, axis=1, keepdims=True) + 1e-9
-        shade = sew.ao(P, N, [body, (P, T)], rays=48, size=512) if kind < 2 else np.ones(len(P)); C = dense if kind else ctl; I, w = grip(P, C, V); off = P - (V[I] * w[:, :, None]).sum(1); W = (R['W'][I] * w[:, :, None]).sum(1); W2 = np.concatenate([W, np.zeros((len(P), fit.SECT * 2 + 2))], 1); hb = B + fit.SECT * 2
+        D /= np.linalg.norm(D, axis=1, keepdims=True) + 1e-9; near = cKDTree(P).query(P, k=min(24, len(P)))[1]; D = D * .5 + D[near].mean(1); D /= np.linalg.norm(D, axis=1, keepdims=True) + 1e-9
+        shade = sew.ao(P, N, [body, (P, T)], rays=48, size=512) if kind < 2 else np.ones(len(P)); shade = shade * .35 + shade[near].mean(1) * .65 if kind < 2 else shade; C = dense if kind else ctl; I, w = grip(P, C, V); off = P - (V[I] * w[:, :, None]).sum(1); W = (R['W'][I] * w[:, :, None]).sum(1); W2 = np.concatenate([W, np.zeros((len(P), fit.SECT * 2 + 2))], 1); hb = B + fit.SECT * 2
         if kind == 0: # волосы держатся за голову, длинные пряди — за две качающиеся кости
             W2[:] = 0; W2[:, 9] = 1; a = np.clip((jh + .045 - P[:, 1]) / .10, 0, 1); a = a * a * (3 - 2 * a); b = np.clip((sh - .02 - P[:, 1]) / .16, 0, 1); W2[:, 9] = 1 - a; W2[:, hb] = a * (1 - b); W2[:, hb + 1] = a * b
         bi, bw = fit.four(W2); q8 = np.round(w * 255).astype(int); q8[:, 0] += 255 - q8.sum(1); al = layers[lay][..., 1]; L = []; cur = T; at = np.concatenate([N * .4, uv * 3], 1)

@@ -8,6 +8,9 @@
 
 namespace five {
 
+/** Место, куда ведёт задание. */
+struct Pointer { double x, z; String name; };
+
 class Atlas : public Control {
 	GDCLASS(Atlas, Control)
 protected:
@@ -15,7 +18,7 @@ protected:
 
 public:
 	static constexpr float HALF = 10240;
-	const Land *land = nullptr; Towns *towns = nullptr; const Paint *paint = nullptr; Ref<Font> head, text; double px = 0, pz = 0; float yaw = 0; Town *pick = nullptr; bool spot_on = false, pin = false; double spot_x = 0, spot_z = 0, pin_x = 0, pin_z = 0; /* куда нажали; метка героя */ std::function<void(Town *)> on_pick;
+	const Land *land = nullptr; Towns *towns = nullptr; const Paint *paint = nullptr; Ref<Font> head, text; double px = 0, pz = 0; float yaw = 0; Town *pick = nullptr; const std::vector<Pointer> *goals = nullptr; bool spot_on = false, pin = false; double spot_x = 0, spot_z = 0, pin_x = 0, pin_z = 0; /* куда нажали; метка героя */ std::function<void(Town *)> on_pick;
 	void prepare(Jobs &jobs); // нарисовать землю в чужом потоке
 	void look(double x, double z, float zoom_) { cx = x; cz = z; zoom = zoom_; queue_redraw(); }
 	void _draw() override;

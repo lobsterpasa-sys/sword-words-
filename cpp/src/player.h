@@ -10,7 +10,7 @@ struct Wish { float mx = 0, mz = 0, dx = 0, dy = 0; bool run = false, jump = fal
 
 class Player {
 public:
-	Body body; float yaw = 0, pitch = 0, eye = BODY_STAND - .13f, fov = 70, base_fov = 70; bool bob_on = true, crouch = false, seated = false; double walked = 0; float pace = 1, tipsy = 0; // pace — усталость и голод замедляют; tipsy — земля качается
+	Body body; float yaw = 0, pitch = 0, eye = BODY_STAND - .13f, fov = 70, base_fov = 70; bool bob_on = true, crouch = false, seated = false; double walked = 0; float pace = 1, tipsy = 0, kneel = 0; /* насколько наклонился над делом */ // pace — усталость и голод замедляют; tipsy — земля качается
 	std::function<void(int surface, float k)> on_step; std::function<void(float h, int surface)> on_land; std::function<void(float k)> on_splash; std::function<void()> on_jump;
 	void place(double x, float y, double z, float yaw_, float pitch_ = 0);
 	void sit(double x, float y, double z, float yaw_); void stand();

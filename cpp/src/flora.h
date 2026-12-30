@@ -3,6 +3,7 @@
 #include "vis.h"
 #include <godot_cpp/classes/multi_mesh.hpp>
 #include <godot_cpp/classes/multi_mesh_instance3d.hpp>
+#include <unordered_set>
 
 // Деревья и кусты континента: растут сами по климату и лесистости, вокруг игрока — подробные, дальше — всё проще, у горизонта — снимки с восьми сторон.
 
@@ -33,6 +34,8 @@ public:
 	/** Кроны в месте и вокруг него (для расчёта света). */
 	std::vector<Crown> crowns(const Town &t) const;
 	int find(const std::string &name) const { auto i = ids.find(name); return i == ids.end() ? -1 : i->second; }
+	/** Что можно сорвать: вещь, место, высота; номер места не меняется от прихода к приходу. */
+	struct Crop { const char *what; double x, z; float y, H; int64_t id; }; void crops(double x, double z, float r, std::vector<Crop> &o) const; void pluck(int64_t id, bool on); void plucked(std::unordered_set<int64_t> all); /* сорвано или отросло */ void set_night(bool on) { if (on != night) { night = on; dirty = true; } }
 	int drawn = 0; String tally() const; /* треугольники листвы и её теней */ Ref<ShaderMaterial> leaf, bark;
 
 private:
@@ -45,6 +48,7 @@ private:
 	Node3D *parent = nullptr; Jobs *jobs = nullptr; const Land *land = nullptr; const Paint *paint = nullptr; const Climate *clim = nullptr;
 	Ref<ShaderMaterial> impm; Ref<ArrayMesh> quad;
 	float vk = 1; int pending = 0; bool want = true; double lx = 1e18, lz = 1e18, sx = 1e18, sz = 1e18, lox = 1e18, loz = 1e18; Vector3 lf; bool dirty = true;
+	std::vector<uint8_t> crop; std::unordered_set<int64_t> gone; int moon = -1; bool night = false; void cull(Chunk &c); /* сорванное не рисуется */
 	void grow(Chunk &c, float step, float mul) const;
 	void under(Chunk &c) const; // папоротник, грибы, пни, валежник, грядки
 	void orchards(Chunk &c) const;

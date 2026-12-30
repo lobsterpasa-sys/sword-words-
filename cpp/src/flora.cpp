@@ -9,6 +9,11 @@ static inline float rnd(int i, int j, int k) { return float(mixh(uint32_t(i) * 7
 static float noise(double x, double z, int s) { const int i = int(std::floor(x)), j = int(std::floor(z)); float u = float(x - i), v = float(z - j); u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return lerpf(lerpf(rnd(i, j, s), rnd(i + 1, j, s), u), lerpf(rnd(i, j + 1, s), rnd(i + 1, j + 1, s), u), v); }
 static float fbm(double x, double z, int s) { return noise(x, z, s) * .55f + noise(x * 2.1 + 7, z * 2.1, s + 1) * .3f + noise(x * 4.3, z * 4.3 + 3, s + 2) * .15f; }
 
+/** Что даёт растение. Порядок — номер в Flora::crop. */
+static const char *GIFT[] = { "", "mushroom", "nettle", "herbs", "mint", "chamomile", "yarrow", "arnica", "moonwort", "berries", "wood" };
+static const std::pair<const char *, int> GIVES[] = { { "bolete0", 1 }, { "girolle0", 1 }, { "nettle0", 2 }, { "dandelion0", 3 }, { "celandine0", 3 }, { "dock0", 3 }, { "mint0", 4 }, { "chamomile0", 5 }, { "yarrow0", 6 }, { "arnica0", 7 }, { "moonwort0", 8 }, { "berry0", 9 }, { "brush0", 10 }, { "brush1", 10 } };
+static int64_t crop_id(double x, double z) { return ((int64_t(std::floor(x * 4)) + (1 << 20)) << 22) + int64_t(std::floor(z * 4)) + (1 << 20); }
+
 bool Climate::load(const String &path) { const PackedByteArray raw = load_packed(path); if (raw.is_empty()) return false; In in(raw); in.u32(); n = in.u32(); st = in.f32(); a.assign(in.p, in.p + size_t(n) * n * 7); return true; }
 void Climate::at(double x, double z, float o[7]) const {
 	if (!n) { for (int c = 0; c < 7; c++) o[c] = c < 3 ? .5f : 0.f; return; }
@@ -41,6 +46,7 @@ bool Flora::open(const String &dir, Node3D *par, Jobs *j, const Land *l, const P
 	for (int i = 0; i < M.size(); i++) {
 		const Dictionary q = M[i]; Model m; m.name = String(q["name"]).utf8().get_data(); m.H = q["H"]; m.R = q["R"]; m.tr = q["tr"]; m.w = q["w"]; m.h = q["h"]; m.decid = int(q["decid"]) != 0; m.imp = q["im"]; m.vis = q["vis"]; const Array lod = q["lod"]; for (int k = 0; k < 3; k++) { m.mesh[k] = read_mesh(lod[k], base, bark, leaf); const Array sf = lod[k]; for (int e = 0; e < sf.size(); e++) if (sf[e].get_type() == Variant::DICTIONARY) m.tri[k] += int(Dictionary(sf[e])["k"]) / 3; } if (m.imp >= 0) { while (inf.size() <= m.imp) inf.push_back(Vector4()); inf.set(m.imp, Vector4(m.w, m.h, float(m.imp), m.decid ? 1.f : 0.f)); } ids[m.name] = i; models.push_back(m);
 	}
+	crop.assign(models.size(), 0); for (const auto &g : GIVES) if (const int m = find(g.first); m >= 0) crop[size_t(m)] = uint8_t(g.second); moon = find("moonwort0");
 	while (inf.size() < 96) inf.push_back(Vector4()); impm->set_shader_parameter("info", inf); lots.resize(models.size() * 3); shade.resize(models.size() * 3 * SN * SN);
 	{ quad.instantiate(); PackedVector3Array v; PackedVector2Array uv; PackedInt32Array ix; for (int k = 0; k < 4; k++) { const float a = float(k & 1), b = float(k >> 1); v.push_back(Vector3(a - .5f, b, 0)); uv.push_back(Vector2(a, 1 - b)); } for (int k : { 0, 2, 1, 1, 2, 3 }) ix.push_back(k); Array a; a.resize(Mesh::ARRAY_MAX); a[Mesh::ARRAY_VERTEX] = v; a[Mesh::ARRAY_TEX_UV] = uv; a[Mesh::ARRAY_INDEX] = ix; quad->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, a); quad->surface_set_material(0, impm); }
 	for (const auto &t : towns.list) { if (t->clear.empty()) bare.push_back({ float(t->x), float(t->z), t->id >= 10000 ? std::max(t->r, 225.f) : t->r }); else for (const Vector3 &c : t->clear) bare.push_back({ c.x, c.z, c.y }); } say("растений: моделей ", int(models.size())); return true;
@@ -96,11 +102,18 @@ void Flora::orchards(Chunk &c) const {
 void Flora::under(Chunk &c) const {
 	std::vector<Bare> no; clean(c.x0 + c.size * .5, c.z0 + c.size * .5, c.size * .71f, no); c.lo = 1e9f; c.hi = -1e9f; const float st = 1.6f; const int N = int(c.size / st), gx = int(std::floor(c.x0 / c.size)) * N, gz = int(std::floor(c.z0 / c.size)) * N; float cv[8], W[7]; const auto id = [&](const char *n) { return find(n); };
 	for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) {
-		const int I = gx + i, J = gz + j; const float h1 = rnd(I, J, 41), h2 = rnd(I, J, 42), h3 = rnd(I, J, 43), h4 = rnd(I, J, 44); const float lx_ = (i + h1) * st, lz_ = (j + h2) * st; const double x = c.x0 + lx_, z = c.z0 + lz_; if (h3 > .34f) continue; const float y = land->height(x, z); if (y < .5f) continue; bool bad = false; for (const Bare &b : no) if ((b.x - x) * (b.x - x) + (b.z - z) * (b.z - z) < b.r * b.r) { bad = true; break; } if (bad) continue;
+		const int I = gx + i, J = gz + j; const float h1 = rnd(I, J, 41), h2 = rnd(I, J, 42), h3 = rnd(I, J, 43), h4 = rnd(I, J, 44), g = rnd(I, J, 45); const float lx_ = (i + h1) * st, lz_ = (j + h2) * st; const double x = c.x0 + lx_, z = c.z0 + lz_; if (h3 > .34f && g > .055f) continue; const float y = land->height(x, z); if (y < .5f) continue; bool bad = false; for (const Bare &b : no) if ((b.x - x) * (b.x - x) + (b.z - z) * (b.z - z) < b.r * b.r) { bad = true; break; } if (bad) continue;
 		land->cover(x, z, cv); if (cv[5] > .5f || paint->road_edge(x, z, 6) < .5f || paint->field_at(x, z)) continue; clim->at(x, z, W); const float *w = W + 2; const float wood = smooth(.28f, .7f, cv[6]) * (1 - cv[7]), patch = smooth(.42f, .62f, fbm(x * .06, z * .06, 91)), wet = satf(W[1] * 1.4f) * (1 - w[3]) * (1 - w[4] * .6f); int m = -1; float s = .8f + .5f * h2, up = 0; const float p = h3 / .34f;
-		if (p < wood * patch * .62f * wet) m = id(h4 < .6f ? "fern0" : "fern1"); else if (p < wood * .66f && p > wood * .63f) { m = id("stump0"); s = .55f + .7f * h4; up = -.02f; } else if (p < wood * .70f && p > wood * .66f) { m = id("log0"); s = .7f + .9f * h4; }
+		if (p > 1) m = -1; else if (p < wood * patch * .62f * wet) m = id(h4 < .6f ? "fern0" : "fern1"); else if (p < wood * .66f && p > wood * .63f) { m = id("stump0"); s = .55f + .7f * h4; up = -.02f; } else if (p < wood * .70f && p > wood * .66f) { m = id("log0"); s = .7f + .9f * h4; }
 		else if (p < wood * .76f && p > wood * .70f) { m = id(h4 < .35f ? "amanita0" : h4 < .7f ? "bolete0" : "girolle0"); s = .8f + .6f * h2; } else if (p > .965f - cv[3] * .1f) { m = id(cv[7] > .4f || w[4] > .6f ? "boulder0" : h4 < .3f ? "rockd" : h4 < .6f ? "rocke" : h4 < .8f ? "rockf" : "rockb"); s = m >= 0 && models[m].name[0] == 'b' ? .12f + .2f * h2 * h2 : .22f + .5f * h2 * h2; }
 		else if (cv[7] > .4f) { if (p > .955f) m = id("agave0"); } else if (wood < .5f && p > .93f && wet > .3f) { m = id(h4 < .4f ? "dock0" : h4 < .75f ? "dandelion0" : "celandine0"); } else if (wood > .2f && p > .93f) m = id("nettle0");
+		if (m < 0 && g < .055f) { // дары леса и луга: каждый там, где обещано в заданиях; растут пятнами
+			const float e = rnd(I, J, 46), sl = std::hypot(land->height(x + 2, z) - y, land->height(x, z + 2) - y) * .5f; const auto spot = [&](int k, float f) { return fbm(x * f, z * f, k); }; const bool shore = y < 3.4f && cv[7] < .5f && (land->height(x + 9, z) < .1f || land->height(x - 9, z) < .1f || land->height(x, z + 9) < .1f || land->height(x, z - 9) < .1f); const char *n = nullptr;
+			if (shore && spot(121, .03f) > .43f) n = e < .8f ? "mint0" : nullptr;
+			else if (wood > .3f) n = e < .17f ? "brush0" : e < .34f ? "brush1" : e < .66f ? (wood > .5f && spot(122, .022f) > .51f ? "moonwort0" : nullptr) : e > .76f && wood < .85f && spot(123, .03f) > .5f ? "berry0" : nullptr;
+			else if (cv[7] < .35f && w[1] < .8f) { if (spot(124, .02f) > .53f) n = e < .75f ? "chamomile0" : nullptr; else if ((sl > .17f || y > 24.f) && spot(125, .018f) > .45f) n = e < .65f ? "arnica0" : nullptr; else if (spot(126, .024f) > .5f || paint->road_edge(x, z, 8) < 5.f) n = e < .6f ? "yarrow0" : nullptr; else if (wood > .06f && e > .8f) n = "berry0"; }
+			if (n && sl < .6f) { m = id(n); s = .85f + .35f * h2; }
+		}
 		if (m >= 0) put(c, lx_, lz_, y - .03f + up, s, h4 * 44, m, h2, 2);
 	}
 	orchards(c);
@@ -109,8 +122,14 @@ void Flora::impostors(Chunk &c, PackedFloat32Array &b) const {
 	int n = 0; for (const Plant &p : c.a) n += models[p.m].imp >= 0; b.resize(int64_t(n) * 16); float *q = b.ptrw();
 	for (const Plant &p : c.a) { const Model &m = models[p.m]; if (m.imp < 0) continue; const float v[16] = { p.cy * p.s, 0, p.sy * p.s, p.x, 0, p.s, 0, p.y, -p.sy * p.s, 0, p.cy * p.s, p.z, p.rnd / 255.f, float(m.imp), size_k(p), c.far ? far2 : p.kind ? 60.f + m.H * p.s * 110.f : far1 }; memcpy(q, v, 64); q += 16; }
 }
+void Flora::cull(Chunk &c) { if (!c.small || gone.empty()) return; for (Plant &p : c.a) if (crop[p.m] && gone.count(crop_id(c.x0 + p.x, c.z0 + p.z))) p.s = -std::fabs(p.s); }
+void Flora::plucked(std::unordered_set<int64_t> all) { gone = std::move(all); for (auto &e : chunks) { Chunk &c = *e.second; if (!c.small || !c.live) continue; for (Plant &p : c.a) p.s = std::fabs(p.s); cull(c); } dirty = true; }
+void Flora::pluck(int64_t id, bool on) { if (on) gone.insert(id); else gone.erase(id); for (auto &e : chunks) { Chunk &c = *e.second; if (c.small && c.live) for (Plant &p : c.a) if (crop[p.m] && crop_id(c.x0 + p.x, c.z0 + p.z) == id) { p.s = on ? -std::fabs(p.s) : std::fabs(p.s); dirty = true; } } }
+void Flora::crops(double x, double z, float r, std::vector<Crop> &o) const {
+	for (const auto &e : chunks) { const Chunk &c = *e.second; if (!c.small || !c.live || x < c.x0 - r || z < c.z0 - r || x > c.x0 + c.size + r || z > c.z0 + c.size + r) continue; for (const Plant &p : c.a) { const int k = crop[p.m]; if (!k || p.s <= 0 || (p.m == moon && !night)) continue; const double X = c.x0 + p.x, Z = c.z0 + p.z; if ((X - x) * (X - x) + (Z - z) * (Z - z) < r * r) o.push_back({ GIFT[k], X, Z, p.y, models[p.m].H * p.s, crop_id(X, Z) }); } }
+}
 void Flora::show(Chunk &c, const PackedFloat32Array &b) {
-	c.live = true; dirty = true; const int n = int(b.size() / 16); if (!n) return; Ref<MultiMesh> mm; mm.instantiate(); mm->set_transform_format(MultiMesh::TRANSFORM_3D); mm->set_use_custom_data(true); mm->set_mesh(quad); mm->set_instance_count(n); mm->set_buffer(b);
+	cull(c); c.live = true; dirty = true; const int n = int(b.size() / 16); if (!n) return; Ref<MultiMesh> mm; mm.instantiate(); mm->set_transform_format(MultiMesh::TRANSFORM_3D); mm->set_use_custom_data(true); mm->set_mesh(quad); mm->set_instance_count(n); mm->set_buffer(b);
 	c.imp = memnew(MultiMeshInstance3D); c.imp->set_multimesh(mm); c.imp->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF); c.imp->set_custom_aabb(AABB(Vector3(-8, c.lo - 2, -8), Vector3(c.size + 16, c.hi - c.lo + 4, c.size + 16))); c.imp->set_instance_shader_parameter("band", c.far ? Vector4(far1 * .92f, far1, 0, 0) : Vector4(r2 * .92f, r2 * 1.08f, 1, 0)); parent->add_child(c.imp); c.imp->set_position(Vector3(float(c.x0 - lox), 0, float(c.z0 - loz)));
 }
 
@@ -159,7 +178,7 @@ void Flora::update(double ex, double ey, double ez, double ox, double oz, const 
 	auto pass = [&](const Chunk &c) {
 		const float bx = float(c.x0 - ox), bz = float(c.z0 - oz), x = float(ex - ox), z = float(ez - oz), y = float(ey);
 		for (const Plant &p : c.a) {
-			const float px = bx + p.x, pz = bz + p.z, dx = px - x, dz = pz - z, dy = p.y - y, d2 = dx * dx + dz * dz + dy * dy; if (d2 > RM * RM) continue; const Model &m = models[p.m]; const float k = size_k(p), d = std::sqrt(d2) / k; if (d > r2 * 1.1f) continue; const float v[16] = { p.cy * p.s, 0, p.sy * p.s, px, 0, p.s, 0, p.y, -p.sy * p.s, 0, p.cy * p.s, pz, p.rnd / 255.f, m.decid ? 1.f : 0.f, k, float(p.kind) };
+			if (p.s <= 0 || (p.m == moon && !night)) continue; const float px = bx + p.x, pz = bz + p.z, dx = px - x, dz = pz - z, dy = p.y - y, d2 = dx * dx + dz * dz + dy * dy; if (d2 > RM * RM) continue; const Model &m = models[p.m]; const float k = size_k(p), d = std::sqrt(d2) / k; if (d > r2 * 1.1f) continue; const float v[16] = { p.cy * p.s, 0, p.sy * p.s, px, 0, p.s, 0, p.y, -p.sy * p.s, 0, p.cy * p.s, pz, p.rnd / 255.f, m.decid ? 1.f : 0.f, k, float(p.kind) };
 			if (shadows && d * k < rs) { const int ci = int(std::floor((px + ox) / SC)) & (SN - 1), cj = int(std::floor((pz + oz) / SC)) & (SN - 1); Lot &l = shade[(size_t(cj * SN + ci) * models.size() + p.m) * 3 + (d < 16 ? 1 : 2)]; const float R = m.R * p.s * 1.15f + .5f; const Vector3 lo(px - R, p.y - 1, pz - R), hi(px + R, p.y + m.h * p.s * 1.1f + .5f, pz + R); if (l.a.empty()) { l.lo = lo; l.hi = hi; } else { l.lo = l.lo.min(lo); l.hi = l.hi.max(hi); } l.a.insert(l.a.end(), v, v + 16); }
 			const float hh = m.h * p.s * .5f, rr = std::max(hh, m.R * p.s) * 1.08f + d * k * .06f + 1.f; const Vector3 ce(px, p.y + hh, pz); bool out = false; for (const Plane &q : fr) if (q.normal.dot(ce) - q.d > rr) { out = true; break; } if (out) continue; const float e = 1.5f / k; drawn++;
 			if (d < r0 * 1.08f + e) { auto &a = lots[p.m * 3].a; a.insert(a.end(), v, v + 16); } if (d > r0 * .92f - e && d < r1 * 1.08f + e) { auto &a = lots[p.m * 3 + 1].a; a.insert(a.end(), v, v + 16); } if (d > r1 * .92f - e) { auto &a = lots[p.m * 3 + 2].a; a.insert(a.end(), v, v + 16); }

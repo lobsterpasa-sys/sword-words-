@@ -37,13 +37,16 @@ public:
 	static constexpr float C = 62, G = 6; float k = 1; Vector2 shift; Rect2 at(int i) const; /* 8 — рюкзак */ float width() const { return (C * 10 + G * 9 + 144) * k; } float height() const { return (C + 14 + 26) * k; }
 };
 
-/** Реплики над головами, компас и метка. */
+/** Строка задания слева. */
+struct Quest { String title, line, id, note; bool ready = false; float left = 0; };
+
+/** Реплики над головами, компас, метки, задания и круг дела. */
 class Over : public Control {
 	GDCLASS(Over, Control)
 protected:
 	static void _bind_methods() {}
 public:
-	struct Bubble { Vector3 p; String text; float a = 1, d = 0; }; Ref<StyleBoxFlat> bg; std::vector<Bubble> says; const Brush *b = nullptr; Camera3D *cam = nullptr; float yaw = 0; bool compass = true; struct { bool on = false; double x = 0, z = 0; String name; } mark; double x = 0, z = 0;
+	struct Bubble { Vector3 p; String text; float a = 1, d = 0; }; Ref<StyleBoxFlat> bg; std::vector<Bubble> says; const Brush *b = nullptr; Camera3D *cam = nullptr; float yaw = 0; bool compass = true; struct { bool on = false; double x = 0, z = 0; String name; } mark; double x = 0, z = 0; std::vector<Quest> quests; std::vector<Pointer> goals; float work = -1; Vector2 corner = Vector2(26, 118); bool rows = true; // corner — где начинаются задания; rows — показывать ли их
 	void _draw() override;
 };
 

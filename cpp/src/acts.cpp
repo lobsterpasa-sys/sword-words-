@@ -6,13 +6,14 @@ namespace five {
 
 static bool is(const Act &a, const char *t) { return a.type == String(t); }
 bool Game::can(const Act &a) const {
-	for (const char *t : { "sit", "climb", "bell", "strike", "horn", "song", "dial", "view", "well", "bathe", "coach", "do", "box", "bed" }) if (is(a, t)) return true;
+	for (const char *t : { "sit", "climb", "bell", "strike", "horn", "song", "dial", "view", "well", "bathe", "coach", "do", "box", "bed", "guild" }) if (is(a, t)) return true;
 	if (is(a, "spin")) return a.d.has("spin"); return is(a, "read") && (a.d.has("text") || a.d.has("pages"));
 }
 void Game::perform(Town &t, const Act &a) {
 	const double X = t.x + a.p.x, Z = t.z + a.p.z; const float y = a.p.y; World &w = *world; const auto pick = [&](std::initializer_list<const char *> l) { static int n = 0; return S(*(l.begin() + (n++ % int(l.size())))); };
 	if (is(a, "sit")) { me.sit(X, y, Z, a.yaw); snd.play("cloth", .5f); return; }
 	if (is(a, "climb")) { const Variant v = a.d.get("to", Variant()); if (v.get_type() == Variant::DICTIONARY) { const Dictionary q = v; me.climb(t.x + double(q.get("x", 0)), float(q.get("y", 0)), t.z + double(q.get("z", 0))); snd.play("cloth", .6f); } return; }
+	if (is(a, "guild")) { Array q; q.push_back(a.d.get("id", "")); q.push_back(a.d.get("guild", "")); soul.call("gact", q); return; }
 	if (is(a, "coach")) { ui->show_screen(Ui::MAP); pointer(); return; } if (is(a, "box")) { soul.open_box(t, a); return; } if (is(a, "bed")) { if (soul.life()) soul.call("lie"); else rest("sleep"); return; }
 	if (is(a, "read")) { Array p; if (a.d.has("pages")) p = a.d["pages"]; else { const Variant q = a.d["text"]; if (q.get_type() == Variant::DICTIONARY) p.push_back(q); else { Dictionary o; o["t"] = a.title; o["b"] = String(q); p.push_back(o); } } if (people.mind.alive()) soul.call("read", p); else { ui->read(p); snd.play("page", .7f); pointer(); } return; }
 	if (busy_act > 0) return;

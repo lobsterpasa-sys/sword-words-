@@ -35,7 +35,7 @@ const calls = {
   // просьбы, журнал, метка
   errand: ([i, e]) => g.deeds.on(i, e), journal: (t) => g.journal.open(t), mark: (w) => { g.waypoint = w; }, found: () => g.found, set: (s) => { Object.assign(g.set, s); },
   // гильдия, дары леса, дела на местах
-  gact: (a) => { const v = g.guild.act(a); if (v) g.out.push(['gwin', v]); }, gdo: (a) => { g.out.push(['gwin', g.guild.press(a)]); }, spot: (id) => { if (String(id).startsWith('snare:')) g.forage.spot(id.slice(6)); else g.guild.spot(String(id)); }, cat: (e) => g.guild.cat(e), forage: (a) => g.forage.take(a), fish: (a) => g.forage.fish(a), snare: (a) => g.forage.set(a),
+  gact: (a) => { const v = g.guild.act(a); if (v) g.out.push(['gwin', v]); }, gdo: (a) => { g.out.push(['gwin', g.guild.press(a)]); }, spot: (id) => { if (String(id).startsWith('snare:')) g.forage.spot(id.slice(6)); else g.guild.spot(String(id)); }, cat: (e) => g.guild.cat(e), unload: () => g.guild.unload(), forage: (a) => g.forage.take(a), fish: (a) => g.forage.fish(a), snare: (a) => g.forage.set(a),
   // жизнь
   life: ({ name, she }) => { g.fresh(); if (g.now) { const id = g.at; g.now = null; g.at = -1; g.enter(id); } g.name = String(name || '').slice(0, 24); g.she = she === undefined || she === null ? undefined : !!she; }, load: (d) => g.load(d), pack: () => JSON.stringify(g.pack()),
   // проверка поручений из сценария прогулки: само по себе в игре не вызывается

@@ -11,7 +11,7 @@ python3 tools/phonepack.py <папка работы> <данные мира> <д
 import glob, os, re, shutil, struct, subprocess, sys, zipfile
 W, DATA, PHONE, TPL, GODOT, SIG, KEY, OUT = [os.path.abspath(a) for a in sys.argv[1:9]]; BAKE = '--bake' in sys.argv; ARCH = 'x86_64' if '--x64' in sys.argv else 'arm64'
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SRC = ROOT + '/cpp/game'; P = W + '/game'; LIMIT = 419430400
-NAME, VER, PACK = 'Пять Корон 2', '2.3', 'ru.pyatkoron.two'; CODE = 230
+NAME, VER, PACK = 'Пять Корон 2', '2.4', 'ru.pyatkoron.two'; CODE = 240
 def put(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True); open(path, 'w', encoding='utf-8').write(text)
 def run(cmd, env=None, sec=900):

@@ -8,12 +8,12 @@ OUT = mh.OUT; WEAR = OUT + '/wear'
 # порядок костей: тело, потом пальцы, потом лицо (дальним людям последние не нужны)
 BODY = ['root', 'spine05', 'spine04', 'spine03', 'spine02', 'spine01', 'neck01', 'neck02', 'neck03', 'head'] + [n + s for s in ('.L', '.R') for n in ('clavicle', 'shoulder01', 'upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist')] + [n + s for s in ('.L', '.R') for n in ('upperleg01', 'upperleg02', 'lowerleg01', 'lowerleg02', 'foot', 'toe2-1')]
 # вещь → (основа для привязки, юбка с какой силой, запас закрытия, число треугольников, размер картинки)
-KIND = dict(tunic=('tights skirt', 1), shirt=('tights skirt', 1), longtunic=('tights skirt', 1), robe=('tights skirt', 1), gambeson=('tights skirt', 1), mail=('tights skirt', 1), vest=('tights skirt', 1), tabard=('tights skirt', 1), kaftan=('tights skirt', 1), cote=('tights skirt', 1), surcoat=('tights skirt', 1), kirtle=('tights skirt', 1), gown=('tights skirt', 1), blouse=('tights skirt', 1), skirt=('tights skirt', 1), bodice=('tights', 0), dress3=('tights skirt', 1), cloak=('tights skirt', 1), apron=('tights skirt', 1), bib=('tights skirt', 1), wapron=('tights skirt', 1), trousers=('tights', 0), salvar=('tights', 0), hose=('tights', 0), shoes=('skin', 0), boots=('skin tights', 0), ankle=('skin tights', 0))
+KIND = dict(tunic=('tights skirt', 1), shirt=('tights skirt', 1), longtunic=('tights skirt', 1), robe=('tights skirt', 1), gambeson=('tights skirt', 1), mail=('tights skirt', 1), vest=('tights skirt', 1), jerkin=('tights skirt', 1), mantle=('tights', 0), tabard=('tights skirt', 1), kaftan=('tights skirt', 1), cote=('tights skirt', 1), surcoat=('tights skirt', 1), kirtle=('tights skirt', 1), gown=('tights skirt', 1), blouse=('tights skirt', 1), skirt=('tights skirt', 1), bodice=('tights', 0), dress3=('tights skirt', 1), cloak=('tights skirt', 1), apron=('tights skirt', 1), bib=('tights skirt', 1), wapron=('tights skirt', 1), trousers=('tights', 0), salvar=('tights', 0), hose=('tights', 0), shoes=('skin', 0), boots=('skin tights', 0), ankle=('skin tights', 0))
 KIND.update({n: ('skin tights', 0) for n in hats.SOFT}); KIND.update({n: ('skin', 0) for n in hats.RIGID})
-COUNT = dict(straw=760, felt=700, furhat=700, turban=900, kettle=640, nasal=700, crown=620, circlet=300, roundcap=420, coif=620, kerchief=900, wimple=1100, hood=1200, coifmail=1100, shoes=900, ankle=1000, boots=1300, hose=900, trousers=2200, salvar=2600, bodice=700, vest=1100, apron=700, bib=900, wapron=900, robe=3600, gown=3800, kirtle=3400, dress3=3600, kaftan=3400, cloak=2600)
+COUNT = dict(straw=760, felt=700, furhat=700, turban=900, kettle=640, nasal=700, crown=620, circlet=300, roundcap=420, coif=720, kerchief=1000, wimple=1300, hood=1500, coifmail=1400, shoes=900, ankle=1000, boots=1300, hose=900, trousers=2200, salvar=2600, bodice=1100, vest=1500, jerkin=1700, apron=800, bib=1000, wapron=1000, mantle=1700, skirt=2600, robe=4600, gown=4800, kirtle=4400, dress3=4600, kaftan=4600, cloak=2800)
 
 
-BELT = dict(tunic=1.04, longtunic=1.02, robe=1.03, gambeson=1.03, mail=1.03, tabard=1.03, kaftan=1.04, cote=.98, surcoat=1.02, gown=.96, dress3=.98) # высота пояса над полом у манекена
+BELT = dict(tunic=1.04, longtunic=1.02, robe=1.03, gambeson=1.03, mail=1.03, jerkin=1.04, tabard=1.03, kaftan=1.04, cote=.98, surcoat=1.02, gown=.96, dress3=.98) # высота пояса над полом у манекена
 RING = 40
 
 
@@ -34,14 +34,14 @@ class Box:
         a = np.ascontiguousarray(a, t); s.b += b'\0' * (-len(s.b) % 4); o = len(s.b); s.b += a.tobytes(); return [o, int(a.size)]
 
 
-def sewn(name, size=512):
+def sewn(name, size=512): # P — как лежит при опущенных руках, A — при разведённых
     """Вещь в игровом виде (из запаса, если уже готова)."""
     src = f'{WEAR}/{name}.npz'; dst = f'{WEAR}/{name}.sewn.npz'
     if os.path.exists(dst) and os.path.getmtime(dst) > max(os.path.getmtime(src), os.path.getmtime(sew.__file__)): return np.load(dst)
-    z = np.load(src); P, P0, T = z['P'], z['P0'], z['T']; maps = [(z['u'][i], z['v'][i], z['per'][i]) for i in range(len(z['per']))]; g = sew.garment(P, P0, T, (z['lab'], maps), COUNT.get(name, 2800), size, lods=(.34, .11, .035)); d = fit.distance(P, T); idx = g['src']; hi = g['high']; f = sew.weld(P[idx], g['L'][0])
+    z = np.load(src); P, P0, T = z['P'], z['P0'], z['T']; maps = [(z['u'][i], z['v'][i], z['per'][i]) for i in range(len(z['per']))]; g = sew.garment(P, P0, T, (z['lab'], maps), COUNT.get(name, 3600), size, lods=(.32, .10, .030)); d = fit.distance(P, T); idx = g['src']; hi = g['high']; f = sew.weld(P[idx], g['L'][0])
     # расстояние до края — для каймы и вышивки
     F = hi[1]; H = hi[0]; k = np.round(H * 2e5).astype(np.int64); q = np.round(P * 2e5).astype(np.int64); from scipy.spatial import cKDTree; dd = d[cKDTree(P).query(H)[1]]; e, _ = net.raster(hi[3], F, dd[:, None], (size, size)); void = (f, k, q)
-    np.savez(dst, P=g['P'], N=g['N'], uv=g['uv'], tex=np.concatenate([g['tex'], e], -1).astype(np.float32), metres=g['metres'], sex=z['sex'], src=idx, **{f'L{i}': l for i, l in enumerate(g['L'])}); return np.load(dst)
+    np.savez(dst, P=g['P'], N=g['N'], uv=g['uv'], tex=np.concatenate([g['tex'], e], -1).astype(np.float32), metres=g['metres'], sex=z['sex'], src=idx, A=(z['A'] if 'A' in z.files else P)[idx], **{f'L{i}': l for i, l in enumerate(g['L'])}); return np.load(dst)
 
 
 def bones(R):
@@ -73,14 +73,14 @@ def main(D):
     # суставы — средние точки своих вершин, поэтому тоже складываются из форм
     sk = R['skel']; ji = {v: i for i, v in enumerate(R['joints'])}; mean = []; basis = []
     for a in new: q = [ji[v] for v in sk.joint[sk.bones[a]['head']]]; mean.append(R['jmean'][q].mean(0)); basis.append(R['jbasis'][:, q].mean(1))
-    J['jmean'] = X.add(np.array(mean), 'f4'); J['jbasis'] = X.add(np.stack(basis, 1), 'f4'); bi, bw = fit.four(W); J['bone'] = X.add(bi, 'u1'); J['weight'] = X.add(bw, 'u1')
+    J['jmean'] = X.add(np.array(mean), 'f4'); J['jbasis'] = X.add(np.stack(basis, 1), 'f4'); bi, bw = fit.four(W); J['bone'] = X.add(bi, 'u1'); J['weight'] = X.add(bw, 'u1'); R['four'] = (bi, bw); R['par'] = par; import tailor; from scipy.spatial.transform import Rotation; J['hang'] = X.add(np.array([Rotation.from_matrix(tailor.hanging(a)).as_quat() for a in new]), 'f4') # стойка примерки
     # черты лица
     S = person.sliders(); L = []
     for n, q in S.items():
         o = {'n': n}
         for s, key in ((-1, 'a'), (1, 'b')):
             if not q[s]: continue
-            d = sum(mh.target(f, R['base'].n) for f in q[s])[use]; i = np.nonzero(np.abs(d).max(1) > 2e-5)[0]
+            d = mh.even(sum(mh.target(f, R['base'].n) for f in q[s]))[use]; i = np.nonzero(np.abs(d).max(1) > 2e-5)[0]
             if not len(i): continue
             k = np.abs(d[i]).max() / 32000; o[key] = X.add(i, 'u2') + X.add(np.round(d[i] / k), 'i2')[:1] + [float(k)]
         L.append(o)
@@ -94,10 +94,10 @@ def main(D):
     layers = []; J['wear'] = []; fits = {}
     for n in sorted(KIND):
         if not os.path.exists(f'{WEAR}/{n}.npz'): print('нет', n); continue
-        z = sewn(n); sex = float(z['sex']); F = fits.setdefault(sex, fit.Fit(R, sex)); P, T = z['P'], z['L0']; cage, sk1 = KIND[n]; first, inv = sew.weld(P, T); part = pieces(n, z['src']); I, w, off, Bw = seat(F, P[first]) if n in hats.RIGID else F.bind(P[first], inv[T], cage.split(), smooth=24 if n in hats.SOFT else 10, part=part[first]); I, w, off, Bw = I[inv], w[inv], off[inv], Bw[inv]; Bw = F.skirt(P, Bw, B, hang=(part != 1).astype(float)) if sk1 else Bw; bi, bw = fit.four(Bw); q = np.round(w * 255).astype(int); q[:, 0] += 255 - q.sum(1)
+        z = sewn(n); sex = float(z['sex']); F = fits[sex] if sex in fits else fits.setdefault(sex, fit.Fit(R, sex).stand()); P, A, T = z['P'], z['A'], z['L0']; cage, sk1 = KIND[n]; first, inv = sew.weld(P, T); part = pieces(n, z['src']); I, w, off, Bw = seat(F, A[first]) if n in hats.RIGID else F.bind(A[first], inv[T], cage.split(), smooth=24 if n in hats.SOFT else 10, part=part[first]); I, w, off, Bw = I[inv], w[inv], off[inv], Bw[inv]; Bw = F.skirt(A, Bw, B, hang=(part != 1).astype(float)) if sk1 else Bw; bi, bw = fit.four(Bw); q = np.round(w * 255).astype(int); q[:, 0] += 255 - q.sum(1); off = P - (F.D[I] * (q / 255.)[:, :, None]).sum(1) # отступы — в стойке примерки
         src = np.load(f'{WEAR}/{n}.npz'); sx = z['tex'].shape[0]; ti = np.clip((z['uv'] % 1 * sx).astype(int), 0, sx - 1); tv = z['tex'][ti[:, 1], ti[:, 0]]; more = dict(ao=X.add(np.clip(tv[:, 2], 0, 1) * 255, 'u1'), edge=X.add(np.clip(tv[:, 3] / .12, 0, 1) * 255, 'u1'))
         if n in BELT: bi2, bw2 = ring(P, T[(part[T] != 1).all(1)], BELT[n] + F.floor); more['belt'] = X.add(np.concatenate([bi2, np.round(bw2 * 1000).astype(int)], 1), 'u2')
-        cv = F.covers(src['P'], src['T'], reach=.22 if sk1 else .06, low=.10 if sk1 else None) if n not in hats.RIGID else under(F, n); cv = ears_in(F, cv) if n in hats.SOFT else cv; layers.append(sew.picture(z['tex'])); e = np.clip(z['tex'][..., 3] / .12, 0, 1); layers[-1][..., 3] = e * 255
+        cv = F.covers(src['A'] if 'A' in src.files else src['P'], src['T'], reach=.22 if sk1 else .06, low=.10 if sk1 else None) if n not in hats.RIGID else under(F, n); cv = ears_in(F, cv) if n in hats.SOFT else cv; layers.append(sew.picture(z['tex'])); e = np.clip(z['tex'][..., 3] / .12, 0, 1); layers[-1][..., 3] = e * 255
         J['wear'].append(dict(name=n, sex=sex, n=len(P), h=round(float(F.height), 4), at=X.add(I, 'u2'), w=X.add(q, 'u1'), off=X.add(np.round(off * 8192), 'i2'), uv=X.add(np.clip(z['uv'], 0, 1) * 65535, 'u2'), bone=X.add(bi, 'u1'), bw=X.add(bw, 'u1'), weld=X.add(first[inv], 'u2'), lods=[X.add(z[f'L{i}'], 'u2') for i in range(4)], cover=X.add(np.where(cv > 0, np.clip(np.round(cv / .12 * 255), 1, 255), 0), 'u1'), hat=1 if n in hats.SOFT else .6 if n in hats.RIGID and hats.BAND[n] < 1 else 0, margin=.020 if n not in ('shoes', 'boots', 'ankle', 'hose', 'trousers', 'salvar') else .014, metres=round(float(z['metres']), 4), layer=len(layers) - 1, **more)); print(n, len(P), [len(z[f'L{i}']) for i in range(4)], 'закрыто', int((cv > .034).sum()), flush=True)
     os.makedirs(OUT + '/tex', exist_ok=True); np.save(OUT + '/tex/fold.npy', np.stack(layers)); extra(R, X, J)
     j = json.dumps(J, ensure_ascii=False, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4); raw = np.array([0x314b4c46, len(j)], '<u4').tobytes() + j + bytes(X.b); open(D + '/folk.raw', 'wb').write(raw); subprocess.run(['node', '-e', "const z=require('zlib'),f=require('fs'),b=f.readFileSync(process.argv[1]),c=z.zstdCompressSync(b,{params:{[z.constants.ZSTD_c_compressionLevel]:19}}),h=Buffer.alloc(8);h.write('PKZ1',0);h.writeUInt32LE(b.length,4);f.writeFileSync(process.argv[2],Buffer.concat([h,c]));console.log('folk.bin',(b.length/1e6).toFixed(1),'→',(c.length/1e6).toFixed(1),'МБ')", D + '/folk.raw', D + '/folk.bin'], check=True); os.remove(D + '/folk.raw')

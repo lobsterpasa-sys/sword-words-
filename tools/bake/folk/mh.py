@@ -38,6 +38,19 @@ def target(path, n):
     return d
 
 
+_mir = None
+def mirror():
+    """Зеркальная пара каждой вершины модели (модель симметрична точно)."""
+    global _mir
+    if _mir is None:
+        from scipy.spatial import cKDTree
+        V = Base().V; d, _mir = cKDTree(V).query(V * [-1, 1, 1]); assert d.max() < 1e-6 and (_mir[_mir] == np.arange(len(V))).all()
+    return _mir
+
+
+def even(d): return .5 * (d + d[..., mirror(), :] * [-1, 1, 1]) # обе стороны одинаковы
+
+
 def cached(name, fn):
     os.makedirs(OUT, exist_ok=True); p = f'{OUT}/{name}.npz'
     if os.path.exists(p): return dict(np.load(p, allow_pickle=True))
@@ -76,11 +89,14 @@ def factors(sex=1., age=25., muscle=.5, weight=.5, height=.5, prop=.5, race=(1, 
     s = sum(race); f.update({r: v / s for r, v in zip(RACE, race)}); return f
 
 
+_M = None
 def macros():
     """Таблица общих морфов: M (число, вершины, 3), имена, признаки."""
     b = Base(); L = [(n, t) for n, t in macro_names() if os.path.exists(f'{MH}/targets/{n}.target')]
     d = cached('macros', lambda: {'M': np.stack([target(f'{MH}/targets/{n}.target', b.n) for n, _ in L]).astype(np.float32)})
-    return d['M'], L
+    global _M
+    if _M is None: _M = even(d['M']).astype(np.float32) # у нескольких морфов стороны разошлись на сантиметр
+    return _M, L
 
 
 def body(M, L, **k):

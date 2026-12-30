@@ -9,7 +9,7 @@ uniform vec4 face_uv = vec4(0.0, 0.0, 1.0, 1.0);
 instance uniform vec4 look0 = vec4(0.0); // слой кожи, слой рельефа, форма бровей, щетина
 instance uniform vec4 look1 = vec4(0.1, 0.07, 0.05, 0.0); // цвет бровей, веснушки
 varying vec2 ey; varying vec3 inner;
-void vertex() { NEAR_BY LIT ey = CUSTOM0.xy; sink(VERTEX, floor(CUSTOM1.x * 255.0 + 0.5) * 0.25, MODEL_MATRIX, CAMERA_POSITION_WORLD); }
+void vertex() { NEAR_BY LIT SLIM(0.007) ey = CUSTOM0.xy; sink(VERTEX, floor(CUSTOM1.x * 255.0 + 0.5) * 0.25, MODEL_MATRIX, CAMERA_POSITION_WORLD); }
 void fragment() { SAFE
 	vec3 n;
 	if (ey.x > 0.5) { // глаз: белок, радужка, зрачок, блик
@@ -19,7 +19,7 @@ void fragment() { SAFE
 	} else {
 		vec3 c = texture(tex_skin, vec3(UV, look0.x)).rgb * lin(COLOR.rgb); vec4 p = texture(tex_pore, vec3(UV, look0.y)); vec2 f = (UV - face_uv.xy) / (face_uv.zw - face_uv.xy); float hairy = 0.0;
 		if (f.x > 0.0 && f.x < 1.0 && f.y > 0.0 && f.y < 1.0) { vec4 m = textureLod(tex_mark, vec3(f, floor(look0.z * 0.5)), max(log2(max(length(dFdx(f)), length(dFdy(f))) * 512.0), 0.0)); float b = mod(look0.z, 2.0) < 0.5 ? m.r : m.g; vec3 hc = lin(look1.rgb); c = mix(c, c * (vec3(0.35) + hc * 0.9), m.b * look0.w); c *= mix(vec3(1.0), vec3(0.80, 0.62, 0.48), m.a * look1.a); hairy = min(b * 1.15, 1.0) * 0.92; c = mix(c, hc * (0.6 + 0.5 * p.z), hairy); }
-		ALBEDO = c; NORMAL_MAP = vec3(p.xy, 1.0); NORMAL_MAP_DEPTH = 0.55; ROUGHNESS = mix(0.66, 0.54, p.z) + hairy * 0.2; SPECULAR = 0.36; inner = mix(vec3(0.24, 0.12, 0.085), vec3(0.05), hairy); AO = mix(0.75, 1.0, p.z); AO_LIGHT_AFFECT = 0.4; ALBEDO *= 1.0 - 0.15 * g_wet * over();
+		ALBEDO = c; NORMAL_MAP = vec3(p.xy, 1.0); NORMAL_MAP_DEPTH = 0.40; ROUGHNESS = mix(0.66, 0.54, p.z) + hairy * 0.2; SPECULAR = 0.36; inner = mix(vec3(0.24, 0.12, 0.085), vec3(0.05), hairy); AO = mix(0.75, 1.0, p.z); AO_LIGHT_AFFECT = 0.4; ALBEDO *= 1.0 - 0.15 * g_wet * over();
 		n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); vec3 amb = soft(n); IRRADIANCE = vec4(mix(amb, soft(normalize(n + vec3(0.0, 0.3, 0.0))) * vec3(1.05, 0.98, 0.96), 0.4), 1.0);
 	}
 }

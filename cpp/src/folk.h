@@ -46,7 +46,7 @@ public:
 	Ref<ShaderMaterial> skin, cloth, strand, crowd;
 
 private:
-	PackedByteArray raw; const uint8_t *base = nullptr; const float *mean = nullptr, *bscale = nullptr, *coef = nullptr, *jmean = nullptr, *jbasis = nullptr; const int16_t *basis = nullptr; const uint8_t *bi = nullptr, *bw = nullptr, *tone = nullptr; const uint16_t *sat = nullptr, *suv = nullptr, *slod[4], *cage = nullptr, *over = nullptr, *overs = nullptr; const uint8_t *overw = nullptr; int sni[4], ncage = 0, nover = 0; int sole = 0, crown = 0, M = 0;
+	PackedByteArray raw; const uint8_t *base = nullptr; const float *mean = nullptr, *bscale = nullptr, *coef = nullptr, *jmean = nullptr, *jbasis = nullptr, *hang = nullptr; const int16_t *basis = nullptr; const uint8_t *bi = nullptr, *bw = nullptr, *tone = nullptr; const uint16_t *sat = nullptr, *suv = nullptr, *slod[4], *cage = nullptr, *over = nullptr, *overs = nullptr; const uint8_t *overw = nullptr; int sni[4], ncage = 0, nover = 0; int sole = 0, crown = 0, M = 0;
 	struct Eye { int n = 0, nt = 0; const uint16_t *at, *tri; const int8_t *d; } eye[2]; std::vector<std::vector<int>> tags;
 	void shape(const Look &k, std::vector<Vector3> &V, std::vector<Vector3> &J) const;
 };

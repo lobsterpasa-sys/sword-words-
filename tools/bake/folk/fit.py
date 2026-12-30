@@ -45,6 +45,15 @@ class Fit:
 
     def __init__(s, R, sex): s.R = R; s.V = R['base'].V[R['use']] + mh.body(*mh.macros(), sex=sex)[R['use']]; b = R['base']; full = b.V + mh.body(*mh.macros(), sex=sex); s.floor = full[b.body][:, 1].min(); h, _ = R['skel'].points(full); s.J = {n: h[i] for i, n in enumerate(R['skel'].names)}; s.height = full[b.body][:, 1].max() - s.floor
 
+    def stand(s):
+        """Стойка примерки: руки опущены (так же считает игра). Повороты и сдвиги костей, место основы."""
+        import tailor
+        n, par = s.R['order'], s.R['par']; k = len(n); Q = np.zeros((k, 3, 3)); at = np.array([s.J[a] for a in n]); J = at.copy()
+        for i, a in enumerate(n): l = tailor.hanging(a); Q[i] = l if par[i] < 0 else Q[par[i]] @ l; at[i] = J[i] if par[i] < 0 else at[par[i]] + Q[par[i]] @ (J[i] - J[par[i]])
+        e = SECT * 2; s.Q = np.concatenate([Q, np.tile(np.eye(3), (e, 1, 1))]); s.S = np.concatenate([at - np.einsum('nij,nj->ni', Q, J), np.zeros((e, 3))]); s.D = s.down(s.V, *s.R['four']); return s
+
+    def down(s, P, bi, bw): w = bw / 255.; return np.einsum('vk,vkij,vj->vi', w, s.Q[bi], P) + np.einsum('vk,vki->vi', w, s.S[bi])
+
     def arms(s):
         """Доля костей руки у вершин тела и основ."""
         n = s.R.get('order', s.R['skel'].names); k = [i for i, q in enumerate(n) if q.split('.')[0].rstrip('0123456789-') in ('shoulder', 'upperarm', 'lowerarm', 'wrist', 'finger', 'metacarpal')]; return np.asarray(s.R['W'][:, k].sum(1)).ravel()

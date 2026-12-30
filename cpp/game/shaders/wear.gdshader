@@ -8,7 +8,7 @@ uniform float metres[64];
 //                            размер, рельеф, ворс, металл
 const vec4 FAB[12] = { vec4(0.27, 0.9, 0.10, 0.0), vec4(0.27, 1.0, 0.30, 0.0), vec4(0.42, 1.0, 0.0, 0.0), vec4(0.125, 1.0, 0.0, 0.9), vec4(0.24, 0.9, 0.10, 0.0), vec4(0.34, 1.6, 0.55, 0.0), vec4(0.28, 1.0, 0.75, 0.0), vec4(0.26, 0.8, 0.0, 0.0), vec4(0.27, 1.0, 0.05, 0.0), vec4(0.27, 1.0, 0.20, 0.0), vec4(0.28, 1.2, 0.12, 0.0), vec4(0.27, 0.8, 0.05, 0.0) };
 varying flat vec4 m0; varying vec4 m1; varying float nap;
-void vertex() { NEAR_BY LIT m0 = floor(CUSTOM0 * 255.0 + 0.5); sink(VERTEX, floor(m0.z / 8.0) * 0.25, MODEL_MATRIX, CAMERA_POSITION_WORLD); m0.z = mod(m0.z, 8.0); m1 = CUSTOM1; }
+void vertex() { NEAR_BY LIT SLIM(0.006) m0 = floor(CUSTOM0 * 255.0 + 0.5); sink(VERTEX, floor(m0.z / 8.0) * 0.25, MODEL_MATRIX, CAMERA_POSITION_WORLD); m0.z = mod(m0.z, 8.0); m1 = CUSTOM1; }
 void fragment() { SAFE
 	int l = int(m0.x + 0.5), k = min(int(m0.y + 0.5), 11), pat = int(m0.z + 0.5); vec4 F = FAB[k]; bool strap = l > 250; vec4 f = strap ? vec4(0.5, 0.5, 1.0, 1.0) : texture(tex_fold, vec3(UV, float(l))); vec2 mt = strap ? UV * vec2(1.0, 0.045) : UV * metres[l]; vec2 u = mt / F.x; vec4 g = texture(tex_fab, vec3(u, float(k)));
 	vec3 a = lin(COLOR.rgb), b = lin(m1.rgb), c = a; float e = f.a * 0.12, tw = m0.w / 255.0 * 0.12, px = fwidth(e) + 0.0006, met = F.w, ro = g.a, lum = g.b * 2.0;

@@ -2,6 +2,12 @@
 #include "common.gdshaderinc"
 varying vec3 wp; varying vec4 av; varying vec4 al;
 vec3 axis_point(vec3 w, vec3 n, mat4 m) { vec3 wn = normalize(mat3(m) * n + vec3(0.0, 1e-4, 0.0)); return vec3(m[3].x, w.y, m[3].z) + vec3(wn.x, wn.y * 0.3, wn.z) * 0.22; }
+// в карте теней человек чуть тоньше, чем на самом деле: иначе лицо и складки пятнают сами себя
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+#define SLIM(m) if (IN_SHADOW_PASS) VERTEX -= NORMAL * (m);
+#else
+#define SLIM(m)
+#endif
 #define LIT { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; Amb amb_ = around(axis_point(wp, NORMAL, MODEL_MATRIX), vec3(0.0)); av = amb_.v; al = amb_.l; }
 // нижние слои одежды чуть отодвигаются вдоль луча зрения: на экране место то же, а верхний слой всегда поверх
 void sink(inout vec3 v, float layers, mat4 m, vec3 eye) { if (layers > 0.01) { vec3 d = v - (eye - m[3].xyz) * mat3(m); float l = length(d) + 1e-4; v += d / l * layers * (0.0055 + 0.0012 * l); } }

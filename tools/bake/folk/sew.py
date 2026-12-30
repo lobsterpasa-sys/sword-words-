@@ -66,10 +66,15 @@ def ao(P, N, solids, rays=96, size=1024, bias=0.004, two=True):
     subprocess.run([exe, f, f + '.out'], check=True); r = np.fromfile(f + '.out', np.float32); os.remove(f); os.remove(f + '.out'); return r
 
 
+def rims(H, F, far=1.05):
+    """Ворот, манжеты и проймы — небольшие кромки: их вершины остаются на месте, чтобы край был ровным, а не гранёным."""
+    f, inv = weld(H, F); T = inv[F]; b, e = net.border(T, len(f)); g = sparse.csgraph.connected_components(sparse.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(f), len(f))), directed=False)[1]; l = np.bincount(g[e[:, 0]], np.linalg.norm(H[f][e[:, 0]] - H[f][e[:, 1]], axis=1), g.max() + 1); return (b & (l[g] < far))[inv].astype(np.uint8)
+
+
 def garment(P, P0, T, charts, count, size=512, under=(), lods=(0.33, 0.1), sharp=1.0):
     """Готовая вещь: простая сетка + картинка (рельеф XY, тень). P — уложенная ткань, P0 — крой."""
     idx, uv, F, W = unwrap(P0, T, charts, size); H = P[idx]; N = smooth_normals(H, F); shade = ao(P, net.normals(P, T), [(P, T), *under]); f, inv = weld(H, F)
-    A = np.concatenate([N * 0.25, uv * 1.0], 1); L0 = net.simplify(H, F, count, A, np.ones(5) * 0.35, err=0.05); L = [L0]
+    A = np.concatenate([N * 0.25, uv * 1.0], 1); L0 = net.simplify(H, F, count, A, np.ones(5) * 0.35, rims(H, F), err=0.05); L = [L0]
     for k in lods: L.append(net.simplify(H, L[-1], count * k, A, np.ones(5) * 0.2, err=0.4))
     use = np.unique(np.concatenate([l.ravel() for l in L])); m = -np.ones(len(H), np.int64); m[use] = np.arange(len(use)); L = [m[l] for l in L]; Q = H[use]; qn = smooth_normals(Q, L[0]); hi = shade[idx]
     # рельеф: нормаль подробной ткани в осях простой

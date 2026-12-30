@@ -38,11 +38,11 @@ def trim(P, T, g, reach=.014):
 
 def cloth(name, sex, face, low, off=.007, loose=0, fold=None, grow=0):
     """Мягкий убор: кожа головы, шеи и плеч, отодвинутая и разглаженная; face — вырез (ширина, верх, низ, градусы), low — нижний край."""
-    f = form(sex); C = middle(f); V = f.smooth_body(); m = (V[:, 1] > C[1] - .56) & (np.abs(V[:, 0]) < .36); P, T, _ = net.compact(V, f.T[m[f.T].all(1)]); P, T = dice(P, T, 2); M = net.smoother(T, len(P)); e = ears(P, C); k = e.astype(float)
+    f = form(sex); C = middle(f); V = f.dummy_at(1); m = (V[:, 1] > C[1] - .56) & (np.abs(V[:, 0]) < .36); P, T, _ = net.compact(V, f.T[m[f.T].all(1)]); P, T = dice(P, T, 2); M = net.smoother(T, len(P)); e = ears(P, C); k = e.astype(float)
     for _ in range(14): k = np.maximum(np.asarray(M @ k).ravel(), e)
     k = np.clip(k * 1.6, 0, 1)[:, None]
     for _ in range(260): P = P * (1 - k * .9) + (M @ P) * k * .9
-    ok = f.b.body & ~ears(f.V, C); tr = cKDTree(f.V[ok]); bn = net.normals(f.V, f.T)[ok]; bv = f.V[ok]
+    B = f.body_at(1); ok = f.b.body & ~ears(f.V, C); tr = cKDTree(B[ok]); bn = net.normals(B, f.T)[ok]; bv = B[ok]
     for _ in range(12): P = P * .5 + (M @ P) * .5
     P = P + net.normals(P, T) * (off + grow)
     for i in range(int(loose)): # ткань натягивается между макушкой и плечами
@@ -54,7 +54,7 @@ def cloth(name, sex, face, low, off=.007, loose=0, fold=None, grow=0):
         d = q - C; r = np.linalg.norm(d, axis=1) + 1e-9; ex = np.arctan2(d[:, 0], d[:, 2]) / w; el = np.arcsin(np.clip(d[:, 1] / r, -1, 1)); ey = np.where(el > 0, el / up, el / dn); k = (1 - np.hypot(ex, ey)) * .10; return np.maximum(np.where(d[:, 2] > -.02, k, -1), low(np.arctan2(d[:, 0], d[:, 2]), d) - d[:, 1])
     P, T = trim(P, T, g); P = P.copy(); M = net.smoother(T, len(P), net.border(T, len(P))[0])
     for _ in range(3): P = P * .5 + (M @ P) * .5
-    a = np.arctan2(P[:, 0], P[:, 2] - C[2]); save(name, f, P, P, T, [(a * .10, P[:, 1] - .55 * np.hypot(P[:, 0], P[:, 2] - C[2]), TAU * .10)], np.zeros(len(T), int)); return P, T
+    W = tailor.weights(f, P, T, t=1); a = np.arctan2(P[:, 0], P[:, 2] - C[2]); save(name, f, P, P, T, [(a * .10, P[:, 1] - .55 * np.hypot(P[:, 0], P[:, 2] - C[2]), TAU * .10)], np.zeros(len(T), int), A=f.move(P, W, 1, 0), W=W); return P, T
 
 
 def turned(name, sex, prof, wob=None, n=180, step=.005, more=None, zo=0.):

@@ -13,9 +13,53 @@ def smoothstep(a, b, x): t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1)
 def smin(a, b, k): h = np.clip(0.5 + 0.5 * (b - a) / k, 0, 1); return b * (1 - h) + a * h - k * h * (1 - h)
 
 
+# Как висят руки у стоящего и идущего человека: среднее по движениям игры (повороты костей относительно заготовки с разведёнными руками)
+HANG = dict(upperarm01=(.0827, -.0998, -.3099, .9419), upperarm02=(.1035, -.1160, .0005, .9878), lowerarm01=(.0872, .1396, .1082, .9804), lowerarm02=(-.0106, .0108, -.0142, .9998), wrist=(-.0325, .1565, .0838, .9836))
+AWAY = .10 # рука чуть отставлена: под ней одежда
+DROP = .16 # у висящей руки ключица опущена (то же делает Figure::pose)
+
+
+def rotq(q, t=1.):
+    """Доля t поворота q (x, y, z, w) матрицей."""
+    q = np.asarray(q, float) / np.linalg.norm(q); v = q[:3]; n = np.linalg.norm(v); a = 2 * np.arctan2(n, q[3]) * t
+    if n < 1e-9: return np.eye(3)
+    x, y, z = v / n; c, s = np.cos(a), np.sin(a); K = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]]); return np.eye(3) + s * K + (1 - c) * K @ K
+
+
+def hanging(name, t=1.):
+    """Поворот кости относительно родителя, когда руки опущены на долю t."""
+    k, e = (name[:-2], name[-2:]) if name[-2:] in ('.L', '.R') else (name, ''); g = -1 if e == '.R' else 1; l = np.eye(3)
+    if k in HANG: x, y, z, w = HANG[k]; l = rotq((x, y * g, z * g, w), t)
+    if k == 'upperarm01': l = rotq((0, 0, g * np.sin(AWAY / 2), np.cos(AWAY / 2)), t) @ rotq((0, 0, g * np.sin(DROP / 2), np.cos(DROP / 2)), t) @ l # ключица опустилась, рука осталась
+    if k == 'clavicle': l = rotq((0, 0, -g * np.sin(DROP / 2), np.cos(DROP / 2)), t)
+    return l
+
+
 class Form:
-    """Манекен: тело нужного пола, его суставы и мерки."""
+    """Манекен: тело нужного пола, его суставы и мерки. Кроится с разведёнными руками, ткань ложится, когда руки опущены."""
     cache = {}
+
+    def bones(s, t):
+        """Кости при опущенных на долю t руках: x → R x + p."""
+        if not hasattr(s, 'mat'): s.mat = {}
+        t = round(float(t), 4)
+        if t in s.mat: return s.mat[t]
+        n = len(s.sk.names); R = np.tile(np.eye(3), (n, 1, 1)); at = s.head.copy()
+        for i, a in enumerate(s.sk.names):
+            q = s.sk.parent[i]; l = hanging(a, t)
+            if q >= 0: R[i] = R[q] @ l; at[i] = at[q] + R[q] @ (s.head[i] - s.head[q])
+            else: R[i] = l
+        s.mat[t] = (R, at - np.einsum('nij,nj->ni', R, s.head)); return s.mat[t]
+
+    def move(s, P, W, t0, t1):
+        """Точки, привязанные к костям долями W, — из одной позы в другую."""
+        def M(t): R, p = s.bones(t); return np.einsum('vb,bij->vij', W, R), W @ p
+        if t0 == t1: return P.copy()
+        A, a = M(t0); B, b = M(t1); X = np.linalg.solve(A, (P - a)[:, :, None])[:, :, 0]; return np.einsum('vij,vj->vi', B, X) + b
+
+    def dummy_at(s, t): return s.move(s.smooth_body(), s.W, 0, t)
+
+    def body_at(s, t): return s.move(s.V, s.W, 0, t)
 
     def __init__(s, sex=1., **k):
         s.b = b = mh.Base(); M, L = mh.macros(); s.sex = sex; s.V = b.V + mh.body(M, L, sex=sex, **k); s.sk = mh.Skel(); s.head, s.tail = s.sk.points(s.V); s.I = {n: i for i, n in enumerate(s.sk.names)}; s.W = s.sk.weights(b.n)
@@ -72,9 +116,9 @@ def seg(P, a, b):
 class Cut:
     """Крой: объём вокруг тела и линии обреза."""
 
-    def __init__(s, f, hem, ease, flare=None, sleeve=1.0, arm_ease=None, neck=0.0, neck_front=0.0, wide=0.15, h=0.0095, shoulder=0.012, warp=None):
-        """hem — высота подола (м от пола); ease(y) — припуск туловища; flare(y) — добавка к подолу; sleeve — длина рукава (0 нет, 1 до запястья); arm_ease(t) — припуск рукава."""
-        s.f = f; s.h = h; s.hem = f.foot + hem; s.neck = neck; s.wide = wide; s.neck_front = neck_front; s.sleeve = sleeve; s.ease = ease; s.flare = flare or (lambda y, a: 0 * y); s.arm_ease = arm_ease or (lambda t: 0.02 + 0 * t); s.shoulder = shoulder; s.warp = warp
+    def __init__(s, f, hem, ease, flare=None, sleeve=1.0, arm_ease=None, neck=0.0, neck_front=0.0, tilt=.46, h=0.0095, shoulder=0.012, warp=None):
+        """hem — высота подола (м от пола); ворот — плоскость вокруг шеи: neck — насколько ниже ключиц и загривка, neck_front — глубже спереди; ease(y) — припуск туловища; flare(y) — добавка к подолу; sleeve — длина рукава (0 нет, 1 до запястья); arm_ease(t) — припуск рукава."""
+        s.f = f; s.h = h; s.hem = f.foot + hem; s.neck = neck; s.tilt = tilt; s.neck_front = neck_front; s.sleeve = sleeve; s.ease = ease; s.flare = flare or (lambda y, a: 0 * y); s.arm_ease = arm_ease or (lambda t: 0.02 + 0 * t); s.shoulder = shoulder; s.warp = warp
         s.arms = [f.armr[k] for k in 'LR'] if sleeve > 0 else []; s.build()
 
     def dist(s, P):
@@ -107,7 +151,7 @@ class Cut:
 
     def out(s, P):
         """Больше нуля — ткани здесь нет: ниже подола, за краем рукава, в вырезе ворота."""
-        f = s.f; d, w, L, a = s.dist(P); n0 = f.j('neck01'); q = P - n0 - [0, 0, 0.012]; front = np.maximum(0, np.cos(np.arctan2(q[:, 0], q[:, 2]))); k = 1 if f.sex > .5 else .9; hole = 0.084 * k + s.neck - np.hypot(q[:, 0] / (1 + s.wide), np.where(q[:, 2] < 0, q[:, 2] * (1.3 + 8 * max(s.neck, 0)), q[:, 2])) + s.neck_front * front ** 5; hole = np.where(q[:, 1] > -0.13 - s.neck_front * 1.2, hole, -1); hole = np.maximum(hole, q[:, 1] - 0.03)
+        f = s.f; d, w, L, a = s.dist(P); n0 = f.j('neck01'); q = P - n0; front = np.maximum(0, np.cos(np.arctan2(q[:, 0], q[:, 2]))); hole = q[:, 1] + s.tilt * q[:, 2] + s.neck + s.neck_front * front ** 4; hole = np.where((np.hypot(q[:, 0], q[:, 2]) < .19) & (w < .5), hole, -1)
         g = np.maximum(s.hem - P[:, 1], hole)
         if s.warp is not None: g = np.maximum(g, s.warp(P, a))
         if s.arms: g = np.maximum(g, np.where(w > 0, (L - s.sleeve) * 0.5, -1))
@@ -155,13 +199,30 @@ class Legs(Cut):
         return lab, maps
 
 
-def drape(name, f, P, T, colliders=(), pins=None, steps=220, subs=14, ease=1.0, bend=4e-7, stretch=2e-8, rad=0.0062, fric=0.5, thick=0.004, damp=1.2, air=0.6, g=9.8, w=None, rest=None, body=None, quiet=False):
+def weights(f, P, T, smooth=16, t=0):
+    """Доли костей у ткани: от ближайшего места тела (рукав — только от руки, стан — от остального), разглажены вдоль ткани."""
+    from scipy.spatial import cKDTree
+    b = np.nonzero(f.b.body)[0]; tr = cKDTree((f.V if t == 0 else f.body_at(t))[b]); _, i = tr.query(P, k=6); W = f.W[b[i]].mean(1); M = net.smoother(T, len(P))
+    for _ in range(smooth): W = W * .5 + (M @ W) * .5
+    return W / np.maximum(W.sum(1), 1e-9)[:, None]
+
+
+def settle(name, f, P0, T, pins=None, under=(), stages=7, steps=300, quiet=True, thick=.004, **k):
+    """Ткань на теле: сначала с разведёнными руками, потом руки опускаются, и складки ложатся как у стоящего. under — нижние вещи (место с опущенными руками, треугольники, доли костей, толщина)."""
+    t0 = time.time(); a = max(30, int(steps * .25)); m = max(8, int(steps * .30 / stages)); z = steps - a - m * stages; P = drape(name, f, P0, T, colliders=[(f.move(V, W, 1, 0), F, h) for V, F, W, h in under], pins=pins, steps=a, quiet=True, thick=thick, **k); A = P.copy(); W = weights(f, P, T); was = 0.
+    pose = lambda t: None if pins is None else np.concatenate([pins[:, :1], f.move(pins[:, 1:4].astype(float), W[pins[:, 0].astype(int)], 0, t), pins[:, 4:]], 1).astype(np.float32)
+    for i in range(1, stages + 1): t = i / stages; P = f.move(P, W, was, t); was = t; P = drape(name, f, P, T, colliders=[(f.move(V, G, 1, t), F, h) for V, F, G, h in under], pins=pose(t), steps=m if i < stages else z, quiet=quiet or i < stages, body=f.dummy_at(t), P0=P0, thick=thick, **k)
+    print(name, 'вершин', len(P), round(time.time() - t0, 1), 'с', flush=True); return P, A, W
+
+
+def drape(name, f, P, T, colliders=(), pins=None, steps=220, subs=14, ease=1.0, bend=4e-7, stretch=2e-8, rad=0.0062, fric=0.5, thick=0.004, damp=1.2, air=0.6, g=9.8, w=None, rest=None, body=None, quiet=False, P0=None, ties=None):
     """Уложить ткань. rest — множители длины связей."""
     D = mh.OUT + '/sim'; os.makedirs(D, exist_ok=True); exe = mh.OUT + '/drape'
-    e = net.edges(T); l = np.linalg.norm(P[e[:, 0]] - P[e[:, 1]], axis=1) * ease * (1 if rest is None else rest(P[e].mean(1)))
+    P0 = P if P0 is None else P0; e = net.edges(T); l = np.linalg.norm(P0[e[:, 0]] - P0[e[:, 1]], axis=1) * ease * (1 if rest is None else rest(P0[e].mean(1)))
     # изгиб: вершины напротив общего ребра
-    k = np.concatenate([T[:, [0, 1, 2]], T[:, [1, 2, 0]], T[:, [2, 0, 1]]]); s = np.sort(k[:, :2], 1); o = np.lexsort((s[:, 1], s[:, 0])); s = s[o]; q = k[o][:, 2]; m = (s[1:] == s[:-1]).all(1); B = np.stack([q[:-1][m], q[1:][m]], 1); lb = np.linalg.norm(P[B[:, 0]] - P[B[:, 1]], axis=1) * ease * (1 if rest is None else rest(P[B].mean(1)))
+    k = np.concatenate([T[:, [0, 1, 2]], T[:, [1, 2, 0]], T[:, [2, 0, 1]]]); s = np.sort(k[:, :2], 1); o = np.lexsort((s[:, 1], s[:, 0])); s = s[o]; q = k[o][:, 2]; m = (s[1:] == s[:-1]).all(1); B = np.stack([q[:-1][m], q[1:][m]], 1); lb = np.linalg.norm(P0[B[:, 0]] - P0[B[:, 1]], axis=1) * ease * (1 if rest is None else rest(P0[B].mean(1)))
     L = np.zeros(len(e) + len(B), dtype=[('a', 'i4'), ('b', 'i4'), ('l', 'f4'), ('c', 'f4')]); L['a'] = np.r_[e[:, 0], B[:, 0]]; L['b'] = np.r_[e[:, 1], B[:, 1]]; L['l'] = np.r_[l, lb]; L['c'] = np.r_[np.full(len(e), stretch), np.full(len(B), bend)]; rng = np.random.default_rng(3); rng.shuffle(L)
+    if ties is not None and len(ties): X = np.zeros(len(ties), L.dtype); X['a'] = ties[:, 0]; X['b'] = ties[:, 1]; X['l'] = ties[:, 2]; X['c'] = 1e-8; L = np.concatenate([L, X]) # шнуровка и пуговицы
     C = [(f.smooth_body() if body is None else body, f.T, thick)] + list(colliders); pins = np.zeros((0, 7), np.float32) if pins is None else pins
     with open(f'{D}/{name}.in', 'wb') as o:
         np.array([steps, subs, g, damp, fric, rad, air, f.foot + 0.004, 0, 0, 0, 0], np.float32).tofile(o); np.array([len(C)], np.int32).tofile(o)
@@ -170,6 +231,13 @@ def drape(name, f, P, T, colliders=(), pins=None, steps=220, subs=14, ease=1.0, 
         q = np.zeros(len(pins), dtype=[('i', 'i4'), ('v', 'f4', 6)]); q['i'] = pins[:, 0]; q['v'] = pins[:, 1:]; q.tofile(o)
     t = time.time(); r = subprocess.run([exe, f'{D}/{name}.in', f'{D}/{name}.out'], capture_output=True, text=True); print(name, 'вершин', len(P), 'связей', len(L), r.stdout.strip().split('\n')[-1], r.stderr[:200], round(time.time() - t, 1), 'с') if not quiet else None
     return np.fromfile(f'{D}/{name}.out', np.float32).reshape(-1, 3).astype(np.float64)
+
+
+def laces(P, T, w, low, high, open=0.):
+    """Шнуровка разреза спереди: края напротив друг друга связаны; кверху расходятся на open. low, high — высоты (м, в осях модели)."""
+    b, _ = net.border(T, len(P)); i = np.nonzero(b & (np.abs(np.abs(P[:, 0]) - w) < .0035) & (P[:, 2] > 0) & (P[:, 1] > low) & (P[:, 1] < high))[0]; r = i[P[i, 0] > 0]; l = i[P[i, 0] < 0]
+    if not len(r) or not len(l): return np.zeros((0, 3))
+    d = np.abs(P[r, 1][:, None] - P[l, 1][None]); k = d.argmin(1); ok = d.min(1) < .007; t = (P[r, 1] - P[r, 1].min()) / max(np.ptp(P[r, 1]), 1e-6); return np.stack([r, l[k], 2 * w + open * t], 1)[ok]
 
 
 def belt(f, P, y, tight=0.004, band=0.016, C=2e-7, t0=0.0, t1=1.0):

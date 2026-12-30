@@ -4,7 +4,7 @@ render_mode cull_disabled, alpha_to_coverage;
 // Волосы: пряди с прозрачными краями, два блика вдоль пряди, просвет против солнца.
 uniform sampler2DArray tex_hair : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 varying flat vec3 h0; varying vec3 sd; varying float st;
-void vertex() { LIT h0 = floor(CUSTOM0.xyz * 255.0 + 0.5); sd = (MODELVIEW_MATRIX * vec4(TANGENT, 0.0)).xyz; }
+void vertex() { LIT SLIM(0.004) h0 = floor(CUSTOM0.xyz * 255.0 + 0.5); sd = (MODELVIEW_MATRIX * vec4(TANGENT, 0.0)).xyz; }
 void fragment() { SAFE
 	vec2 t = texture(tex_hair, vec3(UV, h0.x)).rg; bool lash = h0.y > 1.5; ALPHA = t.g; ALPHA_SCISSOR_THRESHOLD = lash ? 0.25 : 0.42; ALPHA_ANTIALIASING_EDGE = 0.22; ALPHA_TEXTURE_COORDINATE = UV * vec2(512.0);
 	float s = t.r, n1 = vnoise(UV * vec2(90.0, 9.0) + h0.x * 3.7); vec3 c = lin(COLOR.rgb); c = mix(c, vec3(0.42, 0.41, 0.40), clamp(h0.z / 255.0 * (0.55 + 0.9 * n1), 0.0, 1.0)); c *= 0.42 + 1.15 * s; c *= mix(vec3(1.0), vec3(1.14, 1.02, 0.90), n1 * 0.6); float ao = mix(0.32, 1.0, COLOR.a); st = s;

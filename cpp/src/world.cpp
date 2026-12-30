@@ -34,7 +34,7 @@ void World::setup(const String &d) { thin_layers(thin);
 	env->set_ssao_enabled(true); env->set_ssao_radius(1.0f); env->set_ssao_intensity(1.0f); env->set_ssao_power(1.1f); env->set_glow_enabled(true); env->set_glow_intensity(0.35f); env->set_glow_bloom(0.02f); env->set_adjustment_enabled(true); env->set_adjustment_contrast(1.03f); env->set_adjustment_saturation(1.10f);
 	env->set_fog_enabled(true); env->set_fog_sky_affect(0.f);
 	auto *we = memnew(WorldEnvironment); we->set_environment(env); add_child(we);
-	props.open(data + S("/props.bin"), &looks); folk.open(data, [this](const char *n) { return shader(n); }); if (folk.ready()) near_looks(); heaven.setup(this, &jobs, shader("sky"), env, low); heaven.clock.start("Аренбург"); heaven.frozen = true; glow.setup(this, [this](const char *n) { return shader(n); });
+	props.open(data + S("/props.bin"), &looks); beasts.open(data + S("/beasts.bin")); folk.open(data, [this](const char *n) { return shader(n); }); if (folk.ready()) near_looks(); heaven.setup(this, &jobs, shader("sky"), env, low); heaven.clock.start("Аренбург"); heaven.frozen = true; glow.setup(this, [this](const char *n) { return shader(n); });
 }
 
 void World::shady(bool on) { if (on != grass_dark) { grass_dark = on; grass.look(shader(on ? "grass_shade" : "grass")); } }

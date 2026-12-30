@@ -1,4 +1,5 @@
 #pragma once
+#include "beast.h"
 #include "flora.h"
 #include "folk.h"
 #include "props.h"
@@ -31,7 +32,7 @@ public:
 	Grass grass;
 	Heaven heaven;
 	Glow glow;
-	Folk folk; Props props;
+	Folk folk; Props props; Beasts beasts;
 	void set_room(const Vector3 &c) { inner->set_shader_parameter("room_light", c); if (dyed.is_valid()) dyed->set_shader_parameter("room_light", c); if (hand_in.is_valid()) hand_in->set_shader_parameter("room_light", c); }
 	float share[5] = { 1, 0, 0, 0, 0 }; // доли стран под ногами
 	Camera3D *cam = nullptr;

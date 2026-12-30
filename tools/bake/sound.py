@@ -291,16 +291,28 @@ def g_misc():
     pl = lambda m, v=1.: v * (lambda t: (np.sin(2 * np.pi * 440 * 2 ** ((m - 69) / 12) * t) + .4 * np.sin(2 * np.pi * 880 * 2 ** ((m - 69) / 12) * t) + .15 * np.sin(2 * np.pi * 1320 * 2 ** ((m - 69) / 12) * t)) * np.exp(-t / .55) * np.minimum(1, t / .003))(np.arange(int(2 * SR)) / SR)
     save('find', air(add(*[(j * .11, pl(m, .8)) for j, m in enumerate((67, 71, 74, 79))]), 1.6, .5), .45); save('good', air(add((0, pl(69)), (.10, pl(76))), 1.2, .4), .38); save('bad', air(add((0, pl(62)), (.13, pl(61)), (.26, pl(56))), 1.2, .3), .4)
     for i in range(3): save(f'item{i}', add((0, .8 * burst(.12, 500, 2600, .006, .03)), (.02, .3 * modes(.1, [u(420, 520)], [.02], [1]))), .3)
+def vowel(dur, f0, F, B=(80, 110, 170), tilt=1.15, wob=5.2, shake=.012, top=5200):
+    n = int(dur * SR); q = np.linspace(0, 1, n); t = np.arange(n) / SR; k = lambda L: np.interp(q, np.linspace(0, 1, len(L)), L); f = k(f0) * (1 + shake * np.sin(2 * np.pi * wob * t) + .006 * drift(n, .12, -1, 1)); ph = 2 * np.pi * np.cumsum(f) / SR; FF = [k(L) for L in F]; o = np.zeros(n)
+    for h in range(1, int(top / min(f0)) + 1): fh = f * h; o += np.sin(h * ph + h * h * .7) / h ** tilt * sum(v / (1 + ((fh - G) / b) ** 2) for G, b, v in zip(FF, B, (1, .7, .3))) * (fh < top)
+    return o / (np.abs(o).max() + 1e-9) * np.minimum(1, np.minimum(q * dur / .07, (1 - q) * dur / .22))
 def g_voice():
     """Голос без слов: гармоники, которым рот меняет силу. Отклик грота и бормотание старого дерева."""
-    def vowel(dur, f0, F, B=(80, 110, 170), tilt=1.15, wob=5.2, shake=.012, top=5200):
-        n = int(dur * SR); q = np.linspace(0, 1, n); t = np.arange(n) / SR; k = lambda L: np.interp(q, np.linspace(0, 1, len(L)), L); f = k(f0) * (1 + shake * np.sin(2 * np.pi * wob * t) + .006 * drift(n, .12, -1, 1)); ph = 2 * np.pi * np.cumsum(f) / SR; FF = [k(L) for L in F]; o = np.zeros(n)
-        for h in range(1, int(top / min(f0)) + 1): fh = f * h; o += np.sin(h * ph + h * h * .7) / h ** tilt * sum(v / (1 + ((fh - G) / b) ** 2) for G, b, v in zip(FF, B, (1, .7, .3))) * (fh < top)
-        return o / (np.abs(o).max() + 1e-9) * np.minimum(1, np.minimum(q * dur / .07, (1 - q) * dur / .22))
     y = vowel(1.0, [185, 235, 250, 205], [[700, 720, 420, 320], [1150, 1100, 860, 760], [2500, 2450, 2300, 2250]])
     save('echo', air(add(*[(d, g * band(y, 160, lo, 1)) for d, g, lo in ((.12, .9, 2600), (.78, .55, 1700), (1.45, .33, 1150), (2.15, .19, 800), (2.9, .10, 600))]), 2.6, .7, 150, 2400), .6)
     y = vowel(2.9, [46, 58, 52, 64, 50, 42], [[300, 430, 330, 480, 360, 260], [680, 900, 700, 960, 760, 600], [2100, 2200, 2100, 2250, 2150, 2050]], (70, 100, 160), 1.0, 3.1, .02, 2400); n = len(y); y *= .55 + .45 * drift(n, .34)
     save('treevoice', air(add((0, .9 * y), (.15, .28 * creak(2.3, 34, 62, 1., .4)), (0, .18 * band(color(n, 1.6), 40, 220) / 1.)), 1.6, .35, 60, 1800), .75)
+def g_beasts():
+    """Голоса зверей. Кошка: рот открывается и закрывается — «м-я-у»; мурлыканье — четверть сотни толчков в секунду на вдохе и выдохе."""
+    def meow(dur, f0, mouth, breath=.05):
+        n = int(dur * SR); q = np.linspace(0, 1, n); m = np.interp(q, np.linspace(0, 1, len(mouth)), mouth); x = np.linspace(0, 1, 9); M = np.interp(x, np.linspace(0, 1, len(mouth)), mouth); F1 = list(430 + 760 * M); F2 = list(1050 + 1250 * np.interp(x, [0, .12, .35, .7, 1], [.55, .95, .75, .25, 0])); F3 = list(3000 + 500 * M)
+        y = vowel(dur, f0, [F1, F2, F3], (130, 190, 330), .62, 6.5, .010, 11000); e = np.convolve(np.pad(m, 600, 'edge'), np.ones(1201) / 1201, 'valid')[:n]; y *= .12 + .88 * e ** 1.3; y += breath * band(white(n), 1500, 7000) * e * np.minimum(1, (1 - q) * 5); return air(y, .45, .16, 300, 5000)
+    save('meow0', meow(.78, [430, 560, 690, 660, 560, 440], [0, .55, 1, .9, .45, .05]), .6); save('meow1', meow(.56, [520, 700, 780, 700, 560], [.05, .8, 1, .55, .08]), .55); save('meow2', meow(1.05, [390, 470, 600, 640, 590, 500, 400], [0, .35, .85, 1, .8, .4, .02]), .6)
+    n = int(3.6 * SR); y = np.zeros(n); t = 0.; k = 0
+    while t < 3.5:
+        c = (t % 1.32) / 1.32; out = c < .56; w = np.sin(np.pi * (c / .56 if out else (c - .60) / .40)) if out or c > .60 else 0; f = 26.5 if out else 23.5
+        if w > 0: grain(y, t * SR, w ** .6 * (1 if out else .62) * (.85 + .3 * R.random()) * add((0, modes(.05, [R.uniform(68, 82), R.uniform(150, 190), R.uniform(330, 400)], [.016, .010, .006], [1, .55, .22], .001)), (0, .16 * burst(.03, 250, 1400, .001, .006))))
+        t += 1 / f * (1 + .05 * R.standard_normal()); k += 1
+    save('purr', y * np.minimum(1, np.minimum(np.arange(n), np.arange(n)[::-1]) / (.25 * SR)), .5)
 G = {k[2:]: v for k, v in list(globals().items()) if k.startswith('g_')}
 for k in (WANT or G): R = np.random.default_rng(sum(map(ord, k)) + 7); G[k]()
 print('звуки готовы:', ' '.join(WANT or G), len(os.listdir(OUT)))

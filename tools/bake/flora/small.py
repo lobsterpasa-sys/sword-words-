@@ -146,6 +146,9 @@ def sunflower(sp, seed, H):
         for j in range((9, 7, 4)[l]): p = r.uniform(0, 1, 4); a = j * 2.4; d = np.array([np.cos(a), 0, np.sin(a)]); s = .2 + .62 * j / 9; e = .55 - .5 * p[0]; v = d * np.cos(e) + [0, np.sin(e), 0]; h = .34 * (1.1 - .45 * s); card(M, np.array([t[0] * s, H * s, t[2] * s]) + d * .04, v, np.array([0, 1., 0]) * np.cos(e) - d * np.sin(e), h * .85, h, HB['big'], LH(), p[1], .6, p[2], (2, 1, 1)[l], .5, None, vee=.2 if l < 2 else 0)
         f = unit(np.array([.2, .35, 1.])); x = unit(np.cross([0, 1, 0], f)); u = np.cross(f, x); s = .34; card(M, t + f * .03 - u * s * .5, u, f, s, s, HB['sun'], LH(), .5, .8, .5, 2, .12, None); card(M, t + f * .01 - u * s * .42, u, -f, s * .8, s * .8, HB['big'], LH(), .5, .8, .5, 1, 0, None); L.append((W, M))
     return pack3(L, H, .35, 0, .5)
+def near(m, p, r):
+    """Точка у ближайшего листа: ягода висит на ветке, а не в воздухе."""
+    c = m['v'][m['i']].mean(1); q = (m['uv'][m['i']].mean(1) * 2) % 1; c = c[(q[:, 1] > .2) & (q[:, 1] < .72)]; return c[np.argmin(((c - p) ** 2).sum(1))] * [1.05, 1, 1.05] + r.normal(0, .016, 3)
 def shrub(leaf, bloom=None, nb=0, size=.12):
     def f(sp, seed, H):
         o = bush(dict(sp, leaf=spc.L[leaf], tiles=sp.get('tiles', (0, 1, 2)), R=sp.get('R', .5)), seed, H, sp.get('cards', (60, 26, 12))); L = []
@@ -154,7 +157,7 @@ def shrub(leaf, bloom=None, nb=0, size=.12):
         if bloom: # цветы и плоды — отдельные карточки того же листа невозможны (другой слой), поэтому кладём их в «кору»
             for l in range(3):
                 W = Mesh(); r = np.random.default_rng(seed + 3)
-                for j in range(nb if l < 2 else nb // 2): d = unit(np.abs(r.normal(0, 1, 3)) * [r.choice([-1, 1]), 1, r.choice([-1, 1])]); p = d * np.array([o['R'], H, o['R']]) * sp.get('out', .95); lathe(W, p, [(.001, -size * .5), (size * .5, 0), (.001, size * .5)], (6, 5, 4)[l], BM(), MU[bloom])
+                for j in range(nb if l < 2 else nb // 2): d = unit(np.abs(r.normal(0, 1, 3)) * [r.choice([-1, 1]), 1, r.choice([-1, 1])]); p = d * np.array([o['R'], H, o['R']]) * sp.get('out', .95); P = [near(L[l][1], p, r) + [size * .55 * np.cos(g * 2.1), -size * .3 * (g % 2), size * .55 * np.sin(g * 2.1)] for g in range(3 if l < 2 else 1)] if sp.get('nowood') else [p]; [lathe(W, e, [(.001, -size * .5), (size * .4, -size * .3), (size * .5, 0), (size * .38, size * .33), (.001, size * .5)] if l < 1 and sp.get('nowood') else [(.001, -size * .5), (size * .5, 0), (.001, size * .5)], (6, 5, 4)[l], BM(), MU[bloom]) for e in P]
                 w = W.done(); a = L[l][0]
                 L[l] = (w if a is None or sp.get('nowood') else a, L[l][1])
         return pack3(L, H, o['R'], 0, .9)
@@ -173,7 +176,7 @@ def vine(sp, seed, H):
             r = np.random.default_rng(seed + 5); W = L[l][0]
             for j in range(9): x = (j + r.uniform()) / 9 * 1.35 - .67; z = r.choice([-1, 1]) * r.uniform(.12, .2); lathe(W, np.array([x, .66 + .12 * r.uniform(), z]), [(.004, 0), (.028, .05), (.045, .11), (.03, .17), (.004, .19)], (6, 4)[l], BM(), MU['grape'])
     return pack3(L, H, .8, 0, .8)
-MU['grape'] = (.02, .78, .1, .82)
+MU['grape'] = (.02, .78, .1, .82); MU['berry'] = (.4161, .1456, .4746, .2041)
 def scan(sp, seed, H):
     """Камень, пень, бревно — упрощённый скан."""
     sys.path.insert(0, os.environ.get('PYLIB', '/tmp/claude-0/s/323454360537/scratchpad/ph/pylib')); import meshoptimizer as mo, ctypes as ct; from meshoptimizer import _loader; Z, FP, UP = ct.c_size_t, ct.POINTER(ct.c_float), ct.POINTER(ct.c_uint); lib_ = _loader.lib; one = 1.; lib_.meshopt_simplifyWithAttributes.argtypes = [UP, UP, Z, FP, Z, Z, FP, Z, FP, Z, ct.POINTER(ct.c_ubyte), Z, ct.c_float, ct.c_uint, FP]; lib_.meshopt_simplifyWithAttributes.restype = Z; lib_.meshopt_simplify.argtypes = [UP, UP, Z, FP, Z, Z, Z, ct.c_float, ct.c_uint, FP]; lib_.meshopt_simplify.restype = Z

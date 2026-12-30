@@ -34,10 +34,12 @@ const calls = {
   knock: (d) => { if (g.now) g.law.knock(g.door(d)); }, breakIn: (d) => { if (g.now) g.law.breakIn(g.door(d)); }, lie: () => g.lie(), rest: (k) => g.journal.rest(k), chose: ([k, m]) => g.chose(k, m), gate: (id) => g.askGate(id), drink: (f) => g.drink(f), bathe: (s) => g.bathe(s), noise: (k) => g.noise(k), fell: (h) => g.fell(h), read: (L) => g.read(L), door: () => { g.stats.doors++; },
   // просьбы, журнал, метка
   errand: ([i, e]) => g.deeds.on(i, e), journal: (t) => g.journal.open(t), mark: (w) => { g.waypoint = w; }, found: () => g.found, set: (s) => { Object.assign(g.set, s); },
+  // гильдия, дары леса, дела на местах
+  gact: (a) => { const v = g.guild.act(a); if (v) g.out.push(['gwin', v]); }, gdo: (a) => { g.out.push(['gwin', g.guild.press(a)]); }, spot: (id) => { if (String(id).startsWith('snare:')) g.forage.spot(id.slice(6)); else g.guild.spot(String(id)); }, cat: (e) => g.guild.cat(e), forage: (a) => g.forage.take(a), fish: (a) => g.forage.fish(a), snare: (a) => g.forage.set(a),
   // жизнь
   life: ({ name, she }) => { g.fresh(); if (g.now) { const id = g.at; g.now = null; g.at = -1; g.enter(id); } g.name = String(name || '').slice(0, 24); g.she = she === undefined || she === null ? undefined : !!she; }, load: (d) => g.load(d), pack: () => JSON.stringify(g.pack()),
   // проверка поручений из сценария прогулки: само по себе в игре не вызывается
   trial: ([k, i, v, o]) => { const p = man(i); if (k === 'ask' && p) g.deeds.set(p, v, { until: g.clock.abs + 540, T: 9, ...o }); else if (k === 'chase' && p) g.deeds.chase(p); else if (k === 'go' && p) g.deeds.run([{ t: v, ...o }], p); else if (k === 'coins') g.bag.gain(v); return g.deeds.L.map((q) => `${q.name}: ${q.ask?.k ?? '-'} ${Math.round(q.d * 10) / 10} м`); },
 };
 for (const k in calls) five[k] = (a) => { if (five.raw) { g.see(new Float32Array(five.raw)); five.raw = null; } const r = calls[k](a); return { r: r ?? null, o: g.flush() }; };
-globalThis.five = five;
+globalThis.five = five; globalThis.probe?.(g); /* проверкам из tools/ виден весь ум, игре — только five */
